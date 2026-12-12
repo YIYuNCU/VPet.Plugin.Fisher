@@ -1,0 +1,40 @@
+{
+  "api": 1,
+  "id": "example.river",
+  "version": "1.0.0",
+  "name": {"zh-Hans": "溪畔来客", "en": "River Visitor"},
+  "animations": [{
+    "id": "river_fishing",
+    "petId": "vup",
+    "actions": {
+      "wait": {
+        "desktopGraph": "ExampleRiver_Wait",
+        "frames": [
+          {"image":"assets/pet/wait_0.png", "ms":850, "feet":[0.25,0.88], "tip":[0.92,0.29]},
+          {"image":"assets/pet/wait_1.png", "ms":150, "feet":[0.25,0.88], "tip":[0.92,0.29]}
+        ]
+      },
+      "cast": {
+        "desktopGraph": "ExampleRiver_Cast",
+        "frames": [{"image":"assets/pet/cast.png", "ms":420, "feet":[0.25,0.88], "tip":[0.94,0.44]}]
+      }
+    }
+  }],
+  "fish": [{
+    "id": "amber_dace",
+    "name": {"zh-Hans":"琥珀溪哥", "en":"Amber Dace"},
+    "image": "assets/fish/amber.png",
+    "sites": ["creek"], "rank": "rare", "weight": 1,
+    "grams": [120, 850], "energy": 120, "reactionSeconds": 1.6,
+    "bandFactor": 0.8, "pullSpeed": 10, "baseWaitSeconds": 12,
+    "baitRates": {"core:bread": 0, "core:worm": 1, "core:nectar": 0.5}
+  }],
+  "rods": [{
+    "id":"reed", "name":{"zh-Hans":"芦苇竿"}, "icon":"assets/rod/reed.png",
+    "yellowRight":20
+  }],
+  "baits": [{
+    "id":"mayfly", "name":{"zh-Hans":"蜉蝣饵"}, "icon":"assets/bait/mayfly.png",
+    "fishRates":{"example.river:amber_dace":1.5}, "defaultRate":0
+  }]
+}

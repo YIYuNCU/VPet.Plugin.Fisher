@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fisher 0.3.2 content pack v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["api", "id", "version", "name"],
+  "anyOf": [{"required":["animations"]},{"required":["fish"]},{"required":["rods"]},{"required":["baits"]}],
+  "properties": {
+    "api": {"const":1},
+    "id": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,30}(\\.[a-z][a-z0-9_-]{0,30})+$","maxLength":80},
+    "version": {"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "name": {"$ref":"#/$defs/name"},
+    "animations": {"type":"array","minItems":1,"maxItems":32,"items":{"$ref":"#/$defs/animation"}},
+    "fish": {"type":"array","minItems":1,"maxItems":256,"items":{"$ref":"#/$defs/fish"}},
+    "rods": {"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/rod"}},
+    "baits": {"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/bait"}}
+  },
+  "$defs": {
+    "id": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,47}$"},
+    "name": {"type":"object","required":["zh-Hans"],"propertyNames":{"enum":["zh-Hans","zh-Hant","zh-TW","en"]},"additionalProperties":{"type":"string","minLength":1,"maxLength":80}},
+    "png": {"type":"string","maxLength":160,"pattern":"^assets/([a-z0-9_-]+/)*[a-z0-9_-]+\\.png$"},
+    "point": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}},
+    "frame": {
+      "type":"object","additionalProperties":false,"required":["image","ms","feet","tip"],
+      "properties":{"image":{"$ref":"#/$defs/png"},"ms":{"type":"integer","minimum":40,"maximum":3000},"feet":{"$ref":"#/$defs/point"},"tip":{"$ref":"#/$defs/point"}}
+    },
+    "clip": {
+      "type":"object","additionalProperties":false,"required":["frames"],
+      "properties":{
+        "desktopGraph":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,79}$"},
+        "frames":{"type":"array","minItems":1,"maxItems":32,"items":{"$ref":"#/$defs/frame"}}
+      }
+    },
+    "animation": {
+      "type":"object","additionalProperties":false,"required":["id","petId","actions"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"petId":{"type":"string","minLength":1,"maxLength":80,"pattern":"^[^/\\\\:*?\"<>|\\s]+$"},
+        "actions":{"type":"object","required":["wait"],"propertyNames":{"enum":["ready","charge","cast","wait","nibble","hook","reel","land","miss","end"]},"additionalProperties":{"$ref":"#/$defs/clip"}}
+      }
+    },
+    "rate":{"anyOf":[{"const":0},{"type":"number","minimum":0.1,"maximum":4}]},
+    "rates":{"type":"object","maxProperties":256,"propertyNames":{"pattern":"^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$","maxLength":129},"additionalProperties":{"$ref":"#/$defs/rate"}},
+    "fish": {
+      "type":"object","additionalProperties":false,
+      "required":["id","name","image","sites","rank","weight","grams","energy","reactionSeconds","bandFactor","pullSpeed","baseWaitSeconds","baitRates"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/name"},"image":{"$ref":"#/$defs/png"},
+        "sites":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["lake","creek","coast"]}},
+        "rank":{"enum":["common","fine","rare","epic","legendary"]},
+        "weight":{"type":"number","minimum":0.01,"maximum":100},
+        "grams":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":1,"maximum":1000000}},
+        "energy":{"type":"integer","minimum":10,"maximum":600},"reactionSeconds":{"type":"number","minimum":0.5,"maximum":6},
+        "bandFactor":{"type":"number","minimum":0.5,"maximum":1.1},
+        "pullSpeed":{"type":"number","minimum":1,"maximum":18},
+        "baseWaitSeconds":{"type":"number","minimum":3,"maximum":120},
+        "baitRates":{"$ref":"#/$defs/rates"}
+      }
+    },
+    "rod": {
+      "type":"object","additionalProperties":false,"required":["id","name","icon","yellowRight"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/name"},"icon":{"$ref":"#/$defs/png"},
+        "yellowRight":{"type":"integer","minimum":1,"maximum":30}
+      }
+    },
+    "bait": {
+      "type":"object","additionalProperties":false,"required":["id","name","icon","fishRates","defaultRate"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/name"},"icon":{"$ref":"#/$defs/png"},
+        "fishRates":{"$ref":"#/$defs/rates"},"defaultRate":{"$ref":"#/$defs/rate"}
+      }
+    }
+  }
+}

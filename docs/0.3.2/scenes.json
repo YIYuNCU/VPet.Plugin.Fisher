@@ -1,0 +1,5 @@
+{
+  "lake":  {"yellowLeft": 15, "pullFactor": 1.0},
+  "creek": {"yellowLeft": 10, "pullFactor": 1.2},
+  "coast": {"yellowLeft": 12, "pullFactor": 1.1}
+}
