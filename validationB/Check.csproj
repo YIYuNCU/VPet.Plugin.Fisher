@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>Exe</OutputType><PlatformTarget>x64</PlatformTarget>
+  <HostBin>$(MSBuildThisFileDirectory)..\..\Vpet\VpetMain\VPet-Simulator.Windows\bin\x64\Release\net10.0-windows7.0</HostBin>
+ </PropertyGroup>
+ <ItemGroup>
+  <ProjectReference Include="../VPet.Plugin.Fisher/VPet.Plugin.Fisher.csproj"/>
+  <HostFiles Include="$(HostBin)\VPet-Simulator*.dll;$(HostBin)\Panuon*.dll;$(HostBin)\LinePutScript*.dll"/>
+ </ItemGroup>
+ <Target AfterTargets="Build" Name="UseHostAssemblies"><Copy SourceFiles="@(HostFiles)" DestinationFolder="$(TargetDir)"/></Target>
+</Project>

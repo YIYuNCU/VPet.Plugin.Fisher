@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="game.css"></head><body>
+<canvas></canvas><div class="shade"></div>
+<header>
+ <button id="site" class="panel"><svg viewBox="0 0 32 32"><path d="M16 29S5 18 5 12a11 11 0 0 1 22 0q0 6-11 17Z"/><circle cx="16" cy="12" r="4"/></svg><span><strong></strong><small id="sky"></small></span><b>⌄</b></button>
+ <button id="book" class="panel"><svg viewBox="0 0 32 32"><path d="M16 9Q8 4 2 7V26Q8 23 16 28Q24 23 30 26V7Q24 4 16 9V28"/></svg><span data-t="图鉴"></span><strong id="total"></strong></button>
+</header>
+<aside hidden></aside>
+<section id="gauge" class="panel" hidden><div><span data-t="鱼体力"></span><progress value="1" max="1"></progress></div><div><span data-t="鱼线张力"></span><div id="range"><i></i></div></div></section>
+<footer>
+ <button id="bait" class="panel"><svg viewBox="0 0 36 36"><path d="M24 8V23A10 10 0 1 1 4 23V15L10 21M13 7Q16 11 14 15"/><circle cx="24" cy="5" r="3"/></svg><span><strong></strong><small data-t="青竹竿"></small></span><b>⌄</b></button>
+ <span id="hint" role="status"></span><button id="act" class="action" disabled></button>
+</footer>
+<dialog id="menu"><div class="title"><strong></strong><button class="close">×</button></div><div class="items"></div></dialog>
+<dialog id="card"><div class="title"><strong></strong><button class="close">×</button></div><img alt=""><h2></h2><p></p><button class="action" id="ok" data-t="收起"></button></dialog>
+<script src="game.js"></script><script src="scene.js"></script></body></html>

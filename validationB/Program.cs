@@ -1,0 +1,129 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Web.WebView2.Wpf;
+using VPet.Plugin.Fisher;
+using Microsoft.Web.WebView2.Core;
+
+class Program
+{
+    static FishingWindow window;
+    static bool retained;
+    static WebView2 Browser => (WebView2)window.FindName("Browser");
+    static Task<string> JS(string script) => Browser.ExecuteScriptAsync(script);
+    static async Task Wait(string condition, int limit=480)
+    {
+        for(int i=0;i<limit;i++){
+            if(Browser.CoreWebView2!=null && await JS("(()=>{try{return !!("+condition+")}catch{return false}})()") == "true")return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException(condition);
+    }
+    static async Task Shot(string name){
+        await Task.Delay(300);
+        var dir=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"shots"));
+        using var stream=File.Create(Path.Combine(dir.FullName,name+".png"));
+        await Browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+    }
+    static async Task Stability()
+    {
+        await JS("send('down')");await Wait("game.held");
+        await JS("window.dispatchEvent(new Event('blur'));send('up')");
+        await Wait("!game.held && game.state==='Ready'");
+        await JS("send('down')");await Wait("game.held");
+        window.WindowState=WindowState.Minimized;
+        await Task.Delay(650);
+        window.WindowState=WindowState.Normal;
+        await Wait("!game.held && !paused && game.state==='Ready'");
+        await JS("send('down')");await Wait("game.held");
+        Browser.Reload();
+        await Task.Delay(600);
+        await Wait("photo && !game.held && game.state==='Ready'");
+        await JS("send('down');send('up')");await Wait("game.state==='Waiting'");
+        window.WindowState=WindowState.Minimized;
+        await Task.Delay(13000);
+        window.WindowState=WindowState.Normal;
+        await Wait("!paused && game.state==='Waiting'",40);
+        Console.WriteLine("PASS blur, minimize, reload, 13s pause");
+        var refs=new List<WeakReference>();
+        await Wait("lastFrame>0");
+        for(int n=1;n<=20;n++){
+            refs.Add(new WeakReference(window));
+            window.Close();
+            window=new FishingWindow();window.Show();
+            if(n<20 && n%5==1) { await Task.Delay(25); continue; }
+            await Wait("photo && !loading && config && info.cards.length===10 && lastFrame>0");
+            await Task.Delay(300);
+            if(n%5==0){
+                await Task.Delay(250);
+                GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+                string alive=string.Join(",",Enumerable.Range(0,n).Where(i=>refs[i].IsAlive));
+                Console.WriteLine($"reopens={n} alive=[{alive}] privateMiB={Process.GetCurrentProcess().PrivateMemorySize64/1048576}");
+            }
+        }
+        // WPF and WebView2 post cleanup work to the dispatcher after Closed.
+        for(int n=0; n<10 && refs.Any(r=>r.IsAlive); n++){
+            await Task.Delay(500);
+            GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+        }
+        Console.WriteLine($"After drain: {refs.Count(r=>r.IsAlive)} retained; {Application.Current.Windows.Count} WPF windows");
+        foreach(var r in refs){
+            if(r.Target is not FishingWindow old)continue;
+            foreach(var field in typeof(FishingWindow).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)){
+                if(field.FieldType==typeof(System.Windows.Threading.DispatcherTimer))
+                    Console.WriteLine($"{field.Name} enabled={((System.Windows.Threading.DispatcherTimer)field.GetValue(old)).IsEnabled}");
+                if(field.Name=="disposed")Console.WriteLine($"browser disposed={field.GetValue(old)}");
+            }
+        }
+        retained=refs.Any(r=>r.IsAlive);
+    }
+    static async Task Run()
+    {
+        await Wait("photo && !loading && config && info.cards.length===10");
+        Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
+        var initial=int.Parse(await JS("info.count"));
+        await Stability();
+        for(int i=0;i<3;i++){
+            await JS($"$('#site').click();$('.items').children[{i}].click()");
+            await Wait($"info.site==={i} && !loading && info.cards[0].id==='{i}0'");
+            await JS($"$('#bait').click();$('.items').children[{i}].click()");
+            await Wait($"info.bait==={i}");
+            await Shot("map"+i);
+        }
+        await JS("$('#book').click()");
+        await Wait("menu.open && [...menu.querySelectorAll('img')].every(i=>i.naturalWidth>0)");
+        await Shot("book");
+        await JS("menu.close();send('down')");await Task.Delay(500);await JS("send('up')");
+        await Wait("game.state==='Waiting'");await Task.Delay(600);await Shot("casting");
+        await Wait("game.state==='Bite'");await JS("send('down')");await Wait("game.state==='Fighting'");
+        await Shot("fight");
+        await JS("window.reel=setInterval(()=>{if(game.state!=='Fighting')clearInterval(window.reel);else if(game.tension>54&&game.held)send('up');else if(game.tension<46&&!game.held)send('down')},25)");
+        await Wait("card.open",900);
+        await JS("send('up');send('down');send('up')");
+        await Wait($"game.state==='Caught' && info.count==={initial+1} && !info.unsaved && $('#card img').naturalWidth>0");
+        await Shot("result");
+        await JS("$('#card .close').click();send('down');send('up')");await Task.Delay(420);
+        await Wait("!card.open && game.state==='Ready' && !game.held");
+        window.Close();
+        window=new FishingWindow();window.Show();
+        await Wait($"info.count==={initial+1} && photo");
+        await JS("send('down');send('up');send('down')");
+        await Wait("card.open && game.state==='Escaped'");
+        Console.WriteLine("PASS scenes, bait, guide, catch, double-click, journal reload, early hook");
+        if(retained) throw new Exception("Closed window retained");
+    }
+    [STAThread] static int Main(){
+        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("pack://application:,,,/VPet-Simulator.Core;component/Display/Theme.xaml")});
+        app.Dispatcher.InvokeAsync(async ()=>{
+            window=new FishingWindow();window.Show();
+            try{await Run();app.Shutdown(0);}
+            catch(Exception e){Console.WriteLine(e);app.Shutdown(1);}
+        });
+        return app.Run();
+    }
+}

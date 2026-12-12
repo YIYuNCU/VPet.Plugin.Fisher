@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>湖畔试钓</title><link rel="stylesheet" href="lake.css"></head><body>
+<canvas id="lake"></canvas><div class="vignette"></div>
+<header><div class="place"><span class="sun">☀</span><div><strong>萝莉湖畔</strong><small>春日试钓　·　<time></time></small></div></div>
+<div class="bag"><svg viewBox="0 0 40 32"><path d="M4 16 Q13 -1 29 13 L37 7 L36 25 L29 19 Q13 33 4 16Z M15 9 Q21 16 15 23"/><circle cx="11" cy="15" r="1"/></svg>本次渔获<b id="count">0</b></div></header>
+<section id="gauge" hidden><div>鱼体力 <progress value="50" max="50"></progress></div><div>张力 <div id="range"><i></i></div></div></section>
+<footer><div class="gear"><svg viewBox="0 0 48 48"><path d="M9 36L36 7Q44 2 41 16L38 28M33 30q0 7 5 4t0-7M8 35l5 4m-1-9 5 5"/><circle cx="22" cy="35" r="5"/></svg><div>青竹竿<small>面包屑 · 无限</small></div></div>
+<span id="hint" role="status">按住蓄力，松开抛竿</span><button id="act">抛竿</button></footer>
+<dialog><button id="x" aria-label="关闭">×</button><small id="label"></small><img src="01.png" alt="鲫鱼"><h2></h2><p></p><button id="ok">收起</button></dialog>
+<script src="lake.js"></script></body></html>
