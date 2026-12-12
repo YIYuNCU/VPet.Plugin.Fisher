@@ -85,7 +85,7 @@ host.addEventListener('message',({data:d})=>{
  }
  $('#gauge').hidden=state!=='Fighting';$('progress').value=Math.max(0,hp);$('i').style.left=tension+'%';
  act.textContent=labels[({Ready:'抛竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'收线中':'按住收线'})[state]||'抛竿'];
- $('#hint').textContent=labels[({Ready:'按住蓄力，松开抛竿。',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！',Fighting:'按住收线，松开放线。保持在绿色或金色区域。'})[state]||'收起'];
+ $('#hint').textContent=labels[({Ready:'按住蓄力，松开抛竿。',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！',Fighting:'绿色最佳，黄色有效，红色危险。'})[state]||'收起'];
  if(state==='Ready'&&card.open)card.close();
  if(['Caught','Broken','Escaped'].includes(state)&&!card.open){
   releasePointer();
