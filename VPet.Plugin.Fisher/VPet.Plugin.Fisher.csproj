@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
     
     <UseWPF>true</UseWPF>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>

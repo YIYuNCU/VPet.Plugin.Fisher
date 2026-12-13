@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 import subprocess,hashlib
 root=Path(__file__).resolve().parents[1]
 mod=root/'VPet.Plugin.Fisher/1350_桌宠钓鱼日记'
+if 'ver#302:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
+    raise RuntimeError('Expected Fisher 0.3.2 manifest')
 files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','zh-TW')]
 files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.WebView2.Wpf','Microsoft.Web.WebView2.Core']]
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
@@ -17,6 +19,8 @@ with TemporaryDirectory(dir=output) as tmp:
     with ZipFile(archive,'w',ZIP_DEFLATED) as z:
         for name in files:z.write(mod/name,mod.name+'/'+name)
     with ZipFile(archive) as z:
+        if sorted(z.namelist()) != sorted(mod.name+'/'+name for name in files):
+            raise RuntimeError('Unexpected package contents')
         if z.testzip() is not None: raise RuntimeError('ZIP integrity')
         z.extractall(tmp)
     subprocess.run(['dotnet','run','--project','tests/Scan/Scan.csproj','--no-restore','--',str(Path(tmp)/mod.name)],cwd=root,check=True)
