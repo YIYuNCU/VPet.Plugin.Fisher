@@ -8,6 +8,8 @@
  <Grid>
   <TextBlock x:Name="Notice" Text="{ll:Str 准备钓场…}" Foreground="{DynamicResource PrimaryText}"
              HorizontalAlignment="Center" VerticalAlignment="Center"/>
-  <wv:WebView2 x:Name="Browser"/>
+  <Decorator x:Name="BrowserHost">
+   <wv:WebView2 x:Name="Browser"/>
+  </Decorator>
  </Grid>
 </Window>

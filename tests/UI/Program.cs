@@ -5,6 +5,7 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using Microsoft.Web.WebView2.Wpf;
 using VPet.Plugin.Fisher;
 using Microsoft.Web.WebView2.Core;
@@ -49,9 +50,26 @@ class Program
         window.WindowState=WindowState.Normal;
         await Wait("!paused && game.state==='Waiting'",40);
         Console.WriteLine("PASS blur, minimize, reload, 13s pause");
+        await ReopenWindows(false);
+    }
+
+    static AutomationPeer BrowserPeer()
+    {
+        var parent = UIElementAutomationPeer.CreatePeerForElement(window);
+        parent.GetChildren();
+        var peer = UIElementAutomationPeer.FromElement(Browser);
+        if (peer?.GetParent() != parent) throw new Exception("Browser not connected to window automation tree");
+        return peer;
+    }
+
+    static async Task ReopenWindows(bool holdPeers)
+    {
         var refs=new List<WeakReference>();
+        // Simulate a UI Automation client that outlives the closed browser HWND.
+        var peers = holdPeers ? new List<AutomationPeer>() : null;
         await Wait("lastFrame>0");
         for(int n=1;n<=20;n++){
+            peers?.Add(BrowserPeer());
             refs.Add(new WeakReference(window));
             window.Close();
             window=new FishingWindow();window.Show();
@@ -80,6 +98,7 @@ class Program
             }
         }
         retained|=refs.Any(r=>r.IsAlive);
+        GC.KeepAlive(peers);
     }
     static void Sample(string root)
     {
@@ -97,6 +116,12 @@ class Program
         await Wait("photo && !loading && config && info.cards.length===10");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
+        if (Environment.GetCommandLineArgs().Contains("--hold-browser-peers"))
+        {
+            await ReopenWindows(true);
+            if (retained) throw new Exception("Browser automation peer retained closed window");
+            return;
+        }
         if (!Environment.GetCommandLineArgs().Contains("--interaction-only"))
         {
             await Stability();

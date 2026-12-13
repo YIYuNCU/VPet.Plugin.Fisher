@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LinePutScript.Localization.WPF;
@@ -122,7 +123,11 @@ public partial class FishingWindow : Window
             view.WebMessageReceived -= Receive;
             view.WebResourceRequested -= Resource;
         }
-        if (Browser.Parent is System.Windows.Controls.Panel panel) panel.Children.Remove(Browser);
+        if (BrowserHost.Parent is System.Windows.Controls.Panel panel) panel.Children.Remove(BrowserHost);
+        // UI Automation can keep the HWND peer alive after Dispose. Rebuild its parent
+        // on the detached host so it no longer points back to the window peer.
+        if (UIElementAutomationPeer.FromElement(Browser)?.GetParent() != null)
+            new FrameworkElementAutomationPeer(BrowserHost).GetChildren();
         Browser.Dispose();
     }
 
