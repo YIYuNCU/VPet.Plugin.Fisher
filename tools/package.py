@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from tempfile import TemporaryDirectory
+from shutil import copyfileobj
 import subprocess,hashlib
 root=Path(__file__).resolve().parents[1]
 mod=root/'VPet.Plugin.Fisher/1350_桌宠钓鱼日记'
@@ -27,5 +28,15 @@ with TemporaryDirectory(dir=output) as tmp:
         if z.testzip() is not None: raise RuntimeError('ZIP integrity')
         z.extractall(tmp)
     subprocess.run(['dotnet','run','--project','tests/Scan/Scan.csproj','--no-restore','--',str(Path(tmp)/mod.name)],cwd=root,check=True)
-    package=archive.replace(output/archive.name)
+    # A Windows rename preserves the private temp directory's ACL. Create the
+    # published file beside its destination so it inherits the build folder ACL.
+    package=output/archive.name
+    staged=output/(Path(tmp).name+'.zip.part')
+    target=staged.open('xb')
+    try:
+        with target, archive.open('rb') as source:
+            copyfileobj(source,target)
+        staged.replace(package)
+    finally:
+        staged.unlink(missing_ok=True)
 print(package,len(files),'files',hashlib.sha256(package.read_bytes()).hexdigest())
