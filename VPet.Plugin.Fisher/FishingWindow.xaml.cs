@@ -26,7 +26,15 @@ public partial class FishingWindow : Window
     FishingRound round = new();
     bool closed, failed, ready, held, dirty, paused, disposed;
     double previous, unlock, castStart, power;
-    int site, bait, minute = -1;
+    int site;
+    long minute = -1;
+    readonly ContentStore store;
+    readonly Setting settings;
+    ContentSnapshot Data => store.Current;
+    RodDef Rod => Data.Rods.FirstOrDefault(r=>r.Id == settings.Rod) ?? Data.Rods[0];
+    Waters? confirmation;
+    internal bool Idle => !held && confirmation == null && round.State == Phase.Ready;
+    static string Text(LocalName name) => name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate());
     object result;
     string reason = "";
     double Now => clock.Elapsed.TotalSeconds;
@@ -34,12 +42,20 @@ public partial class FishingWindow : Window
     static readonly string[] Ranks = { "普通", "优秀", "稀有", "史诗", "传说", "鱼王" };
     static readonly string[] Weather = { "晴天", "多云", "小雨", "大雨", "大雾", "特殊天气" };
     static readonly string[] Sites = { "萝莉湖畔", "枫叶溪谷", "晴空海岸" };
-    static readonly string[] Baits = { "面包屑", "蚯蚓", "花蜜团" };
+    static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种"];
     static readonly string[] Labels = { "收起", "关闭", "钓鱼成功", "鱼儿跑了", "抛竿力度", "新纪录", "收线中", "鱼儿在试探", "钓场", "鱼饵", "闪光", "青竹竿", "未发现", "抛竿", "等一等", "提竿！", "按住收线", "鱼体力", "鱼线张力", "按住蓄力，松开抛竿。", "浮漂下沉再提竿。", "咬钩了，快提竿！", "绿色最佳，黄色有效，红色危险。", "图鉴", "已收集", "渔获", "渔获未保存" };
 
-    public FishingWindow()
+    public FishingWindow() : this(new ContentStore(), new Setting())
     {
+        store.Refresh(FisherPlugin.PacksRoot, null, true);
+    }
+
+    internal FishingWindow(ContentStore content, Setting set)
+    {
+        store = content;
+        settings = set;
         InitializeComponent();
+        store.Changed += OnContent;
         try { journal = ModStorage.Load(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
@@ -56,9 +72,17 @@ public partial class FishingWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
+            store.Changed -= OnContent;
             StopBrowser();
             Save();
+            store.Publish();
         };
+    }
+
+    void OnContent()
+    {
+        if (!ready || closed) return;
+        SendInfo(); Send();
     }
 
     void OnTick(object sender, EventArgs args) => Step();
@@ -80,6 +104,7 @@ public partial class FishingWindow : Window
             view.NavigationCompleted -= Navigated;
             view.ProcessFailed -= ProcessFailed;
             view.WebMessageReceived -= Receive;
+            view.WebResourceRequested -= Resource;
         }
         if (Browser.Parent is System.Windows.Controls.Panel panel) panel.Children.Remove(Browser);
         Browser.Dispose();
@@ -89,7 +114,8 @@ public partial class FishingWindow : Window
     {
         e.Cancel = e.Uri != Url;
         if (e.Cancel || !ready) return;
-        held = ready = false;
+        CancelInput();
+        ready = false;
         timer.Stop();
         watchdog.Start();
     }
@@ -151,10 +177,20 @@ public partial class FishingWindow : Window
             View.DownloadStarting += (_, e) => e.Cancel = true;
             View.ProcessFailed += ProcessFailed;
             View.WebMessageReceived += Receive;
+            View.AddWebResourceRequestedFilter("https://fisher.example/assets/*", CoreWebView2WebResourceContext.Image);
+            View.WebResourceRequested += Resource;
             View.SetVirtualHostNameToFolderMapping("fisher.example", Path.Combine(plugin,"Web"), CoreWebView2HostResourceAccessKind.DenyCors);
             View.Navigate(Url);
         }
         catch (Exception e) { Debug.WriteLine(e.GetType().Name); if (!closed) Fail(); }
+    }
+
+    void Resource(object sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var key = new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
+        var image = Data.OpenImage(key);
+        e.Response = View.Environment.CreateWebResourceResponse(image, image == null ? 404 : 200,
+            image == null ? "Not Found" : "OK", "Content-Type: image/png\r\nCache-Control: no-store");
     }
 
     void Fail()
@@ -176,7 +212,7 @@ public partial class FishingWindow : Window
             watchdog.Stop();
             ready = true;
             SendTheme();
-            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), baits=Baits.Select(s=>s.Translate()), labels=Labels.ToDictionary(s=>s,s=>s.Translate()) });
+            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).ToDictionary(s=>s,s=>s.Translate()) });
             SendInfo(); Send(); UpdateVisibility();
             return;
         }
@@ -186,37 +222,40 @@ public partial class FishingWindow : Window
             case "\"down\"": Input(true); return;
             case "\"up\"": Input(false); return;
             case "\"cancel\"": CancelInput(); return;
+            case "\"force\"":
+                if (confirmation != null && Step() && confirmation != null) { TryCast(true); Send(); }
+                return;
             case "\"close\"":
                 if (!round.Active && round.State!=Phase.Ready)
                 {
                     held=false; round=new(); unlock=Now+.35; reason=""; result=null;
+                    store.Publish();
                     SendInfo(); Send();
                 }
                 return;
         }
-        if (held || round.State!=Phase.Ready) return;
-        switch(cmd)
-        {
-            case "\"site0\"": site=0; break;
-            case "\"site1\"": site=1; break;
-            case "\"site2\"": site=2; break;
-            case "\"bait0\"": bait=0; break;
-            case "\"bait1\"": bait=1; break;
-            case "\"bait2\"": bait=2; break;
-            default: return;
-        }
+        if (!Idle || cmd.Length > 256 || !cmd.StartsWith('"')) return;
+        string[] choice = JsonSerializer.Deserialize<string>(cmd).Split(' ',2);
+        if (choice.Length != 2) return;
+        string id = choice[1];
+        if (choice[0]=="site" && ContentSnapshot.Sites.Contains(id)) site=ContentSnapshot.Sites.IndexOf(id);
+        else if (choice[0]=="bait" && Data.Baits.Any(b=>b.Id==id)) settings.Bait=id;
+        else if (choice[0]=="rod" && Data.Rods.Any(r=>r.Id==id)) settings.Rod=id;
+        else return;
         SendInfo();
     }
 
     void CancelInput()
     {
-        if (!held || !ready || closed) return;
-        held=false; Send();
+        if ((!held && confirmation==null) || !ready || closed) return;
+        held=false; confirmation=null;
+        if (Idle) store.Publish();
+        Send();
     }
 
     void Input(bool down)
     {
-        if (Now<unlock || down==held) return;
+        if (Now<unlock || down==held || confirmation!=null) return;
         if (!Step()) return;
         if (round.State!=Phase.Ready && !round.Active) return;
         held=down;
@@ -226,9 +265,7 @@ public partial class FishingWindow : Window
             else
             {
                 power=Math.Clamp(Now-castStart,0,1);
-                var water=Waters.At(site,bait,DateTime.Now);
-                round.Cast(water,water.Choose(Random.Shared,power),power);
-                SendInfo();
+                TryCast(false);
             }
         }
         else if (down)
@@ -241,6 +278,19 @@ public partial class FishingWindow : Window
         Send();
     }
 
+    void TryCast(bool force)
+    {
+        var water=Waters.At(site,settings.Bait,DateTime.Now);
+        var pool=BaitResolver.Resolve(Data,water);
+        var previousWater=confirmation;
+        confirmation=null;
+        if (force && previousWater!=water) { store.Publish(); SendInfo(); return; }
+        if (pool.Fit==Fit.Refused && !force) confirmation=water;
+        else round.Cast(Data,water,Rod,pool,Random.Shared,force);
+        if (Idle) store.Publish();
+        SendInfo();
+    }
+
     bool Step()
     {
         if (!ready || paused || closed) return false;
@@ -248,7 +298,11 @@ public partial class FishingWindow : Window
         previous=t;
         // Ignore time spent in system suspend or a stalled dispatcher.
         if (dt > 2) { CancelInput(); return false; }
-        if (DateTime.Now.Minute!=minute) SendInfo();
+        if (DateTime.Now.Ticks/TimeSpan.TicksPerMinute!=minute)
+        {
+            if (confirmation!=null && confirmation!=Waters.At(site,settings.Bait,DateTime.Now)) CancelInput();
+            SendInfo();
+        }
         if (!round.Active) return true;
         var before=round.State;
         bool nibble=round.TestingBait;
@@ -273,15 +327,16 @@ public partial class FishingWindow : Window
     void Finish()
     {
         held=false;
+        if (round.State==Phase.Retrieved) reason="此处没有鱼会吃这种鱼饵。".Translate();
         if (round.State==Phase.Broken) reason="鱼线断了，下次早点松手。".Translate();
         if (round.State!=Phase.Caught) return;
         var f=round.Target;
-        var fish=new FishInstance(Guid.NewGuid(),f.Id,Random.Shared.Next(f.Min,f.Max+1),DateTimeOffset.Now,Random.Shared.Next(200)==0);
-        bool record=!journal.Catches.Any(c=>c.SpeciesId==f.Id && c.Grams>=fish.Grams);
+        var fish=new FishInstance(Guid.NewGuid(),f.SaveId,Random.Shared.Next(f.Min,f.Max+1),DateTimeOffset.Now,Random.Shared.Next(200)==0);
+        bool record=!journal.Catches.Any(c=>c.SpeciesId==f.SaveId && c.Grams>=fish.Grams);
         journal.Catches.Add(fish);
         dirty=true;
         Save();
-        result=new { id=f.Id, name=f.Name.Translate(), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record };
+        result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record };
         SendInfo();
     }
 
@@ -299,16 +354,25 @@ public partial class FishingWindow : Window
     void SendInfo()
     {
         var now=DateTime.Now;
-        minute=now.Minute;
-        var w=round.Active ? round.Water : Waters.At(site,bait,now);
+        minute=now.Ticks/TimeSpan.TicksPerMinute;
+        var w=round.Active ? round.Water : Waters.At(site,settings.Bait,now);
+        var fit=BaitResolver.Resolve(Data,w).Fit;
+        var notice=fit switch {
+            Fit.Partial=>"仅部分鱼种适用".Translate(), Fit.Refused=>"此处没有鱼会吃这种鱼饵。".Translate(),
+            Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(), _=>"" };
         var log=journal.Catches.ToLookup(c=>c.SpeciesId);
-        var cards=Species.All.Skip(site*10).Take(10).Select(f=>new {
-            id=f.Id, name=f.Name.Translate(), rank=Ranks[f.Rank].Translate(), count=log[f.Id].Count(),
-            best=log[f.Id].Select(c=>c.Grams).DefaultIfEmpty().Max() });
-        Post(new {type="info",site,bait,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
+        var cards=Data.At(site).Select(f=>new {
+            id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), count=log[f.SaveId].Count(),
+            best=log[f.SaveId].Select(c=>c.Grams).DefaultIfEmpty().Max() });
+        Post(new {type="info",version=Data.Version,site,sites=ContentSnapshot.Sites,bait=settings.Bait,rod=Rod.Id,
+            baits=Data.Baits.Select(b=>new {id=b.Id,name=Text(b.Name),icon=b.Icon}),
+            rods=Data.Rods.Select(r=>new {id=r.Id,name=Text(r.Name),icon=r.Icon,preview=BandResolver.Resolve(Scene.At(site),r).Edges}),
+            fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
             tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Catches.Count,
-            unique=log.Count, cards, unsaved=readOnly||dirty});
+            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, unsaved=readOnly||dirty});
     }
     void Send()=>Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
+        confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
+        guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
         hp=round.Stamina/(round.Target?.Energy??1),test=round.TestingBait});
 }

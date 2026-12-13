@@ -79,7 +79,18 @@ class Program
                 if(field.Name=="disposed")Console.WriteLine($"browser disposed={field.GetValue(old)}");
             }
         }
-        retained=refs.Any(r=>r.IsAlive);
+        retained|=refs.Any(r=>r.IsAlive);
+    }
+    static void Sample(string root)
+    {
+        var folder=Directory.CreateDirectory(Path.Combine(root,"ModData","Fisher","Packs","example.river"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"pack.json"),Path.Combine(folder.FullName,"pack.json"));
+        foreach (var name in new[]{"pet/wait_0","pet/wait_1","pet/cast","fish/amber","rod/reed","bait/mayfly"})
+        {
+            var path=Path.Combine(folder.FullName,"assets",name+".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.Copy(Path.Combine(AppContext.BaseDirectory,"Web","Fish","00.png"),path);
+        }
     }
     static async Task Run()
     {
@@ -87,24 +98,49 @@ class Program
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
         await Stability();
+        await Stability();
         for(int i=0;i<3;i++){
             await JS($"$('#site').click();$('.items').children[{i}].click()");
-            await Wait($"info.site==={i} && !loading && info.cards[0].id==='{i}0'");
+            await Wait($"info.site==={i} && !loading && info.cards[0].id==='core:{i}0'");
             await JS($"$('#bait').click();$('.items').children[{i}].click()");
-            await Wait($"info.bait==={i}");
+            await Wait($"info.bait===info.baits[{i}].id");
             await Shot("map"+i);
         }
+        window.Close();
+        Sample(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory);
+        window=new FishingWindow();window.Show();
+        await Wait("photo && !loading && info.total===31");
+        await JS("$('#rod').click();$('.items').children[1].click()");
+        await Wait("info.rod==='example.river:reed' && $('#rod img').naturalWidth>0");
+        await JS("$('#bait').click();$('.items').children[3].click()");
+        await Wait("info.fit==='Refused' && !$('#notice').hidden");
+        await JS("send('down');send('up')");
+        await Wait("refusal.open && document.activeElement===$('#change')");
+        await Shot("refused");
+        await JS("$('#change').click()");
+        await Wait("menu.open && !game.confirm");
+        await JS("menu.close();send('down');send('up')");
+        await Wait("refusal.open");
+        await JS("$('#force').click()");
+        await Wait("game.state==='NoBite' && !game.test");
+        await JS("send('down');send('up')");
+        await Wait($"card.open && game.state==='Retrieved' && info.count==={initial}");
+        await JS("$('#ok').click()");
+        await Wait("!card.open && game.state==='Ready'");
+        await JS("$('#site').click();$('.items').children[1].click()");
+        await Wait("info.cards.length===11 && !loading && info.fit==='Partial' && info.cards[10].id==='example.river:amber_dace'");
         await JS("$('#book').click()");
         await Wait("menu.open && [...menu.querySelectorAll('img')].every(i=>i.naturalWidth>0)");
         await Shot("book");
         await JS("menu.close();send('down')");await Task.Delay(500);await JS("send('up')");
         await Wait("game.state==='Waiting'");await Task.Delay(600);await Shot("casting");
         await Wait("game.state==='Bite'");await JS("send('down')");await Wait("game.state==='Fighting'");
+        await Wait("game.edges.join(',')==='34,42,58,74' && $('#range').style.getPropertyValue('--d')==='74%'");
         await Shot("fight");
         await JS("window.reel=setInterval(()=>{if(game.state!=='Fighting')clearInterval(window.reel);else if(game.tension>54&&game.held)send('up');else if(game.tension<46&&!game.held)send('down')},25)");
         await Wait("card.open",900);
         await JS("send('up');send('down');send('up')");
-        await Wait($"game.state==='Caught' && info.count==={initial+1} && !info.unsaved && $('#card img').naturalWidth>0");
+        await Wait($"game.state==='Caught' && game.result.id==='example.river:amber_dace' && info.count==={initial+1} && !info.unsaved && $('#card img').naturalWidth>0");
         await Shot("result");
         await JS("$('#card .close').click();send('down');send('up')");await Task.Delay(420);
         await Wait("!card.open && game.state==='Ready' && !game.held");
@@ -113,10 +149,11 @@ class Program
         await Wait($"info.count==={initial+1} && photo");
         await JS("send('down');send('up');send('down')");
         await Wait("card.open && game.state==='Escaped'");
-        Console.WriteLine("PASS scenes, bait, guide, catch, double-click, journal reload, early hook");
+        Console.WriteLine("PASS scenes, 31 species, rod, bait, zero-bite, bands, guide, catch, double-click, journal reload, early hook");
         if(retained) throw new Exception("Closed window retained");
     }
     [STAThread] static int Main(){
+        VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory=Directory.CreateTempSubdirectory("fisher-ui-").FullName;
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("pack://application:,,,/VPet-Simulator.Core;component/Display/Theme.xaml")});
         app.Dispatcher.InvokeAsync(async ()=>{

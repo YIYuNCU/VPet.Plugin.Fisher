@@ -9,9 +9,14 @@
 <aside hidden></aside>
 <section id="gauge" class="panel" hidden><div><span data-t="鱼体力"></span><progress value="1" max="1"></progress></div><div><span data-t="鱼线张力"></span><div id="range"><i></i></div></div></section>
 <footer>
- <button id="bait" class="panel"><svg viewBox="0 0 36 36"><path d="M24 8V23A10 10 0 1 1 4 23V15L10 21M13 7Q16 11 14 15"/><circle cx="24" cy="5" r="3"/></svg><span><strong></strong><small data-t="青竹竿"></small></span><b>⌄</b></button>
+ <div id="gear">
+  <div id="notice" role="status" hidden></div>
+  <button id="rod" class="panel"><img hidden alt=""><span><strong></strong><small class="strip" id="preview"></small></span><b>⌄</b></button>
+  <button id="bait" class="panel"><img hidden alt=""><span><strong></strong><small data-t="鱼饵"></small></span><b>⌄</b></button>
+ </div>
  <span id="hint" role="status"></span><button id="act" class="action" disabled></button>
 </footer>
+<dialog id="refusal"><p></p><button class="action" id="change" data-t="更换鱼饵" autofocus></button><button id="force" data-t="仍然抛竿"></button></dialog>
 <dialog id="menu"><div class="title"><strong></strong><button class="close">×</button></div><div class="items"></div></dialog>
 <dialog id="card"><div class="title"><strong></strong><button class="close">×</button></div><img alt=""><h2></h2><p></p><button class="action" id="ok" data-t="收起"></button></dialog>
 <script src="game.js"></script><script src="scene.js"></script></body></html>

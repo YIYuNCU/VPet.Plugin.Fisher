@@ -1,12 +1,16 @@
 'use strict';
 const $=q=>document.querySelector(q),host=window.chrome.webview,send=v=>host.postMessage(v);
 const act=$('#act'), card=$('#card'), menu=$('#menu');
+const refusal=$('#refusal');
+function paintBand(element,edges){
+ ['--a','--b','--c','--d'].forEach((key,i)=>element.style.setProperty(key,edges[i]+'%'));
+}
 const scenes=['Lake.png','Creek.png','CoastPainted.png'];
 let game={state:'Ready'}, info={}, config, labels, photo, start=0, cast=-1000, ptr=null, loading=false;
 function loadScene(site){
  const image=new Image();
  loading=true;act.disabled=true;
- image.onload=()=>{if(info.site!==site)return;photo=image;loading=false;act.disabled=false;};
+ image.onload=()=>{if(info.site!==site)return;photo=image;loading=false;updateButton();};
  image.onerror=()=>send('error');image.src=scenes[site];
 }
 function releasePointer(){
@@ -15,7 +19,7 @@ function releasePointer(){
 }
 function cancel(){releasePointer();send('cancel')}
 act.onpointerdown=e=>{
- if(e.button!==0||ptr!==null||card.open||menu.open||loading)return;
+ if(e.button!==0||ptr!==null||card.open||menu.open||refusal.open||loading)return;
  ptr=e.pointerId;act.setPointerCapture(ptr);send('down');
 };
 act.onpointerup=e=>{
@@ -28,30 +32,38 @@ window.onblur=cancel;
 $('#card .close').onclick=$('#ok').onclick=()=>send('close');
 card.oncancel=e=>{e.preventDefault();send('close')};
 $('#menu .close').onclick=()=>menu.close();
+refusal.oncancel=e=>{e.preventDefault();send('cancel')};
+$('#force').onclick=()=>send('force');
+$('#change').onclick=()=>{send('cancel');refusal.close();showMenu('bait')};
+function updateButton(){act.disabled=loading||(['Invalid','Empty'].includes(info.fit)&&game.state==='Ready')}
 function showMenu(kind){
  if(!config||game.state!=='Ready'||game.held)return;
  menu.className=kind;
- $('#menu strong').textContent=kind==='book'?`${config.sites[info.site]}  ·  ${labels['已收集']} ${info.unique}/30`:labels[kind==='site'?'钓场':'鱼饵'];
+ $('#menu strong').textContent=kind==='book'?`${config.sites[info.site]}  ·  ${labels['已收集']} ${info.unique}/${info.total}`:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
  const list=$('.items');list.replaceChildren();
- const data=kind==='book'?info.cards:config[kind+'s'];
+ const data=kind==='book'?info.cards:info[kind+'s'];
  data.forEach((item,index)=>{
   const row=document.createElement(kind==='book'?'div':'button');
   if(kind==='book'){
-   const image=new Image();image.src=`Fish/${item.id}.png`;
+   const image=new Image();if(item.image)image.src=item.image;
    if(!item.count)image.className='unknown';
    const details=document.createElement('small');
    details.textContent=item.count?`×${item.count}  ·  ${item.best} g`:item.rank;
-   row.append(image,item.count?item.name:labels['未发现'],details);
+   if(item.image)row.append(image);
+   row.append(item.count?item.name:labels['未发现'],details);
   }else{
    if(kind==='site'){const image=new Image();image.src=scenes[index];row.append(image)}
-   row.append(item);row.classList.toggle('selected',info[kind]===index);
-   row.onclick=()=>{send(kind+index);menu.close()};
+   if(item.icon){const image=new Image();image.src=item.icon;row.append(image)}
+   row.append(kind==='site'?config.sites[index]:item.name);
+   if(item.preview){const strip=document.createElement('small');strip.className='strip';paintBand(strip,item.preview);row.append(strip)}
+   row.classList.toggle('selected',info[kind]===(kind==='site'?index:item.id));
+   row.onclick=()=>{send(kind+' '+(item.id||item));menu.close()};
   }
   list.append(row);
  });
  menu.showModal();
 }
-for(const key of ['site','bait','book'])$('#'+key).onclick=()=>showMenu(key);
+for(const key of ['site','bait','rod','book'])$('#'+key).onclick=()=>showMenu(key);
 function clock(){if(config && info.weatherName)$('#sky').textContent=[new Date().toTimeString().slice(0,5),info.weatherName,info.tide].filter(Boolean).join(' · ')}
 setInterval(clock,10000);
 host.addEventListener('message',({data:d})=>{
@@ -70,31 +82,47 @@ host.addEventListener('message',({data:d})=>{
   return;
  }
  if(d.type==='info'){
+  if(menu.open&&info.version!==d.version)menu.close();
   const change=info.site!==d.site;info=d;
   if(change)loadScene(d.site);
-  $('#site strong').textContent=config.sites[d.site];$('#bait strong').textContent=config.baits[d.bait];
-  $('#total').textContent=d.unique+'/30';clock();
+  $('#site strong').textContent=config.sites[d.site];
+  for(const kind of ['rod','bait']){
+   const current=d[kind+'s'].find(x=>x.id===d[kind]),button=$('#'+kind),image=button.querySelector('img');
+   button.querySelector('strong').textContent=current?.name||labels['请选择鱼饵'];
+   button.title=labels[kind==='rod'?'钓竿':'鱼饵']+' · '+button.querySelector('strong').textContent;
+   image.hidden=!current?.icon;if(current?.icon)image.src=current.icon;
+   if(current?.preview){paintBand($('#preview'),current.preview);$('#preview').title=labels['基础容错']}
+  }
+  $('#notice').textContent=d.notice;$('#notice').hidden=!d.notice;
+  $('#total').textContent=d.unique+'/'+d.total;clock();updateButton();
   $('aside').hidden=!d.unsaved;$('aside').textContent=labels['渔获未保存'];return;
  }
  const old=game;game=d;
+ updateButton();
+ if(d.confirm&&!refusal.open){
+  releasePointer();
+  $('#refusal p').textContent=labels['当前场地和时段，使用【{0}】咬钩率为 0%。'].replace('{0}',()=>$('#bait strong').textContent);
+  refusal.showModal();$('#change').focus();
+ }else if(!d.confirm&&refusal.open)refusal.close();
  const {state,held,reason,result,test,tension,hp}=game;
  if(state==='Ready'&&held&&!old.held)start=performance.now();
- if(state==='Waiting'&&old.state==='Ready')cast=performance.now();
+ if(['NoBite','Waiting'].includes(state)&&old.state==='Ready')cast=performance.now();
  if(old.state!==state||old.held!==held){
   document.querySelectorAll('button.panel').forEach(b=>b.disabled=state!=='Ready'||held);
  }
  $('#gauge').hidden=state!=='Fighting';$('progress').value=Math.max(0,hp);$('i').style.left=tension+'%';
- act.textContent=labels[({Ready:'抛竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'收线中':'按住收线'})[state]||'抛竿'];
- $('#hint').textContent=labels[({Ready:'按住蓄力，松开抛竿。',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！',Fighting:'绿色最佳，黄色有效，红色危险。'})[state]||'收起'];
+ if(d.edges)paintBand($('#range'),d.edges);
+ act.textContent=labels[({Ready:'抛竿',NoBite:'收竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'收线中':'按住收线'})[state]||'抛竿'];
+ $('#hint').textContent=d.guide||labels[({Ready:'按住蓄力，松开抛竿。',NoBite:'收竿',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！'})[state]||'收起'];
  if(state==='Ready'&&card.open)card.close();
- if(['Caught','Broken','Escaped'].includes(state)&&!card.open){
+ if(['Caught','Broken','Escaped','Retrieved'].includes(state)&&!card.open){
   releasePointer();
   const won=state==='Caught';
-  $('#card strong').textContent=labels[won?'钓鱼成功':'鱼儿跑了'];
+  $('#card strong').textContent=labels[won?'钓鱼成功':state==='Retrieved'?'已收竿':'鱼儿跑了'];
   $('#card img').hidden=!won;
-  if(won)$('#card img').src=`Fish/${result.id}.png`;
+  if(won)$('#card img').src=result.image;
   $('h2').textContent=won?result.name:'';
-  $('p').textContent=won?[result.grams+' g',result.rank,result.shiny&&labels['闪光'],result.record&&labels['新纪录']].filter(Boolean).join(' · '):reason;
+  $('#card p').textContent=won?[result.grams+' g',result.rank,result.shiny&&labels['闪光'],result.record&&labels['新纪录']].filter(Boolean).join(' · '):reason;
   card.showModal();$('#ok').focus();
  }
 });

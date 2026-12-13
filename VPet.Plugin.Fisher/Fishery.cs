@@ -50,50 +50,23 @@ internal record Species(int Index, string Name, int Min, int Max)
     ];
 }
 
-internal readonly record struct Waters(int Site, int Bait, int Weather, bool DawnOrDusk, bool HighTide)
+internal readonly record struct Waters(int Site, string Bait, int Weather, bool DawnOrDusk, bool HighTide, long Slot = 0)
 {
-    public static Waters At(int site, int bait, DateTime local)
+    public static Waters At(int site, string bait, DateTime local)
     {
         int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
         int roll = new Random(slot * 3 + site).Next(100);
         int weather = roll switch { <35 => 0, <60 => 1, <80 => 2, <90 => 3, <97 => 4, _ => 5 };
-        return new(site,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30);
+        return new(site,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, slot);
     }
 
     public bool BossAllowed => DawnOrDusk && (Site switch
     {
-        0 => Weather == 2 && Bait == 2,
-        1 => Bait == 1,
+        0 => Weather == 2 && Bait == ContentSnapshot.Nectar,
+        1 => Bait == ContentSnapshot.Worm,
         _ => HighTide
     });
 
-    public Species Choose(Random rng, double power)
-    {
-        // Distribute each tier's probability evenly across the eligible species first.
-        Span<double> weights = stackalloc double[] {55d/3,55d/3,55d/3,12.5,12.5,6.5,6.5,5,1.8,BossAllowed ? .2 : 0};
-        double total = 0;
-        for (int i=0; i<10; i++)
-        {
-            var fish = Species.All[Site*10+i];
-            if (Weather==2 && fish.Rank>=2) weights[i]*=1.2;
-            if (Weather==4 && fish.Rank>=3) weights[i]*=1.5;
-            if (Weather==5 && fish.Rank>=2) weights[i]*=1.4;
-            if (fish.Max>=3000)
-            {
-                if (Weather==3) weights[i]*=1.35;
-                if (Site==2 && HighTide) weights[i]*=1.25;
-                if (power>=.75) weights[i]*=1.35;
-            }
-            if (power<.35 && fish.Max<=1000) weights[i]*=1.4;
-            if (Bait==1 && Site==1 && i>=3) weights[i]*=1.3;
-            if (Bait==2 && Site==0 && i>=6) weights[i]*=1.6;
-            total+=weights[i];
-        }
-        double roll = rng.NextDouble()*total;
-        for (int i=0; i<10; i++)
-            if ((roll-=weights[i])<0) return Species.All[Site*10+i];
-        return Species.All[Site*10];
-    }
 }
 
 internal sealed class Journal

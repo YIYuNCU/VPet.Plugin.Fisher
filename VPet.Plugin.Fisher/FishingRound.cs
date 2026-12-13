@@ -12,7 +12,7 @@ public interface IAquarium
     System.Collections.Generic.IReadOnlyList<FishInstance> Residents { get; }
 }
 
-internal enum Phase { Ready, Waiting, Bite, Fighting, Caught, Escaped, Broken }
+internal enum Phase { Ready, Waiting, Bite, Fighting, Caught, Escaped, Broken, NoBite, Retrieved }
 
 internal sealed class FishingRound
 {
@@ -20,26 +20,38 @@ internal sealed class FishingRound
     public double Tension { get; private set; }
     public double Stamina { get; private set; }
     public int CatchCount { get; private set; }
-    private double remaining, slack, overload, elapsed;
+    private double remaining, slack, overload, elapsed, accumulator;
 
-    public Species Target { get; private set; }
+    public FishDef Target { get; private set; }
+    public ContentSnapshot Snapshot { get; private set; }
+    public Bands Bands { get; private set; }
     public Waters Water { get; private set; }
-    public bool Active => State is Phase.Waiting or Phase.Bite or Phase.Fighting;
+    public bool Active => State is Phase.Waiting or Phase.Bite or Phase.Fighting or Phase.NoBite;
     public bool TestingBait => State == Phase.Waiting && remaining is > .5 and < 1.1;
 
-    public void Cast(Waters water, Species target, double power)
+    public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false)
     {
-        if (Active) return;
-        Target = target;
+        if (State != Phase.Ready || !(pool.CanStart || (confirmed && pool.Fit == Fit.Refused))) return;
+        Snapshot = snapshot;
         Water = water;
+        if (!pool.CanStart)
+        {
+            State = Phase.NoBite;
+            remaining = 30;
+            return;
+        }
+        var pick = pool.Choose(rng);
+        Target = pick.Fish;
+        Bands = BandResolver.Resolve(Scene.At(water.Site), rod, Target);
         State = Phase.Waiting;
-        remaining = Random.Shared.Next(5, 13) * (water.Weather == 1 ? .9 : 1) * (power < .35 ? .8 : 1);
+        remaining = pick.Wait(rng);
     }
 
     public void Press()
     {
         switch (State)
         {
+            case Phase.NoBite: State = Phase.Retrieved; break;
             case Phase.Waiting: State = Phase.Escaped; break;
             case Phase.Bite:
                 State = Phase.Fighting;
@@ -53,6 +65,11 @@ internal sealed class FishingRound
 
     public void Tick(double seconds, bool held)
     {
+        if (State == Phase.NoBite)
+        {
+            if ((remaining -= seconds) <= 1e-9) State = Phase.Retrieved;
+            return;
+        }
         if (State is Phase.Waiting or Phase.Bite)
         {
             remaining -= seconds;
@@ -60,28 +77,26 @@ internal sealed class FishingRound
             if (State == Phase.Waiting)
             {
                 State = Phase.Bite;
-                remaining = Target.Reaction * (Water.Site == 0 ? 1.3 : 1);
+                remaining += Target.Reaction;
+                if (remaining <= 0) State = Phase.Escaped;
             }
             else State = Phase.Escaped;
             return;
         }
         // Fixed small steps keep threshold crossings stable on slow UI frames.
-        while (State == Phase.Fighting && seconds > 0)
+        accumulator += seconds;
+        const double dt = .01;
+        while (State == Phase.Fighting && accumulator >= dt-1e-10)
         {
-            double dt = Math.Min(seconds, 0.01);
-            seconds -= dt;
+            accumulator -= dt;
             elapsed += dt;
-            double ratio = Stamina / Target.Energy;
-            int stage = Target.Rank < 5 ? 0 : ratio switch { >.7 => 0, >.4 => 1, >.15 => 2, _ => 3 };
-            double cycle = Math.Sin((3 + Target.Rank*.5 + Water.Site + stage)*elapsed);
-            double pull = 6 + Target.Rank + stage + (5 + Target.Rank*2) * cycle;
+            double pull = Target.PullSpeed * Scene.At(Water.Site).Pull * (1+.25*Math.Sin(Math.PI*elapsed));
             Tension = Math.Clamp(Tension + dt * ((held ? 26 : -32) + pull), 0, 100);
             slack = Tension < 10 ? slack + dt : 0;
             overload = Tension >= 100 ? overload + dt : 0;
             if (slack >= 1.5) State = Phase.Escaped;
             if (overload >= 0.5) State = Phase.Broken;
-            if (Tension is >= 25 and <= 75)
-                Stamina -= dt * (Water.Site == 1 ? .9 : 1) * (Tension is >= 40 and <= 60 ? 18 : 12);
+            Stamina -= dt * (Water.Site == 1 ? .9 : 1) * Bands.Drain(Tension);
             if (Stamina <= 0)
             {
                 State = Phase.Caught;

@@ -92,3 +92,44 @@
 闪光#Shiny:|
 青竹竿#Bamboo rod:|
 未发现#Unknown:|
+钓竿#Rod:|
+收竿#Retrieve:|
+更换鱼饵#Change bait:|
+仍然抛竿#Cast anyway:|
+当前场地和时段，使用【{0}】咬钩率为 0%。#At this location and time, the bite chance with {0} is 0%.:|
+已收竿#Line retrieved:|
+请选择鱼饵#Select bait:|
+基础容错#Base tension zones:|
+未安装的鱼种#Missing species:|
+仅部分鱼种适用#Only some species take this bait:|
+此处没有鱼会吃这种鱼饵。#No fish here take this bait.:|
+当前时段没有可钓鱼种#No fish available at this time:|
+内容包无效，请重新选择鱼饵。#Bait unavailable. Select another bait.:|
+收线#Reel in:|
+放线#Let out:|
+保持#Hold steady:|
+刷新内容包#Refresh packs:|
+空闲后应用刷新。#Changes will apply when idle.:|
+当前来源#Current sources:|
+内置内容#Built-in content:|
+警告#Warning:|
+错误#Error:|
+请检查目录权限和链接。#Check directory access and links.:|
+请使用与目录同名的非保留包 ID。#Use a non-reserved pack ID matching the folder.:|
+同包对象 ID 重复，请重命名。#Rename the duplicate object ID.:|
+最小克重不能大于最大克重。#Minimum weight exceeds maximum weight.:|
+请检查 JSON 格式。#Check JSON syntax.:|
+请检查文件是否存在、可读且图片完整。#Check that files exist, are readable and images are intact.:|
+包 ID 冲突，请仅保留一份。#Duplicate pack ID. Keep one copy.:|
+请缩小文件：JSON 最多 1 MiB，图片合计最多 128 MiB。#Reduce files to 1 MiB JSON and 128 MiB total images.:|
+请提供完整的 PNG，尺寸不超过 2048×2048。#Use a valid PNG no larger than 2048×2048.:|
+字段无效，请按约束修改。#Invalid field. Check the constraint.:|
+键重复，请仅保留一个。#Duplicate key. Keep one occurrence.:|
+未知字段，请移除。#Remove unknown field.:|
+缺少必填字段，请补齐。#Add the missing required field.:|
+引用错误，请核对对象 ID。#Invalid reference. Check the object ID.:|
+引用未安装，已忽略。#Optional reference not installed. Ignored.:|
+角色动作#Character actions:|
+自动选择#Automatic selection:|
+多个动作可用，请选择。#Multiple actions available. Select one.:|
+桌面动作未登记，已跳过。#Unregistered desktop action skipped.:|

@@ -5,6 +5,7 @@
  </PropertyGroup>
  <ItemGroup>
   <ProjectReference Include="../../VPet.Plugin.Fisher/VPet.Plugin.Fisher.csproj"/>
+  <None Include="../../docs/0.3.2/example/pack.json" Link="pack.json" CopyToOutputDirectory="PreserveNewest"/>
   <HostFiles Include="$(HostBin)\VPet-Simulator*.dll;$(HostBin)\Panuon*.dll;$(HostBin)\LinePutScript*.dll"/>
  </ItemGroup>
  <Target AfterTargets="Build" Name="UseHostAssemblies"><Copy SourceFiles="@(HostFiles)" DestinationFolder="$(TargetDir)"/></Target>

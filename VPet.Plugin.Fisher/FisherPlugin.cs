@@ -1,4 +1,7 @@
 using VPet_Simulator.Windows.Interface;
+using System.IO;
+using System.Linq;
+using System;
 
 namespace VPet.Plugin.Fisher;
 
@@ -8,6 +11,13 @@ public class FisherPlugin : MainPlugin
     private winSetting settings;
     private FishingWindow fishing;
     private FishingEntry entry;
+    internal ContentStore Store { get; } = new();
+    internal static string PacksRoot => Path.Combine(ExtensionValue.GetMODStorage("Fisher"),"Packs");
+    internal void Refresh()
+    {
+        Store.Refresh(PacksRoot, Set.DisabledPacks.Split(',',StringSplitOptions.RemoveEmptyEntries).ToHashSet(), fishing?.Idle ?? true);
+        settings?.Render();
+    }
     public FisherPlugin(IMainWindow mainwin) : base(mainwin) { }
     public override string PluginName => "Fisher";
 
@@ -16,6 +26,7 @@ public class FisherPlugin : MainPlugin
         if (MW.Set[PluginName] is { } saved) Set = new Setting(saved);
         if (!Set.Contains("Enabled")) Set.Enabled = true;
         MW.Set[PluginName] = Set;
+        Refresh();
     }
 
     public override void Setting() => MW.Dispatcher.Invoke(() =>
@@ -38,7 +49,7 @@ public class FisherPlugin : MainPlugin
         {
             if (fishing == null)
             {
-                fishing = new FishingWindow();
+                fishing = new FishingWindow(Store, Set);
                 fishing.Closed += (_, _) => fishing = null;
                 fishing.Show();
             }

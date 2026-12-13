@@ -43,7 +43,7 @@ function draw(ms){
  for(let i=0;i<(info.site===2?0:16);i++){
   pen.save();pen.translate((i*233+ms*.045)%1620-30+26*Math.sin(t+i),(ms*.04+i*211)%1050);pen.rotate(t+i);oval(0,0,7,3,info.site===1?'#eb6a26dd':'#ffccdbd9');pen.restore();
  }
- const fight=state==='Fighting', waiting=['Bite','Waiting','Fighting'].includes(state);
+ const fight=state==='Fighting', waiting=['Bite','Waiting','Fighting','NoBite'].includes(state);
  const bend=fight?tension*.95:0;
  const offset=[-24,-12,-133][info.site];
  const tx=805-bend*.36,ty=398+bend+offset*.4;

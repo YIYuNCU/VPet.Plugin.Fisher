@@ -7,12 +7,17 @@
         mc:Ignorable="d"
         Title="{ll:Str 桌宠钓鱼日记 设置}" MinHeight="100" MinWidth="150" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource DARKPrimary}" Foreground="{DynamicResource DARKPrimaryText}"
-        SizeToContent="WidthAndHeight">
+        Width="560" Height="460" MaxHeight="720">
     <Window.Resources>
         <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
     </Window.Resources>
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+    <DockPanel Margin="20">
+        <Button DockPanel.Dock="Bottom" Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6" Margin="0,12,0,0"/>
+        <StackPanel DockPanel.Dock="Top">
         <CheckBox x:Name="CbEnabled" Content="{ll:Str 启用}" Margin="0,0,0,12"
                   Foreground="{DynamicResource DARKPrimaryText}"/>
-    </StackPanel>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
+    </DockPanel>
 </Window>
