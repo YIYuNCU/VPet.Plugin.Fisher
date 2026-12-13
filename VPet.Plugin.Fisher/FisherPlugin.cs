@@ -2,6 +2,10 @@ using VPet_Simulator.Windows.Interface;
 using System.IO;
 using System.Linq;
 using System;
+using System.Windows;
+using System.Windows.Controls;
+using LinePutScript.Localization.WPF;
+using VPet_Simulator.Core;
 
 namespace VPet.Plugin.Fisher;
 
@@ -11,6 +15,46 @@ public class FisherPlugin : MainPlugin
     private winSetting settings;
     private FishingWindow fishing;
     private FishingEntry entry;
+    private MenuItem stop;
+    private FishingSession session;
+
+    // The referenced interface predates PetActivity. Main.State is also the host's source for it.
+    PetStatus ReadPet()
+    {
+        try { return ReadActivity(); }
+        catch (Exception e) when (e is MissingMemberException or TypeLoadException or InvalidOperationException) { return null; }
+    }
+
+    PetStatus ReadActivity()
+    {
+        var save = MW.Core?.Save;
+        if (save == null || MW.Main == null || !ReferenceEquals(save,MW.GameSavesData?.GameSave)) return null;
+        var activity = MW.Main.State switch
+        {
+            Main.WorkingState.Nomal => PauseReason.None,
+            Main.WorkingState.Sleep => PauseReason.Sleeping,
+            Main.WorkingState.Travel => PauseReason.Travel,
+            _ => PauseReason.Busy
+        };
+        if (save.Mode == IGameSave.ModeType.Ill) activity = PauseReason.Ill;
+        return new(save, MW.PrefixSave, activity, MW.Set.EnableFunction ? save.Strength/save.StrengthMax : null);
+    }
+
+    void NotifyRare(LocalName fish)
+    {
+        var name = fish.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s => s.Translate());
+        MW.Main?.LabelDisplayShow("自动钓鱼".Translate()+" · "+name, 3000);
+    }
+
+    void UpdateMenu()
+    {
+        if (stop == null) return;
+        stop.Visibility = session.Running ? Visibility.Visible : Visibility.Collapsed;
+        var notice = session.Notice?.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s => s.Translate());
+        stop.Header = "停止自动钓鱼".Translate() + $" · {session.Caught}" +
+            (session.Pause == PauseReason.None ? "" : " · " + "已暂停".Translate()) +
+            (notice == null ? "" : " · " + notice);
+    }
     internal ContentStore Store { get; } = new();
     internal string CurrentPet()
     {
@@ -20,7 +64,7 @@ public class FisherPlugin : MainPlugin
     internal static string PacksRoot => Path.Combine(ExtensionValue.GetMODStorage("Fisher"),"Packs");
     internal void Refresh()
     {
-        Store.Refresh(PacksRoot, Set.DisabledPacks.Split(',',StringSplitOptions.RemoveEmptyEntries).ToHashSet(), fishing?.Idle ?? true);
+        Store.Refresh(PacksRoot, Set.DisabledPacks.Split(',',StringSplitOptions.RemoveEmptyEntries).ToHashSet(), !session.Running && (fishing?.Idle ?? true));
         settings?.Render();
     }
     public FisherPlugin(IMainWindow mainwin) : base(mainwin) { }
@@ -31,6 +75,9 @@ public class FisherPlugin : MainPlugin
         if (MW.Set[PluginName] is { } saved) Set = new Setting(saved);
         if (!Set.Contains("Enabled")) Set.Enabled = true;
         MW.Set[PluginName] = Set;
+        session = new FishingSession(Store, ReadPet);
+        session.Changed += UpdateMenu;
+        session.RareCaught += NotifyRare;
         Refresh();
     }
 
@@ -49,12 +96,13 @@ public class FisherPlugin : MainPlugin
     {
         var items = MW.Main.ToolBar.MenuDIY.Items;
         if (entry != null) items.Remove(entry);
+        if (stop != null) items.Remove(stop);
         entry = new FishingEntry { IsEnabled = Set.Enabled };
         entry.Click += (_, _) =>
         {
             if (fishing == null)
             {
-                fishing = new FishingWindow(Store, Set, CurrentPet);
+                fishing = new FishingWindow(Store, Set, CurrentPet, session);
                 fishing.Closed += (_, _) => fishing = null;
                 fishing.Show();
             }
@@ -63,6 +111,10 @@ public class FisherPlugin : MainPlugin
             fishing.Activate();
         };
         items.Add(entry);
+        stop = new MenuItem();
+        stop.Click += (_,_) => session.Stop();
+        items.Add(stop);
+        UpdateMenu();
     });
 
     internal void Enable(bool enabled)
@@ -70,14 +122,22 @@ public class FisherPlugin : MainPlugin
         Set.Enabled = enabled;
         MW.Set[PluginName] = Set;
         if (entry != null) entry.IsEnabled = enabled;
-        if (!enabled) fishing?.Close();
+        if (!enabled) { session.Stop(); fishing?.Close(); }
     }
 
     public override void EndGame() => MW.Dispatcher.Invoke(() =>
     {
+        session?.Stop();
+        if (session != null)
+        {
+            session.Changed -= UpdateMenu;
+            session.RareCaught -= NotifyRare;
+        }
         if (entry != null)
         {
             MW.Main.ToolBar.MenuDIY.Items.Remove(entry);
+            MW.Main.ToolBar.MenuDIY.Items.Remove(stop);
+            stop = null;
             entry = null;
         }
         fishing?.Close();

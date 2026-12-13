@@ -3,7 +3,11 @@ using System.IO;
 using System.Linq;
 using VPet.Plugin.Fisher;
 
+var testRoot = VPet_Simulator.Windows.Interface.ExtensionValue.Root;
+VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot.CreateSubdirectory("automatic");
 PackTests.Run();
+SessionTests.Run();
+VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
 
 var content = new ContentSnapshot(new([],[]));
 var bamboo = content.Rods[0];

@@ -1,5 +1,5 @@
 桌宠钓鱼日记#Fishing Diary:|
-探索三处钓场，搭配竿饵，收集内置与扩展鱼种。#Explore three waters, choose rods and bait, and collect native and add-on fish.:|
+探索三处钓场，手动或自动钓鱼，收集内置与扩展鱼种。#Fish manually or automatically in three waters and collect native and add-on fish.:|
 桌宠钓鱼日记 设置#Fishing Diary Settings:|
 启用#Enable:|
 萝莉湖畔#Loli Lake:|
@@ -134,3 +134,25 @@
 多个动作可用，请选择。#Multiple actions available. Select one.:|
 桌面动作未登记，已跳过。#Unregistered desktop action skipped.:|
 规格文件无效，请重新安装完整插件。#Invalid schema. Reinstall the complete plugin.:|
+自动钓鱼#Auto fishing:|
+时长（分钟）#Duration (minutes):|
+不限时#No limit:|
+稀有渔获提醒#Rare catch alerts:|
+开始钓鱼#Start fishing:|
+暂停#Pause:|
+继续#Resume:|
+停止自动钓鱼#Stop auto fishing:|
+已暂停#Paused:|
+自动钓鱼结束#Auto fishing ended:|
+尝试#Casts:|
+稀有及以上#Rare+:|
+剩余#Remaining:|
+关闭钓场后继续#Continues with the fishing window closed:|
+无法读取桌宠状态#Pet status unavailable:|
+桌宠正在睡觉#Pet is sleeping:|
+桌宠正在旅行#Pet is traveling:|
+桌宠正在忙碌#Pet is busy:|
+桌宠生病了#Pet is ill:|
+体力不足，恢复到 40% 后继续#Low energy. Resumes at 40%.:|
+存档已切换，请确认继续#Save changed. Confirm to resume.:|
+保存失败，请检查存档后继续#Save failed. Check the journal before resuming.:|

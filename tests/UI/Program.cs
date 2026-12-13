@@ -111,11 +111,63 @@ class Program
             File.Copy(Path.Combine(AppContext.BaseDirectory,"Web","Fish","00.png"),path);
         }
     }
+    static async Task Automatic()
+    {
+        await JS("$('#auto').click()");
+        await Wait("setup.open && $('#begin').disabled");
+        window.Close();
+        var store = new ContentStore();
+        var set = new Setting();
+        var pet = new PetStatus(new object(), "");
+        double clock = 0;
+        var session = new FishingSession(store, () => pet, new Random(123), () => clock);
+        void Advance(int count) { for (int i=0;i<count;i++) { clock++; session.Pulse(); } }
+        void Open()
+        {
+            window = new FishingWindow(store,set,null,session);
+            window.Show();
+        }
+        Open();
+        await Wait("photo && autoState.available && !loading");
+        await JS("send('site creek')");
+        await Wait("info.site===1 && !loading");
+        await JS("$('#auto').click()");
+        await Wait("setup.open && $('input[name=length]:checked').value==='30'");
+        await Shot("auto-setup");
+        await JS("window.stale=viewId+' '+roundId+' stop';$('#rare').click();$('#begin').click()");
+        await Wait("autoState.running && $('#act').disabled && $('#bait').disabled");
+        await JS("host.postMessage(stale);send('down');send('site lake');$('#pause').click()");
+        await Wait("autoState.reason && info.site===1 && !game.held");
+        await Shot("auto-paused");
+        await JS("$('#pause').click()");
+        await Wait("autoState.running && !autoState.reason");
+        var stale = await JS("viewId");
+        window.Close();
+        if (Application.Current.Windows.Count!=0 || !session.Running) throw new Exception("Window retained or session stopped");
+        Advance(45);
+        if (session.Caught < 1 || session.Caught != ModStorage.Load().Catches.Count) throw new Exception("Background catch");
+        pet=pet with {Activity=PauseReason.Sleeping};
+        Advance(1);
+        Open();
+        await Wait($"photo && autoState.reason && info.site===1 && info.count==={session.Caught}");
+        await JS($"host.postMessage({stale}+' '+roundId+' stop')");
+        await Shot("auto-reopen");
+        if (!session.Running || session.Pause!=PauseReason.Sleeping) throw new Exception("Old view command");
+        pet=pet with {Activity=PauseReason.None};
+        Advance(30);
+        await Wait("autoState.running && !autoState.reason");
+        await JS("$('#stop').click()");
+        await Wait("!autoState.running && !$('#act').disabled && !$('#report').hidden");
+        await JS("send('down');send('up')");
+        await Wait("game.state==='Waiting'");
+        Console.WriteLine("PASS automatic controls, stale commands, pause, no-window settlement, sleep and reattach, stop and manual takeover");
+    }
     static async Task Run()
     {
         await Wait("photo && !loading && config && info.cards.length===10");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
+        if (Environment.GetCommandLineArgs().Contains("--auto")) { await Automatic(); return; }
         if (Environment.GetCommandLineArgs().Contains("--hold-browser-peers"))
         {
             await ReopenWindows(true);

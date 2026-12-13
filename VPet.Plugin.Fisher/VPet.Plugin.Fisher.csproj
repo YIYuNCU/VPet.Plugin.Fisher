@@ -4,11 +4,12 @@
     <OutputType>Library</OutputType>
     
     <UseWPF>true</UseWPF>
-    <Version>0.3.2</Version>
+    <Version>0.5.0</Version>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Check" />
     <Content Include="../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <Content Include="Web\*" CopyToOutputDirectory="PreserveNewest" />

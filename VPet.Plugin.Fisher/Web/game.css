@@ -28,3 +28,14 @@ dialog::backdrop{background:#143c564a;backdrop-filter:blur(3px)}.title{backgroun
 #menu{width:min(90vw,790px)}#menu.book .items{grid-template-columns:repeat(5,1fr)}#menu.bait{width:460px}
 aside{position:absolute;left:50%;top:5%;transform:translateX(-50%);padding:8px;background:#8a302a;color:white;border-radius:8px}[hidden]{display:none!important}
 @media(max-width:800px){.panel{padding:8px;gap:6px}.action{min-width:116px}#hint{font-size:13px;padding:8px}.items{padding:10px;gap:6px}.items>*{padding:5px}}
+#auto{margin-left:auto;gap:7px}#timeLeft:empty{display:none}#timeLeft{font-variant-numeric:tabular-nums;color:var(--accent)}
+#setup{width:min(380px,92vw);overflow:auto;max-height:94vh}#options{display:grid;gap:15px;text-align:left;padding:20px;overflow-wrap:anywhere}
+#options fieldset{border:0;padding:0;display:flex;gap:4px;margin:0}legend{margin-bottom:7px}
+#options label{cursor:pointer}#options input{accent-color:var(--accent)}#options fieldset label{flex:1;position:relative}
+#options fieldset input{position:absolute;opacity:0}#options fieldset span{background:white;display:block;text-align:center;padding:9px 4px;border-radius:7px;white-space:nowrap}
+#options fieldset input:checked+span{background:var(--accent);color:var(--text)}#options fieldset input:focus-visible+span{outline:2px solid var(--ink)}
+#autoNote,#report{font-size:13px;line-height:1.6}#begin{padding:10px}#begin:disabled{opacity:.5}
+#session{display:flex;gap:10px;align-items:center;justify-content:flex-end;min-width:0}#session button{white-space:nowrap;padding:12px;min-width:0;font-size:15px}
+#progress{background:#113347db;border-radius:8px;padding:9px 12px;color:white;white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+body.auto #gear{max-width:33%}body.auto #act,body.auto #hint,body.auto #notice{display:none}body.auto #auto{cursor:default}
+aside{top:18%}@media(max-width:820px){body.auto #gear{display:none}#session{width:100%}#progress{margin-right:auto}}

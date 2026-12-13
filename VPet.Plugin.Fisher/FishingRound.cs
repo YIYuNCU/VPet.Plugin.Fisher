@@ -13,9 +13,12 @@ public interface IAquarium
 }
 
 internal enum Phase { Ready, Waiting, Bite, Fighting, Caught, Escaped, Broken, NoBite, Retrieved }
+internal enum FailureReason { None, Early, Nibble, Late, Slack, Overload }
 
 internal sealed class FishingRound
 {
+    public Guid Id { get; } = Guid.NewGuid();
+    public FailureReason Failure { get; private set; }
     public Phase State { get; private set; }
     public double Tension { get; private set; }
     public double Stamina { get; private set; }
@@ -52,7 +55,10 @@ internal sealed class FishingRound
         switch (State)
         {
             case Phase.NoBite: State = Phase.Retrieved; break;
-            case Phase.Waiting: State = Phase.Escaped; break;
+            case Phase.Waiting:
+                Failure = TestingBait ? FailureReason.Nibble : FailureReason.Early;
+                State = Phase.Escaped;
+                break;
             case Phase.Bite:
                 State = Phase.Fighting;
                 Tension = 45;
@@ -65,6 +71,7 @@ internal sealed class FishingRound
 
     public void Tick(double seconds, bool held)
     {
+        if (!Active) return;
         if (State == Phase.NoBite)
         {
             if ((remaining -= seconds) <= 1e-9) State = Phase.Retrieved;
@@ -81,6 +88,7 @@ internal sealed class FishingRound
                 if (remaining <= 0) State = Phase.Escaped;
             }
             else State = Phase.Escaped;
+            if (State == Phase.Escaped) Failure = FailureReason.Late;
             return;
         }
         // Fixed small steps keep threshold crossings stable on slow UI frames.
@@ -96,6 +104,11 @@ internal sealed class FishingRound
             overload = Tension >= 100 ? overload + dt : 0;
             if (slack >= 1.5) State = Phase.Escaped;
             if (overload >= 0.5) State = Phase.Broken;
+            if (!Active)
+            {
+                Failure = State == Phase.Broken ? FailureReason.Overload : FailureReason.Slack;
+                return;
+            }
             Stamina -= dt * (Water.Site == 1 ? .9 : 1) * Bands.Drain(Tension);
             if (Stamina <= 0)
             {

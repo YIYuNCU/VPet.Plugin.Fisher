@@ -9,6 +9,8 @@
   <ItemGroup><Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/ModStorage.cs" Link="ModStorage.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/FishingSession.cs" Link="FishingSession.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/SettlementService.cs" Link="SettlementService.cs"/>
     <None Include="../../VPet.Plugin.Fisher/Fish.psv" Link="Fish.psv" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

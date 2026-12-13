@@ -11,6 +11,8 @@ namespace VPet.Plugin.Fisher
 
         public string Rod { get => GetString("Rod", ContentSnapshot.Bamboo); set => SetString("Rod",value); }
         public string Bait { get => GetString("Bait", ContentSnapshot.Bread); set => SetString("Bait",value); }
+        public string Duration { get => GetString("Duration", "30"); set => SetString("Duration",value); }
+        public bool RareNotice { get => GetBool("RareNotice"); set => SetBool("RareNotice",value); }
         public string DisabledPacks { get => GetString("DisabledPacks", ""); set => SetString("DisabledPacks",value); }
         public string PreferredAction(string pet) => GetString(ActionKey(pet), "");
         public void PreferAction(string pet,string id) => SetString(ActionKey(pet),id);

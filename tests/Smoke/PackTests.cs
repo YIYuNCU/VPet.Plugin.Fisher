@@ -53,6 +53,7 @@ internal static class PackTests
             store.Publish();
             var old = store.Current;
             var amber = old.At(1).Last();
+            SessionTests.Extension(store);
             if (old.Fish.Length != 31 || old.At(0).Count()!=10 || amber.Name.Text("zh-TW", null) != "琥珀溪哥" ||
                 amber.Name.Text("en", null) != "Amber Dace" || !old.Issues.Any(i=>i.Warning) || amber.BaitRates.ContainsKey("bad.pack:extra"))
                 throw new Exception("Optional target or language fallback");

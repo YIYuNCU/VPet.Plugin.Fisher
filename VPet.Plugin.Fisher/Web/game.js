@@ -1,7 +1,41 @@
 'use strict';
-const $=q=>document.querySelector(q),host=window.chrome.webview,send=v=>host.postMessage(v);
+const $=q=>document.querySelector(q),host=window.chrome.webview;
+let viewId,roundId,revision=0;
+const send=v=>host.postMessage(v==='ready'?v:`${viewId} ${roundId} ${v}`);
 const act=$('#act'), card=$('#card'), menu=$('#menu');
 const refusal=$('#refusal');
+const setup=$('#setup');
+let autoState={running:false};
+$('#auto').onclick=()=>{
+ $('#water').textContent=[config.sites[info.site],$('#bait strong').textContent].join(' · ');
+ setup.showModal();
+};
+$('#setup .close').onclick=()=>setup.close();
+$('#begin').onclick=()=>{
+ send(`auto ${$('input[name=length]:checked').value} ${Number($('#rare').checked)}`);
+ setup.close();
+};
+$('#pause').onclick=()=>send(autoState.reason?'resume':'pause');
+$('#stop').onclick=()=>send('stop');
+function renderAuto(d){
+ const ended=autoState.running&&!d.running;
+ autoState=d;
+ document.body.classList.toggle('auto',d.running);
+ $('#session').hidden=!d.running;
+ $('#pause').textContent=labels[d.reason?'继续':'暂停'];
+ $('#begin').disabled=!d.available;
+ $('#autoNote').textContent=labels[d.available?'关闭钓场后继续':'无法读取桌宠状态'];
+ const seconds=Math.ceil(d.remaining||0);
+ const left=d.remaining===null?labels['不限时']:`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+ $('#timeLeft').textContent=d.running?left:'';
+ $('#auto').title=d.running?`${labels['剩余']} ${left}`:labels['自动钓鱼'];
+ const tally=`${labels['尝试']} ${d.attempts} · ${labels['渔获']} ${d.caught} · ${labels['稀有及以上']} ${d.rare}`;
+ $('#progress').textContent=[d.reason||d.notice,tally].filter(Boolean).join('\n');
+ $('#report').hidden=!d.report;
+ $('#report').textContent=labels['自动钓鱼结束']+' · '+tally;
+ if(ended||(!d.running&&d.report&&game.state==='Ready'&&!game.held))$('#hint').textContent=$('#report').textContent;
+ updateButton();
+}
 const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
 function paintBand(element,edges){
  ['--a','--b','--c','--d'].forEach((key,i)=>element.style.setProperty(key,edges[i]+'%'));
@@ -36,7 +70,12 @@ $('#menu .close').onclick=()=>menu.close();
 refusal.oncancel=e=>{e.preventDefault();send('cancel')};
 $('#force').onclick=()=>send('force');
 $('#change').onclick=()=>{send('cancel');refusal.close();showMenu('bait')};
-function updateButton(){act.disabled=loading||(['Invalid','Empty'].includes(info.fit)&&game.state==='Ready')}
+function updateButton(){
+ const busy=game.state!=='Ready'||game.held||game.confirm;
+ for(const id of ['site','bait','rod','auto'])$('#'+id).disabled=busy||autoState.running;
+ $('#book').disabled=busy;
+ act.disabled=loading||autoState.running||(['Invalid','Empty'].includes(info.fit)&&game.state==='Ready');
+}
 function showMenu(kind){
  if(!config||game.state!=='Ready'||game.held)return;
  menu.className=kind;
@@ -67,7 +106,11 @@ function showMenu(kind){
 for(const key of ['site','bait','rod','book'])$('#'+key).onclick=()=>showMenu(key);
 function clock(){if(config && info.weatherName)$('#sky').textContent=[new Date().toTimeString().slice(0,5),info.weatherName,info.tide].filter(Boolean).join(' · ')}
 setInterval(clock,10000);
-host.addEventListener('message',({data:d})=>{
+host.addEventListener('message',({data:packet})=>{
+ if(packet.revision<=revision||viewId&&viewId!==packet.viewId)return;
+ ({viewId,roundId,revision}=packet);
+ const d=packet.payload;
+ if(d.type==='auto'){renderAuto(d);return}
  if(d.type==='visibility'){
   if(d.paused)releasePointer();
   setPaused(d.paused);return;
@@ -78,6 +121,9 @@ host.addEventListener('message',({data:d})=>{
  }
  if(d.type==='init'){
   config=d;labels=d.labels;
+  const duration=[...document.querySelectorAll('input[name=length]')].find(el=>el.value===d.duration);
+  if(duration)duration.checked=true;
+  $('#rare').checked=d.rareNotice;
   document.querySelectorAll('[data-t]').forEach(el=>el.textContent=labels[el.dataset.t]);
   document.querySelectorAll('.close').forEach(el=>el.ariaLabel=labels['关闭']);
   return;
@@ -108,9 +154,6 @@ host.addEventListener('message',({data:d})=>{
  const {state,held,reason,result,test,tension,hp}=game;
  if(state==='Ready'&&held&&!old.held)start=performance.now();
  if(['NoBite','Waiting'].includes(state)&&old.state==='Ready')cast=performance.now();
- if(old.state!==state||old.held!==held){
-  document.querySelectorAll('button.panel').forEach(b=>b.disabled=state!=='Ready'||held);
- }
  $('#gauge').hidden=state!=='Fighting';$('progress').value=Math.max(0,hp);$('i').style.left=tension+'%';
  if(d.edges)paintBand($('#range'),d.edges);
  act.textContent=labels[({Ready:'抛竿',NoBite:'收竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'收线中':'按住收线'})[state]||'抛竿'];
@@ -118,8 +161,8 @@ host.addEventListener('message',({data:d})=>{
  if(state==='Ready'&&card.open)card.close();
  if(['Caught','Broken','Escaped','Retrieved'].includes(state)&&!card.open){
   releasePointer();
-  const won=state==='Caught';
-  $('#card strong').textContent=labels[won?'钓鱼成功':state==='Retrieved'?'已收竿':'鱼儿跑了'];
+  const won=state==='Caught'&&result!=null;
+  $('#card strong').textContent=labels[won?'钓鱼成功':state==='Caught'?'渔获未保存':state==='Retrieved'?'已收竿':'鱼儿跑了'];
   $('#card img').hidden=!won;
   if(won)$('#card img').src=resource(result.image);
   $('h2').textContent=won?result.name:'';

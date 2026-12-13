@@ -8,6 +8,21 @@ namespace VPet.Plugin.Fisher;
 
 internal static class ModStorage
 {
+    static readonly object writer = new();
+
+    // Different host windows can share ModData/Fisher. Never replace the file with a stale view.
+    public static Journal Append(FishInstance fish)
+    {
+        lock (writer)
+        {
+            var journal = Load();
+            if (journal.Catches.Any(c => c.Id == fish.Id)) return journal;
+            journal.Catches.Add(fish);
+            Save(journal);
+            return journal;
+        }
+    }
+
     static bool Valid(string id)
     {
         if (string.IsNullOrEmpty(id) || id.Length > 129) return false;

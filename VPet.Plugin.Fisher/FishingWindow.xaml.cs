@@ -20,14 +20,18 @@ public partial class FishingWindow : Window
     readonly DispatcherTimer watchdog = new() { Interval = TimeSpan.FromSeconds(25) };
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly Journal journal;
-    readonly bool readOnly;
+    readonly FishingSession session;
+    Guid viewId;
+    long revision;
+    int shownCount = -1;
+    bool shownUnsaved;
+    Guid RoundId => session.Running ? session.RoundId : round.Id;
     static bool loaderSet;
     static Task<CoreWebView2Environment> sharedEnvironment;
-    FishingRound round = new();
-    bool closed, failed, ready, held, dirty, paused, disposed;
+    FishingRound round => session.Manual;
+    bool closed, failed, ready, held, paused, disposed;
     double previous, unlock, castStart, power;
-    int site;
+    int site { get => session.Site; set => session.Site = value; }
     long minute = -1;
     readonly ContentStore store;
     readonly Setting settings;
@@ -48,7 +52,7 @@ public partial class FishingWindow : Window
     ContentSnapshot Data => store.Current;
     RodDef Rod => Data.Rods.FirstOrDefault(r=>r.Id == settings.Rod) ?? Data.Rods[0];
     Waters? confirmation;
-    internal bool Idle => !held && confirmation == null && round.State == Phase.Ready;
+    internal bool Idle => !session.Running && !held && confirmation == null && round.State == Phase.Ready;
     static string Text(LocalName name) => name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate());
     object result;
     string reason = "";
@@ -65,19 +69,15 @@ public partial class FishingWindow : Window
         store.Refresh(FisherPlugin.PacksRoot, null, true);
     }
 
-    internal FishingWindow(ContentStore content, Setting set, Func<string> pet = null)
+    internal FishingWindow(ContentStore content, Setting set, Func<string> pet = null, FishingSession shared = null)
     {
         currentPet = pet;
         store = content;
         settings = set;
         InitializeComponent();
         store.Changed += OnContent;
-        try { journal = ModStorage.Load(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-        {
-            journal = new();
-            readOnly = true;
-        }
+        session = shared ?? new FishingSession(store);
+        session.Changed += OnSession;
         watchdog.Tick += OnTimeout;
         ContentRendered += Start;
         timer.Tick += OnTick;
@@ -90,10 +90,17 @@ public partial class FishingWindow : Window
             closed = true;
             Actions.Cancel();
             store.Changed -= OnContent;
+            session.Changed -= OnSession;
             StopBrowser();
-            Save();
-            store.Publish();
+            session.ResetManual();
         };
+    }
+
+    void OnSession()
+    {
+        if (!ready || closed || paused) return;
+        if (shownCount != session.Journal.Catches.Count || !session.Running || shownUnsaved != session.Unsaved) SendInfo();
+        SendAuto();
     }
 
     void OnContent()
@@ -161,7 +168,7 @@ public partial class FishingWindow : Window
             timer.Stop();
             CancelInput();
         }
-        else timer.Start();
+        else { timer.Start(); SendInfo(); SendAuto(); }
         Post(new { type="visibility", paused });
     }
 
@@ -226,40 +233,64 @@ public partial class FishingWindow : Window
     void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (closed || failed || e.Source != Url) return;
-        var cmd = e.WebMessageAsJson;
-        if (cmd == "\"error\"") { Fail(); return; }
-        if (cmd == "\"ready\"")
+        var message = e.WebMessageAsJson;
+        if (message.Length > 512 || !message.StartsWith('"')) return;
+        if (message == "\"ready\"")
         {
             if (ready) return;
             watchdog.Stop();
+            viewId = Guid.NewGuid();
             ready = true;
             SendTheme();
-            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).ToDictionary(s=>s,s=>s.Translate()) });
-            SendInfo(); Send(); UpdateVisibility();
+            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).ToDictionary(s=>s,s=>s.Translate()),
+                duration=settings.Duration, rareNotice=settings.RareNotice });
+            Send(); UpdateVisibility();
             return;
         }
-        if (!ready || paused) return;
+        if (!ready) return;
+        var parts = JsonSerializer.Deserialize<string>(message).Split(' ',3);
+        if (parts.Length != 3 || parts[0] != viewId.ToString() || parts[1] != RoundId.ToString()) return;
+        var cmd = parts[2];
+        if (cmd == "error") { Fail(); return; }
+        if (paused) return;
+        if (session.Running)
+        {
+            if (cmd == "stop") session.Stop();
+            if (cmd == "pause") session.PauseByUser();
+            if (cmd == "resume") session.Resume();
+            return;
+        }
         switch (cmd)
         {
-            case "\"down\"": Input(true); return;
-            case "\"up\"": Input(false); return;
-            case "\"cancel\"": CancelInput(); return;
-            case "\"force\"":
+            case "down": Input(true); return;
+            case "up": Input(false); return;
+            case "cancel": CancelInput(); return;
+            case "force":
                 if (confirmation != null && Step() && confirmation != null) { TryCast(true); Send(); }
                 return;
-            case "\"close\"":
+            case "close":
                 if (!round.Active && round.State!=Phase.Ready)
                 {
                     Emit("end");
                     Actions.Cancel();
-                    held=false; round=new(); unlock=Now+.35; reason=""; result=null;
-                    store.Publish();
+                    held=false; unlock=Now+.35; reason=""; result=null;
+                    session.ResetManual();
                     SendInfo(); Send();
                 }
                 return;
         }
-        if (!Idle || cmd.Length > 256 || !cmd.StartsWith('"')) return;
-        string[] choice = JsonSerializer.Deserialize<string>(cmd).Split(' ',2);
+        if (!Idle || cmd.Length > 256) return;
+        if (cmd.StartsWith("auto ",StringComparison.Ordinal))
+        {
+            var fields = cmd.Split(' ');
+            if (fields.Length != 3 || fields[1] is not ("0" or "15" or "30" or "60") || fields[2] is not ("0" or "1")) return;
+            settings.Duration = fields[1];
+            settings.RareNotice = fields[2] == "1";
+            session.Start(settings.Bait,int.Parse(fields[1]),settings.RareNotice);
+            if (!session.Running) SendAuto();
+            return;
+        }
+        string[] choice = cmd.Split(' ',2);
         if (choice.Length != 2) return;
         string id = choice[1];
         if (choice[0]=="site" && ContentSnapshot.Sites.Contains(id)) site=ContentSnapshot.Sites.IndexOf(id);
@@ -295,8 +326,6 @@ public partial class FishingWindow : Window
         }
         else if (down)
         {
-            if (round.State==Phase.Waiting)
-                reason=(round.TestingBait ? "鱼儿还在试探，等浮漂完全下沉。" : "提竿太早了，鱼儿还没咬钩。").Translate();
             round.Press();
             if (!round.Active) Finish();
         }
@@ -313,7 +342,7 @@ public partial class FishingWindow : Window
         if (pool.Fit==Fit.Refused && !force) confirmation=water;
         else
         {
-            round.Cast(Data,water,Rod,pool,Random.Shared,force);
+            session.Cast(water,Rod,pool,force);
             if (round.Active) Emit("cast");
         }
         if (Idle) store.Publish();
@@ -337,35 +366,29 @@ public partial class FishingWindow : Window
         var before=round.State;
         bool nibble=round.TestingBait;
         round.Tick(dt,held);
-        if (!round.Active)
-        {
-            if (round.State==Phase.Escaped)
-                reason=(before==Phase.Bite ? "错过了提竿时机，浮漂下沉时要快一点。" : "鱼线太松，鱼儿脱钩了。").Translate();
-            Finish();
-        }
+        if (!round.Active) Finish();
         if (before!=round.State || round.State==Phase.Fighting || nibble!=round.TestingBait) Send();
         return true;
-    }
-
-    void Save()
-    {
-        if (!dirty || readOnly) return;
-        try { ModStorage.Save(journal); dirty=false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { dirty=true; }
     }
 
     void Finish()
     {
         held=false;
+        reason = round.Failure switch
+        {
+            FailureReason.Early => "提竿太早了，鱼儿还没咬钩。".Translate(),
+            FailureReason.Nibble => "鱼儿还在试探，等浮漂完全下沉。".Translate(),
+            FailureReason.Late => "错过了提竿时机，浮漂下沉时要快一点。".Translate(),
+            FailureReason.Slack => "鱼线太松，鱼儿脱钩了。".Translate(),
+            FailureReason.Overload => "鱼线断了，下次早点松手。".Translate(),
+            _ => ""
+        };
         if (round.State==Phase.Retrieved) reason="此处没有鱼会吃这种鱼饵。".Translate();
-        if (round.State==Phase.Broken) reason="鱼线断了，下次早点松手。".Translate();
         if (round.State!=Phase.Caught) return;
         var f=round.Target;
-        var fish=new FishInstance(Guid.NewGuid(),f.SaveId,Random.Shared.Next(f.Min,f.Max+1),DateTimeOffset.Now,Random.Shared.Next(200)==0);
-        bool record=!journal.Catches.Any(c=>c.SpeciesId==f.SaveId && c.Grams>=fish.Grams);
-        journal.Catches.Add(fish);
-        dirty=true;
-        Save();
+        var fish=session.Land();
+        if (fish==null) { reason="渔获未保存".Translate(); SendInfo(); return; }
+        bool record=!session.Journal.Catches.Any(c=>c.Id!=fish.Id && c.SpeciesId==f.SaveId && c.Grams>=fish.Grams);
         result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record };
         SendInfo();
     }
@@ -373,7 +396,7 @@ public partial class FishingWindow : Window
     void Post(object value)
     {
         if (!ready || closed) return;
-        try { View.PostWebMessageAsJson(JsonSerializer.Serialize(value)); }
+        try { View.PostWebMessageAsJson(JsonSerializer.Serialize(new { viewId, roundId=RoundId, revision=++revision, payload=value })); }
         catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { Fail(); }
     }
     void SendTheme()
@@ -383,6 +406,9 @@ public partial class FishingWindow : Window
     }
     void SendInfo()
     {
+        var journal=session.Journal;
+        shownCount=journal.Catches.Count;
+        shownUnsaved=session.Unsaved;
         var now=DateTime.Now;
         minute=now.Ticks/TimeSpan.TicksPerMinute;
         var w=round.Active ? round.Water : Waters.At(site,settings.Bait,now);
@@ -402,7 +428,31 @@ public partial class FishingWindow : Window
             rods=Data.Rods.Select(r=>new {id=r.Id,name=Text(r.Name),icon=r.Icon,preview=BandResolver.Resolve(Scene.At(site),r).Edges}),
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
             tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Catches.Count,
-            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, missing, unsaved=readOnly||dirty});
+            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, missing, unsaved=session.Unsaved});
+    }
+    static readonly string[] AutoLabels = ["自动钓鱼","时长（分钟）","不限时","稀有渔获提醒","开始钓鱼","暂停","继续","停止自动钓鱼","已暂停","自动钓鱼结束","尝试","稀有及以上","剩余","关闭钓场后继续","无法读取桌宠状态"];
+
+    void SendAuto()
+    {
+        var message = session.Pause switch
+        {
+            PauseReason.User => "已暂停",
+            PauseReason.Sleeping => "桌宠正在睡觉",
+            PauseReason.Travel => "桌宠正在旅行",
+            PauseReason.Busy => "桌宠正在忙碌",
+            PauseReason.Ill => "桌宠生病了",
+            PauseReason.Tired => "体力不足，恢复到 40% 后继续",
+            PauseReason.Unavailable => "无法读取桌宠状态",
+            PauseReason.Switched => "存档已切换，请确认继续",
+            PauseReason.Save => "保存失败，请检查存档后继续",
+            PauseReason.Empty => "当前时段没有可钓鱼种",
+            PauseReason.Invalid => "内容包无效，请重新选择鱼饵。",
+            PauseReason.Refused => "此处没有鱼会吃这种鱼饵。",
+            _ => null
+        };
+        Post(new { type="auto", running=session.Running, available=session.Running || session.Available,
+            remaining=session.Remaining, reason=message?.Translate(), attempts=session.Attempts, caught=session.Caught,
+            rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice) });
     }
     void Send()
     {
