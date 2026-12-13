@@ -451,6 +451,7 @@ public partial class FishingWindow : Window
             _ => null
         };
         Post(new { type="auto", running=session.Running, available=session.Running || session.Available,
+            duration=session.AttemptDuration, elapsed=session.AttemptElapsed, landed=session.LastCatchImage,
             remaining=session.Remaining, reason=message?.Translate(), attempts=session.Attempts, caught=session.Caught,
             rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice) });
     }

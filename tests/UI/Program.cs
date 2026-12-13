@@ -111,6 +111,12 @@ class Program
             File.Copy(Path.Combine(AppContext.BaseDirectory,"Web","Fish","00.png"),path);
         }
     }
+    sealed class AutoRandom : Random
+    {
+        int attempts;
+        public override double NextDouble() => .5;
+        public override int Next(int maxValue) => maxValue == 100 && ++attempts == 2 ? 99 : 0;
+    }
     static async Task Automatic()
     {
         await JS("$('#auto').click()");
@@ -120,7 +126,7 @@ class Program
         var set = new Setting();
         var pet = new PetStatus(new object(), "");
         double clock = 0;
-        var session = new FishingSession(store, () => pet, new Random(123), () => clock);
+        var session = new FishingSession(store, () => pet, new AutoRandom(), () => clock);
         void Advance(int count) { for (int i=0;i<count;i++) { clock++; session.Pulse(); } }
         void Open()
         {
@@ -137,10 +143,27 @@ class Program
         await JS("window.stale=viewId+' '+roundId+' stop';$('#rare').click();$('#begin').click()");
         await Wait("autoState.running && $('#act').disabled && $('#bait').disabled");
         await JS("host.postMessage(stale);send('down');send('site lake');$('#pause').click()");
-        await Wait("autoState.reason && info.site===1 && !game.held");
+        await Wait("autoState.reason && info.site===1 && !game.held && !autoMotion");
         await Shot("auto-paused");
         await JS("$('#pause').click()");
-        await Wait("autoState.running && !autoState.reason");
+        await Wait("autoMotion && autoPose(autoMotion.start+200).u<1 && autoPose(lastFrame).u===1");
+        Advance(6);
+        await Wait("autoPose(lastFrame).state==='Bite'");
+        await Shot("auto-bite");
+        await Wait("autoPose(lastFrame).state==='Fighting' && !card.open && game.state==='Ready'");
+        Advance(2);
+        await Wait("autoState.caught===1 && autoPose(lastFrame).fish?.naturalWidth>0 && !card.open");
+        await Shot("auto-land");
+        await Wait("autoPose(lastFrame).state==='Waiting' && autoPose(lastFrame).u<1");
+        Advance(1);
+        await Wait("autoState.elapsed===1 && autoPose(autoMotion.start+1000).u<1 && autoPose(autoMotion.start+1300).u===1");
+        Advance(7);
+        await Wait("autoState.attempts===2 && autoState.caught===1 && autoPose(lastFrame).state==='Reel' && !autoPose(lastFrame).fish");
+        window.Close();
+        Advance(3);
+        Open();
+        await Wait("photo && autoState.elapsed===3 && autoPose(lastFrame).u===1 && !autoMotion.reel");
+        Console.WriteLine("PASS automatic cast, bite, fight, landing, recast, miss and mid-round reattach");
         var stale = await JS("viewId");
         window.Close();
         if (Application.Current.Windows.Count!=0 || !session.Running) throw new Exception("Window retained or session stopped");
@@ -157,7 +180,7 @@ class Program
         Advance(30);
         await Wait("autoState.running && !autoState.reason");
         await JS("$('#stop').click()");
-        await Wait("!autoState.running && !$('#act').disabled && !$('#report').hidden");
+        await Wait("!autoState.running && !autoMotion && !$('#act').disabled && !$('#report').hidden");
         await JS("send('down');send('up')");
         await Wait("game.state==='Waiting'");
         Console.WriteLine("PASS automatic controls, stale commands, pause, no-window settlement, sleep and reattach, stop and manual takeover");

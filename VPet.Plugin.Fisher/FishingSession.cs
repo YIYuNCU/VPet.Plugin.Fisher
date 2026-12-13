@@ -32,6 +32,9 @@ internal sealed class FishingSession
     public int Attempts { get; private set; }
     public int Caught { get; private set; }
     public int Rare { get; private set; }
+    public double AttemptDuration => Running && Pause == PauseReason.None ? fullWait : 0;
+    public double AttemptElapsed => AttemptDuration > 0 ? fullWait - wait : 0;
+    public string LastCatchImage { get; private set; }
     public double? Remaining { get; private set; }
     public bool HasReport { get; private set; }
     public LocalName Notice { get; private set; }
@@ -84,6 +87,7 @@ internal sealed class FishingSession
         notify = rareNotice;
         Remaining = minutes == 0 ? null : minutes*60;
         Attempts = Caught = Rare = 0;
+        LastCatchImage = null;
         Notice = null;
         HasReport = Running = true;
         tired = false;
@@ -102,6 +106,7 @@ internal sealed class FishingSession
         Pause = PauseReason.None;
         owner = null;
         pending = null;
+        LastCatchImage = null;
         Notice = null;
         ResetManual();
         Changed?.Invoke();
@@ -174,7 +179,7 @@ internal sealed class FishingSession
         double current = now(), dt = current - last;
         last = current;
         if (dt == 0) return;
-        if (dt < 0 || dt > 3) { wait = fullWait; return; }
+        if (dt < 0 || dt > 3) { wait = fullWait; Changed?.Invoke(); return; }
         if (Pause != PauseReason.None)
         {
             if (Pause is PauseReason.User or PauseReason.Save or PauseReason.Switched or PauseReason.Unavailable) return;
@@ -196,10 +201,12 @@ internal sealed class FishingSession
         var fish = pending.Fish;
         pending = null;
         Attempts++;
+        LastCatchImage = null;
         if (rng.Next(100) < Success[fish.Rank])
         {
             if (settlement.Commit(RoundId,fish,rng) == null) { Suspend(PauseReason.Save); return; }
             Caught++;
+            LastCatchImage = fish.Image;
             if (fish.Rank >= 2)
             {
                 Rare++;

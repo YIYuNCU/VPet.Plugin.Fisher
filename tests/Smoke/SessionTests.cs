@@ -61,8 +61,10 @@ internal static class SessionTests
         Start(60);
         Advance(7);
         Require(s.Attempts==0 && s.Remaining==893,"Duplicate start");
+        Require(s.AttemptDuration==8 && s.AttemptElapsed==7 && s.LastCatchImage==null,"Automatic timing");
         now+=7200;
         s.Pulse();
+        Require(s.AttemptElapsed==0,"Reset cast after time jump");
         Advance(7);
         Require(s.Attempts==0 && s.Remaining==886,"No offline catch-up");
         pet=pet with { Energy=.24 };
@@ -95,10 +97,12 @@ internal static class SessionTests
         Advance(8);
         Require(s.Caught==1 && s.Attempts==1,"Confirm new save");
         var last=s.Journal.Catches.Last();
+        Require(s.AttemptElapsed==0 && s.LastCatchImage==$"Fish/{last.SpeciesId}.png","Committed catch image");
         Require(ModStorage.Append(last).Catches.Count==s.Journal.Catches.Count,"Duplicate round");
         s.Stop();
         Advance(30);
         Require(!s.Running && s.Caught==1,"Stop");
+        Require(s.AttemptDuration==0 && s.LastCatchImage==null,"Stopped animation");
         Start();
         Advance(900);
         Require(!s.Running && s.Remaining==0 && s.Caught==112,"Session expiry");
@@ -108,6 +112,7 @@ internal static class SessionTests
         using (File.Open(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None)) Advance(8);
         Advance(60);
         Require(s.Pause==PauseReason.Save && s.Unsaved && s.Caught==0 && File.ReadAllBytes(path).SequenceEqual(before),"Write rollback");
+        Require(s.AttemptDuration==0 && s.LastCatchImage==null,"No landing on save error");
         s.Resume();
         Advance(8);
         Require(!s.Unsaved && s.Caught==1,"Confirmed retry");

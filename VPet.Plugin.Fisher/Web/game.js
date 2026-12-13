@@ -19,6 +19,7 @@ $('#pause').onclick=()=>send(autoState.reason?'resume':'pause');
 $('#stop').onclick=()=>send('stop');
 function renderAuto(d){
  const ended=autoState.running&&!d.running;
+ syncAutoMotion(d);
  autoState=d;
  document.body.classList.toggle('auto',d.running);
  $('#session').hidden=!d.running;
