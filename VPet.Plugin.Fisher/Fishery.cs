@@ -6,6 +6,7 @@ namespace VPet.Plugin.Fisher;
 internal record Species(int Index, string Name, int Min, int Max)
 {
     public string Id => Index.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
+    public int Site => Index switch { < 10 => 0, < 20 => 1, _ => 2 };
     public int Rank => (Index % 10) switch { < 3 => 0, < 5 => 1, < 7 => 2, 7 => 3, 8 => 4, _ => 5 };
     public int Energy => Rank switch { 0 => 50, 1 => 80, 2 => 120, 3 => 180, 4 => 260, _ => 400 };
     public double Reaction => Rank switch { 0 => 2.5, 1 => 2, 2 => 1.6, 3 => 1.3, 4 => 1, _ => .8 };
