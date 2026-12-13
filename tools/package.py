@@ -12,6 +12,9 @@ files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.W
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
 files+=['plugin/Web/'+name for name in ['Lake.png','Creek.png','CoastPainted.png','index.html','game.js','scene.js','game.css']]
 files+=[f'plugin/Web/Fish/{i:02}.png' for i in range(30)]
+files+=['plugin/pack.schema.json']
+if (mod/'plugin/pack.schema.json').read_bytes() != (root/'docs/0.3.2/pack.schema.json').read_bytes():
+    raise RuntimeError('Pack schema differs from the specification')
 output=root/'artifacts/build'
 output.mkdir(parents=True,exist_ok=True)
 with TemporaryDirectory(dir=output) as tmp:

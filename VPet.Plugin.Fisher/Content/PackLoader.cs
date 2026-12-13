@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
@@ -22,18 +24,27 @@ internal record PackScan(List<Pack> Packs, List<PackIssue> Issues);
 internal static class PackLoader
 {
     const int JsonLimit = 1 << 20, ImageLimit = 128 << 20;
-    static readonly JsonElement Schema = ReadSchema();
+    static JsonElement Schema;
     static readonly string[] Kinds = ["fish", "rods", "baits", "animations"];
     static JsonElement ReadSchema()
     {
-        using var stream = typeof(PackLoader).Assembly.GetManifestResourceStream("Fisher.PackSchema");
-        return JsonSerializer.Deserialize<JsonElement>(stream);
+        string directory=Path.GetDirectoryName(typeof(PackLoader).Assembly.Location);
+        var schema=Encoding.UTF8.GetString(Read(directory,"pack.schema.json",JsonLimit)).Replace("\r\n","\n");
+        if (Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(schema))) != "5D17D9798414FA38E5064B4F69913E9AD7930BD679971BB4FB3DD895B91D31CE")
+            throw new InvalidDataException();
+        return JsonSerializer.Deserialize<JsonElement>(schema);
     }
 
     public static PackScan Scan(string root)
     {
         var result = new PackScan([], []);
         if (!Directory.Exists(root)) return result;
+        try { Schema=ReadSchema(); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            result.Issues.Add(new("plugin", "pack.schema.json", "规格文件无效，请重新安装完整插件。"));
+            return result;
+        }
         string[] paths;
         try
         {
@@ -150,7 +161,7 @@ internal static class PackLoader
         public readonly string Field = field, Detail = detail;
     }
 
-    // The embedded API 1 schema uses only local definitions and two forms of anyOf (root and rate).
+    // The pinned API 1 schema uses only local definitions and two forms of anyOf (root and rate).
     static void Validate(JsonElement value, JsonElement rule, string path, Action<string,string> image)
     {
         string definition = null;
