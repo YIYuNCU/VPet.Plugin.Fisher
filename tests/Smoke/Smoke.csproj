@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><RollForward>Major</RollForward></PropertyGroup>
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>Exe</OutputType><RollForward>Major</RollForward></PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/0.3.2/pack.schema.json" LogicalName="Fisher.PackSchema" />
+    <None Include="../../docs/0.3.2/example/pack.json" Link="pack.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../VPet.Plugin.Fisher/Art/Fish/00.png" Link="sample.png" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../VPet.Plugin.Fisher/Content/*.cs" Link="Content/%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup><Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/ModStorage.cs" Link="ModStorage.cs"/>

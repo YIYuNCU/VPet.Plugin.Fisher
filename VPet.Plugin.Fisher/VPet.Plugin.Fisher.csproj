@@ -9,6 +9,7 @@
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../docs/0.3.2/pack.schema.json" LogicalName="Fisher.PackSchema" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <Content Include="Web\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png" Link="Web\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

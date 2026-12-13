@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using VPet.Plugin.Fisher;
 
+PackTests.Run();
+
 static FishingRound Bite()
 {
     var round = new FishingRound();
