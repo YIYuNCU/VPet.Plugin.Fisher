@@ -10,11 +10,15 @@ files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.W
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
 files+=['plugin/Web/'+name for name in ['Lake.png','Creek.png','CoastPainted.png','index.html','game.js','scene.js','game.css']]
 files+=[f'plugin/Web/Fish/{i:02}.png' for i in range(30)]
-archive=root/'Fisher-0.3.1-WebView2.zip'
-with ZipFile(archive,'w',ZIP_DEFLATED) as z:
-    for name in files:z.write(mod/name,mod.name+'/'+name)
-with TemporaryDirectory(dir=root/'verification/bin') as tmp, ZipFile(archive) as z:
-    if z.testzip() is not None: raise RuntimeError('ZIP integrity')
-    z.extractall(tmp)
-    subprocess.run(['dotnet','run','--project','verification/Scan.csproj','--no-restore','--',str(Path(tmp)/mod.name)],cwd=root,check=True)
-print(len(files), 'files',hashlib.sha256(archive.read_bytes()).hexdigest())
+output=root/'artifacts/build'
+output.mkdir(parents=True,exist_ok=True)
+with TemporaryDirectory(dir=output) as tmp:
+    archive=Path(tmp)/'Fisher-local-WebView2.zip'
+    with ZipFile(archive,'w',ZIP_DEFLATED) as z:
+        for name in files:z.write(mod/name,mod.name+'/'+name)
+    with ZipFile(archive) as z:
+        if z.testzip() is not None: raise RuntimeError('ZIP integrity')
+        z.extractall(tmp)
+    subprocess.run(['dotnet','run','--project','tests/Scan/Scan.csproj','--no-restore','--',str(Path(tmp)/mod.name)],cwd=root,check=True)
+    package=archive.replace(output/archive.name)
+print(package,len(files),'files',hashlib.sha256(package.read_bytes()).hexdigest())

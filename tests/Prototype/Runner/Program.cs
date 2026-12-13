@@ -18,7 +18,7 @@ class Program
     static Task<string> JS(string code)=>window.View.ExecuteScriptAsync(code);
     static async Task Shot(string name){
         await Task.Delay(120);
-        using var stream=File.Create(Path.Combine("docs",name+".png"));
+        using var stream=File.Create(Path.Combine("docs","images",name+".png"));
         await window.View.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
     }
     static async Task Input(string action){

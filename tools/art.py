@@ -124,7 +124,7 @@ def draw_fish():
         image=render(f'fish-{i:02}',fish(i,style),ART/'Fish'/f'{i:02}.png')
         thumb=image.resize((168,112), Image.Resampling.LANCZOS)
         page.paste(thumb,(i%6*166,i//6*116),thumb)
-    page.save(ROOT/'docs/fish-preview.png')
+    page.save(ROOT/'docs/images/fish-preview.png')
 
 if __name__=='__main__': draw_fish()
 

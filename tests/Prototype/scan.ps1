@@ -8,6 +8,6 @@ foreach($file in 'VPet.Plugin.Fisher.dll','Microsoft.Web.WebView2.Wpf.dll','Micr
  Copy-Item -LiteralPath (Join-Path $src $file) -Destination $target -Force
 }
 Copy-Item -LiteralPath (Join-Path $src 'Web') -Destination $dest -Recurse -Force
-dotnet run --project "$PSScriptRoot/../verification/Scan.csproj" --no-restore -- (Split-Path $dest)
+dotnet run --project "$PSScriptRoot/../Scan/Scan.csproj" --no-restore -- (Split-Path $dest)
 exit $LASTEXITCODE
 

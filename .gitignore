@@ -14,6 +14,7 @@ __pycache__/
 *.pfx
 *.key
 /Fisher-*.zip
+/artifacts/
 /VPet.Plugin.Fisher/1350_桌宠钓鱼日记/plugin/
 **/ModData/
 **/WebView2/

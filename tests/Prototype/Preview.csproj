@@ -6,13 +6,13 @@
  </PropertyGroup>
  <ItemGroup>
   <Compile Remove="Runner/**"/><Page Remove="Runner/**"/>
-  <Compile Include="../VPet.Plugin.Fisher/FishingRound.cs;../VPet.Plugin.Fisher/Fishery.cs;../VPet.Plugin.Fisher/FisherPlugin.cs;../VPet.Plugin.Fisher/Setting.cs;../VPet.Plugin.Fisher/FishingEntry.xaml.cs;../VPet.Plugin.Fisher/winSetting.xaml.cs"/>
-  <Page Include="../VPet.Plugin.Fisher/FishingEntry.xaml;../VPet.Plugin.Fisher/winSetting.xaml"/>
+  <Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs;../../VPet.Plugin.Fisher/Fishery.cs;../../VPet.Plugin.Fisher/FisherPlugin.cs;../../VPet.Plugin.Fisher/Setting.cs;../../VPet.Plugin.Fisher/FishingEntry.xaml.cs;../../VPet.Plugin.Fisher/winSetting.xaml.cs"/>
+  <Page Include="../../VPet.Plugin.Fisher/FishingEntry.xaml;../../VPet.Plugin.Fisher/winSetting.xaml"/>
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40"/>
   <PackageReference Include="VPet-Simulator.Windows.Interface" Version="1.1.0.58"/>
   <PackageReference Include="LinePutScript.Localization.WPF" Version="1.0.7"/>
   <PackageReference Include="LinePutScript" Version="1.11.9"/>
   <Content Include="Web/*" CopyToOutputDirectory="PreserveNewest"/>
-  <Content Include="../VPet.Plugin.Fisher/Art/Lake.png;../VPet.Plugin.Fisher/Art/Fish/01.png" Link="Web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  <Content Include="../../VPet.Plugin.Fisher/Art/Lake.png;../../VPet.Plugin.Fisher/Art/Fish/01.png" Link="Web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
  </ItemGroup>
 </Project>

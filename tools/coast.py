@@ -68,4 +68,4 @@ for x,y in [(28,468),(75,486),(118,476),(143,502),(14,498)]:
     for j in range(5):oval(x+math.cos(j*1.257)*7,y+math.sin(j*1.257)*7,6,6,'#fffbe7')
     oval(x,y,5,5,'#ffb227')
 s.append('</svg>')
-im=render('Coast',''.join(s),ART/'Coast.png');im.thumbnail((600,400));im.save(ROOT/'docs/coast-preview.png')
+im=render('Coast',''.join(s),ART/'Coast.png');im.thumbnail((600,400));im.save(ROOT/'docs/images/coast-preview.png')

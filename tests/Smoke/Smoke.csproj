@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><RollForward>Major</RollForward></PropertyGroup>
+  <ItemGroup><Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/ModStorage.cs" Link="ModStorage.cs"/>
+    <None Include="../../VPet.Plugin.Fisher/Fish.psv" Link="Fish.psv" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

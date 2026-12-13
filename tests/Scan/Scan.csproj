@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
-    <HostBin Condition="'$(HostBin)'==''">$(MSBuildThisFileDirectory)..\..\Vpet\VpetMain\VPet-Simulator.Windows\bin\x64\Release\net10.0-windows7.0</HostBin>
+    <HostBin Condition="'$(HostBin)'==''">$(MSBuildThisFileDirectory)..\..\..\Vpet\VpetMain\VPet-Simulator.Windows\bin\x64\Release\net10.0-windows7.0</HostBin>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="VPet-Simulator.Windows" HintPath="$(HostBin)\VPet-Simulator.Windows.dll"/>
