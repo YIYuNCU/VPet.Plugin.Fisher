@@ -5,9 +5,10 @@ using System.IO;
 namespace VPet_Simulator.Windows.Interface;
 internal static class ExtensionValue
 {
+    public static readonly DirectoryInfo Root=Directory.CreateTempSubdirectory("fisher-save-");
     public static string GetMODStorage(string modName)
     {
         if (modName != "Fisher") throw new InvalidOperationException();
-        return Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "ModData", modName)).FullName;
+        return Root.CreateSubdirectory(modName).FullName;
     }
 }

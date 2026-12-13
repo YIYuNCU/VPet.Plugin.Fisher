@@ -97,8 +97,11 @@ class Program
         await Wait("photo && !loading && config && info.cards.length===10");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
-        await Stability();
-        await Stability();
+        if (!Environment.GetCommandLineArgs().Contains("--interaction-only"))
+        {
+            await Stability();
+            await Stability();
+        }
         for(int i=0;i<3;i++){
             await JS($"$('#site').click();$('.items').children[{i}].click()");
             await Wait($"info.site==={i} && !loading && info.cards[0].id==='core:{i}0'");
@@ -111,7 +114,8 @@ class Program
         window=new FishingWindow();window.Show();
         await Wait("photo && !loading && info.total===31");
         await JS("$('#rod').click();$('.items').children[1].click()");
-        await Wait("info.rod==='example.river:reed' && $('#rod img').naturalWidth>0");
+        await Wait("info.rod==='example.river:reed'",80);
+        await Wait("$('#rod img').naturalWidth>0",80);
         await JS("$('#bait').click();$('.items').children[3].click()");
         await Wait("info.fit==='Refused' && !$('#notice').hidden");
         await JS("send('down');send('up')");
@@ -144,9 +148,19 @@ class Program
         await Shot("result");
         await JS("$('#card .close').click();send('down');send('up')");await Task.Delay(420);
         await Wait("!card.open && game.state==='Ready' && !game.held");
+        var grams=await JS("info.cards[10].best");
         window.Close();
+        string manifest=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory,"ModData","Fisher","Packs","example.river","pack.json");
+        File.Move(manifest,manifest+".off");
         window=new FishingWindow();window.Show();
-        await Wait($"info.count==={initial+1} && photo");
+        await Wait($"photo && info.total===30 && info.missing[0].best==={grams} && info.missing[0].count===1");
+        window.Close();
+        File.Move(manifest+".off",manifest);
+        window=new FishingWindow();window.Show();
+        await Wait($"info.count==={initial+1} && photo && info.missing.length===0");
+        await JS("send('site creek')");
+        await Wait($"!loading && info.cards[10].best==={grams} && info.cards[10].count===1");
+        Console.WriteLine("PASS uninstall and reinstall with count and weight intact");
         await JS("send('down');send('up');send('down')");
         await Wait("card.open && game.state==='Escaped'");
         Console.WriteLine("PASS scenes, 31 species, rod, bait, zero-bite, bands, guide, catch, double-click, journal reload, early hook");
@@ -159,7 +173,7 @@ class Program
         app.Dispatcher.InvokeAsync(async ()=>{
             window=new FishingWindow();window.Show();
             try{await Run();app.Shutdown(0);}
-            catch(Exception e){Console.WriteLine(e);app.Shutdown(1);}
+            catch(Exception e){Console.WriteLine(e);if(Browser.CoreWebView2!=null)Console.WriteLine(await JS("[info.rod,info.bait,info.fit,game.state,$('#rod img').src]"));app.Shutdown(1);}
         });
         return app.Run();
     }

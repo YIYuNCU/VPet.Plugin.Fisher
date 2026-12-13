@@ -177,7 +177,7 @@ public partial class FishingWindow : Window
             View.DownloadStarting += (_, e) => e.Cancel = true;
             View.ProcessFailed += ProcessFailed;
             View.WebMessageReceived += Receive;
-            View.AddWebResourceRequestedFilter("https://fisher.example/assets/*", CoreWebView2WebResourceContext.Image);
+            View.AddWebResourceRequestedFilter("https://assets.fisher.example/*", CoreWebView2WebResourceContext.All);
             View.WebResourceRequested += Resource;
             View.SetVirtualHostNameToFolderMapping("fisher.example", Path.Combine(plugin,"Web"), CoreWebView2HostResourceAccessKind.DenyCors);
             View.Navigate(Url);
@@ -321,7 +321,7 @@ public partial class FishingWindow : Window
     {
         if (!dirty || readOnly) return;
         try { ModStorage.Save(journal); dirty=false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { dirty=true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { dirty=true; }
     }
 
     void Finish()
@@ -361,6 +361,9 @@ public partial class FishingWindow : Window
             Fit.Partial=>"仅部分鱼种适用".Translate(), Fit.Refused=>"此处没有鱼会吃这种鱼饵。".Translate(),
             Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(), _=>"" };
         var log=journal.Catches.ToLookup(c=>c.SpeciesId);
+        var installed=Data.Fish.Select(f=>f.SaveId).ToHashSet();
+        var missing=log.Where(g=>!installed.Contains(g.Key)).Select(g=>new {
+            id=g.Key, name="未安装的鱼种".Translate(), count=g.Count(), best=g.Max(c=>c.Grams) });
         var cards=Data.At(site).Select(f=>new {
             id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), count=log[f.SaveId].Count(),
             best=log[f.SaveId].Select(c=>c.Grams).DefaultIfEmpty().Max() });
@@ -369,7 +372,7 @@ public partial class FishingWindow : Window
             rods=Data.Rods.Select(r=>new {id=r.Id,name=Text(r.Name),icon=r.Icon,preview=BandResolver.Resolve(Scene.At(site),r).Edges}),
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
             tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Catches.Count,
-            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, unsaved=readOnly||dirty});
+            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, missing, unsaved=readOnly||dirty});
     }
     void Send()=>Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,

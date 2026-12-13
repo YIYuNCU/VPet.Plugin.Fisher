@@ -2,6 +2,7 @@
 const $=q=>document.querySelector(q),host=window.chrome.webview,send=v=>host.postMessage(v);
 const act=$('#act'), card=$('#card'), menu=$('#menu');
 const refusal=$('#refusal');
+const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
 function paintBand(element,edges){
  ['--a','--b','--c','--d'].forEach((key,i)=>element.style.setProperty(key,edges[i]+'%'));
 }
@@ -41,19 +42,19 @@ function showMenu(kind){
  menu.className=kind;
  $('#menu strong').textContent=kind==='book'?`${config.sites[info.site]}  ·  ${labels['已收集']} ${info.unique}/${info.total}`:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
  const list=$('.items');list.replaceChildren();
- const data=kind==='book'?info.cards:info[kind+'s'];
+ const data=kind==='book'?[...info.cards,...info.missing]:info[kind+'s'];
  data.forEach((item,index)=>{
   const row=document.createElement(kind==='book'?'div':'button');
   if(kind==='book'){
-   const image=new Image();if(item.image)image.src=item.image;
+   const image=new Image();if(item.image)image.src=resource(item.image);
    if(!item.count)image.className='unknown';
    const details=document.createElement('small');
    details.textContent=item.count?`×${item.count}  ·  ${item.best} g`:item.rank;
-   if(item.image)row.append(image);
+   if(item.image)row.append(image);else row.title=item.id;
    row.append(item.count?item.name:labels['未发现'],details);
   }else{
    if(kind==='site'){const image=new Image();image.src=scenes[index];row.append(image)}
-   if(item.icon){const image=new Image();image.src=item.icon;row.append(image)}
+   if(item.icon){const image=new Image();image.src=resource(item.icon);row.append(image)}
    row.append(kind==='site'?config.sites[index]:item.name);
    if(item.preview){const strip=document.createElement('small');strip.className='strip';paintBand(strip,item.preview);row.append(strip)}
    row.classList.toggle('selected',info[kind]===(kind==='site'?index:item.id));
@@ -90,7 +91,7 @@ host.addEventListener('message',({data:d})=>{
    const current=d[kind+'s'].find(x=>x.id===d[kind]),button=$('#'+kind),image=button.querySelector('img');
    button.querySelector('strong').textContent=current?.name||labels['请选择鱼饵'];
    button.title=labels[kind==='rod'?'钓竿':'鱼饵']+' · '+button.querySelector('strong').textContent;
-   image.hidden=!current?.icon;if(current?.icon)image.src=current.icon;
+   image.hidden=!current?.icon;if(current?.icon)image.src=resource(current.icon);
    if(current?.preview){paintBand($('#preview'),current.preview);$('#preview').title=labels['基础容错']}
   }
   $('#notice').textContent=d.notice;$('#notice').hidden=!d.notice;
@@ -120,7 +121,7 @@ host.addEventListener('message',({data:d})=>{
   const won=state==='Caught';
   $('#card strong').textContent=labels[won?'钓鱼成功':state==='Retrieved'?'已收竿':'鱼儿跑了'];
   $('#card img').hidden=!won;
-  if(won)$('#card img').src=result.image;
+  if(won)$('#card img').src=resource(result.image);
   $('h2').textContent=won?result.name:'';
   $('#card p').textContent=won?[result.grams+' g',result.rank,result.shiny&&labels['闪光'],result.record&&labels['新纪录']].filter(Boolean).join(' · '):reason;
   card.showModal();$('#ok').focus();
