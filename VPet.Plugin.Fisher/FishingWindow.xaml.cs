@@ -30,6 +30,20 @@ public partial class FishingWindow : Window
     long minute = -1;
     readonly ContentStore store;
     readonly Setting settings;
+    readonly Func<string> currentPet;
+    internal ActionProtocol Actions { get; } = new();
+    void Emit(string key)
+    {
+        string pet=currentPet?.Invoke() ?? "";
+        Actions.Emit(Data,pet,settings.PreferredAction(pet),key);
+    }
+    string ActionKey => round.State switch
+    {
+        Phase.Ready => held ? "charge" : "ready",
+        Phase.Waiting => round.TestingBait ? "nibble" : "wait",
+        Phase.NoBite => "wait", Phase.Bite => "hook", Phase.Fighting => "reel",
+        Phase.Caught => "land", Phase.Retrieved => "end", _ => "miss"
+    };
     ContentSnapshot Data => store.Current;
     RodDef Rod => Data.Rods.FirstOrDefault(r=>r.Id == settings.Rod) ?? Data.Rods[0];
     Waters? confirmation;
@@ -50,8 +64,9 @@ public partial class FishingWindow : Window
         store.Refresh(FisherPlugin.PacksRoot, null, true);
     }
 
-    internal FishingWindow(ContentStore content, Setting set)
+    internal FishingWindow(ContentStore content, Setting set, Func<string> pet = null)
     {
+        currentPet = pet;
         store = content;
         settings = set;
         InitializeComponent();
@@ -72,6 +87,7 @@ public partial class FishingWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
+            Actions.Cancel();
             store.Changed -= OnContent;
             StopBrowser();
             Save();
@@ -196,6 +212,7 @@ public partial class FishingWindow : Window
     void Fail()
     {
         if (closed || failed) return;
+        Actions.Cancel();
         failed = true;
         StopBrowser();
         Notice.Text = "无法打开钓场，请检查 WebView2 运行时及模组文件。".Translate();
@@ -228,6 +245,8 @@ public partial class FishingWindow : Window
             case "\"close\"":
                 if (!round.Active && round.State!=Phase.Ready)
                 {
+                    Emit("end");
+                    Actions.Cancel();
                     held=false; round=new(); unlock=Now+.35; reason=""; result=null;
                     store.Publish();
                     SendInfo(); Send();
@@ -249,6 +268,7 @@ public partial class FishingWindow : Window
     {
         if ((!held && confirmation==null) || !ready || closed) return;
         held=false; confirmation=null;
+        Actions.Cancel();
         if (Idle) store.Publish();
         Send();
     }
@@ -286,7 +306,11 @@ public partial class FishingWindow : Window
         confirmation=null;
         if (force && previousWater!=water) { store.Publish(); SendInfo(); return; }
         if (pool.Fit==Fit.Refused && !force) confirmation=water;
-        else round.Cast(Data,water,Rod,pool,Random.Shared,force);
+        else
+        {
+            round.Cast(Data,water,Rod,pool,Random.Shared,force);
+            if (round.Active) Emit("cast");
+        }
         if (Idle) store.Publish();
         SendInfo();
     }
@@ -298,6 +322,7 @@ public partial class FishingWindow : Window
         previous=t;
         // Ignore time spent in system suspend or a stalled dispatcher.
         if (dt > 2) { CancelInput(); return false; }
+        if (Actions.Current?.PetId != (currentPet?.Invoke() ?? "")) Emit(ActionKey);
         if (DateTime.Now.Ticks/TimeSpan.TicksPerMinute!=minute)
         {
             if (confirmation!=null && confirmation!=Waters.At(site,settings.Bait,DateTime.Now)) CancelInput();
@@ -374,8 +399,12 @@ public partial class FishingWindow : Window
             tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Catches.Count,
             total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, missing, unsaved=readOnly||dirty});
     }
-    void Send()=>Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
+    void Send()
+    {
+        Emit(ActionKey);
+        Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
         guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
         hp=round.Stamina/(round.Target?.Energy??1),test=round.TestingBait});
+    }
 }

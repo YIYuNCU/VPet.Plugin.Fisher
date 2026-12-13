@@ -33,6 +33,18 @@ namespace VPet.Plugin.Fisher
             Sources.Children.Clear();
             void Note(string text) => Sources.Children.Add(new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)});
             Note("内置内容".Translate()+" · core");
+            var pet=plugin.CurrentPet();
+            var choices=data.Animations.Where(a=>a.PetId==pet).Select(a=>a.Id).ToList();
+            if (choices.Count>0)
+            {
+                Note("角色动作".Translate()+" · "+pet);
+                var selected=ActionProtocol.Select(data.Animations,pet,plugin.Set.PreferredAction(pet));
+                if (selected==null) Note("多个动作可用，请选择。".Translate());
+                var picker=new ComboBox {ItemsSource=choices.Prepend("自动选择".Translate()).ToArray(),
+                    SelectedIndex=choices.IndexOf(selected?.Id)+1,IsEnabled=!plugin.Store.Pending};
+                picker.SelectionChanged+=(_,_)=>plugin.Set.PreferAction(pet,picker.SelectedIndex>0 ? choices[picker.SelectedIndex-1] : "");
+                Sources.Children.Add(picker);
+            }
             foreach (var pack in data.Packs)
             {
                 var enabled = new CheckBox { Content = $"{pack.Name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate())} · {pack.Id} {pack.Version}",

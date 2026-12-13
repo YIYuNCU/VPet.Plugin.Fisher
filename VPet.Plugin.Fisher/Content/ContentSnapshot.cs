@@ -128,7 +128,16 @@ internal sealed class ContentSnapshot
             foreach (var item in pack.Items("baits"))
                 baits.Add(new(Id(item), Name(item), resources[Get(item,"icon")], item.GetProperty("defaultRate").GetDouble(), Rates(item,"fishRates",fishIds)));
             var map = resources.ToImmutable();
-            foreach (var item in pack.Items("animations")) animations.Add(new(Id(item), Get(item,"petId"), item.GetProperty("actions"), map));
+            int index=0;
+            foreach (var item in pack.Items("animations"))
+            {
+                var actions=item.GetProperty("actions");
+                animations.Add(new(Id(item), Get(item,"petId"), actions, map));
+                foreach(var clip in actions.EnumerateObject())
+                    if(clip.Value.TryGetProperty("desktopGraph",out var graph))
+                        issues.Add(new(pack.Id,$"$.animations[{index}].actions.{clip.Name}.desktopGraph","桌面动作未登记，已跳过。",graph.GetString(),true));
+                index++;
+            }
         }
         Fish = [..fish]; Rods = [..rods]; Baits = [..baits]; Animations = [..animations]; Issues = [..issues]; images = assets.ToImmutable();
     }

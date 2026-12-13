@@ -63,9 +63,27 @@ internal static class PackTests
                 {"id":"extra","name":{"zh-Hans":"饵","zh-Hant":"餌"},"icon":"assets/extra.png","defaultRate":1,"fishRates":{"example.river:amber_dace":0}}]}
                 """);
             store.Refresh(root.FullName, null, true);
-            if (store.Current.Issues.Length != 0 || store.Current.Fish.Last().BaitRates["bad.pack:extra"] != 2 ||
+            if (store.Current.Issues.Count(i=>i.Warning && i.Path.EndsWith("desktopGraph")) != 2 || store.Current.Fish.Last().BaitRates["bad.pack:extra"] != 2 ||
                 store.Current.Baits[3].Name.Text("zh-TW",null)!="餌" || store.Current.Baits[3].FishRates[amber.Id] != 0 ||
                 store.Current.OpenImage(amber.Image) != null || old.OpenImage(amber.Image) == null) throw new Exception("Two-pass resolution");
+            var protocol=new ActionProtocol();
+            var one=old.Animations.Single();
+            var two=one with { Id="another.pack:wait" };
+            if (ActionProtocol.Select([one,two],"vup","")!=null || ActionProtocol.Select([one,two],"vup",two.Id)!=two ||
+                ActionProtocol.Select([one],"VUP",one.Id)!=null || protocol.Resolve(one,"other","cast")!=null ||
+                protocol.Resolve(one,"vup","charge") is not {Key:"wait",Loop:true,DesktopGraph:null,Frames.Length:2} ||
+                new ActionProtocol((pet,key)=>pet=="vup" && key=="ExampleRiver_Cast").Resolve(one,"vup","cast").DesktopGraph==null)
+                throw new Exception("Action selection");
+            int events=0;
+            protocol.Changed+=e=>events++;
+            foreach(string key in "ready charge cast wait nibble hook reel land miss end".Split(' ')) protocol.Emit(old,"vup","",key);
+            var last=protocol.Current;
+            protocol.Emit(old,"other","","ready");
+            if(events!=11 || protocol.Current.Session==last.Session || protocol.IsCurrent(last) || protocol.Current.Clip!=null) throw new Exception("Stale binding");
+            var current=protocol.Current;
+            protocol.Cancel();
+            if(protocol.IsCurrent(current)) throw new Exception("Cancelled action");
+            Console.WriteLine("PASS pet selection, desktop allowlist, fallback, ten actions, stale sessions");
             store.Refresh(root.FullName, new System.Collections.Generic.HashSet<string>{"example.river"}, true);
             if (store.Current.Fish.Length!=30 || !store.Current.Issues.Single().Warning) throw new Exception("Disable");
             Console.WriteLine("PASS snapshot, 31 species, language fallback and cross-pack references");

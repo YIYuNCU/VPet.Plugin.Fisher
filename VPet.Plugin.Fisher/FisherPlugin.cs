@@ -12,6 +12,11 @@ public class FisherPlugin : MainPlugin
     private FishingWindow fishing;
     private FishingEntry entry;
     internal ContentStore Store { get; } = new();
+    internal string CurrentPet()
+    {
+        var id=MW.Set.PetGraph;
+        return MW.Pets.FirstOrDefault(p=>p.Name==id)?.Name ?? MW.Pets.FirstOrDefault()?.Name ?? "";
+    }
     internal static string PacksRoot => Path.Combine(ExtensionValue.GetMODStorage("Fisher"),"Packs");
     internal void Refresh()
     {
@@ -49,7 +54,7 @@ public class FisherPlugin : MainPlugin
         {
             if (fishing == null)
             {
-                fishing = new FishingWindow(Store, Set);
+                fishing = new FishingWindow(Store, Set, CurrentPet);
                 fishing.Closed += (_, _) => fishing = null;
                 fishing.Show();
             }
