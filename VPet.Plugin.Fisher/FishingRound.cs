@@ -2,8 +2,6 @@ using System;
 
 namespace VPet.Plugin.Fisher;
 
-public record FishInstance(Guid Id, string SpeciesId, int Grams, DateTimeOffset CaughtAt, bool Shiny);
-
 // Implementations must move the individual atomically; duplicate transfers return false.
 public interface IAquarium
 {

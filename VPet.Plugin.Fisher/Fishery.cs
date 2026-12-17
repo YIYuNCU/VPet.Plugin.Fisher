@@ -68,9 +68,3 @@ internal readonly record struct Waters(int Site, string Bait, int Weather, bool 
     });
 
 }
-
-internal sealed class Journal
-{
-    public int Version { get; init; } = 1;
-    public List<FishInstance> Catches { get; init; } = new();
-}

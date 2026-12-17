@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows.Threading;
 
 namespace VPet.Plugin.Fisher;
 
-internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Invalid }
+internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid }
 internal record PetStatus(object Save, string Prefix, PauseReason Activity = PauseReason.None, double? Energy = null);
 
 // Owned by the plugin's dispatcher, never by a browser. No catch-up queue or offline timestamp.
@@ -16,7 +17,7 @@ internal sealed class FishingSession
     readonly Random rng;
     readonly Func<double> now;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    readonly SettlementService settlement = new();
+    readonly SettlementService settlement;
     PetStatus owner;
     Match pending;
     double last, wait, fullWait, retry, nextNotice;
@@ -25,6 +26,13 @@ internal sealed class FishingSession
     public FishingRound Manual { get; private set; } = new();
     public Journal Journal => settlement.Journal;
     public bool Unsaved => settlement.Error || manualLost;
+    public bool ReadOnly => settlement.ReadOnly;
+    public string JournalIssue => settlement.Issue;
+    public MigrationReport Migration => settlement.Migration;
+    public bool HasRollingBackup => settlement.HasRollingBackup;
+    public bool HasV1Backup => settlement.HasV1Backup;
+    public bool RecoveryAvailable => settlement.RecoveryAvailable;
+    public bool Full => settlement.Full;
     bool manualLost;
     public bool Running { get; private set; }
     public PauseReason Pause { get; private set; }
@@ -35,6 +43,7 @@ internal sealed class FishingSession
     public double AttemptDuration => Running && Pause == PauseReason.None ? fullWait : 0;
     public double AttemptElapsed => AttemptDuration > 0 ? fullWait - wait : 0;
     public string LastCatchImage { get; private set; }
+    public bool LastRecord { get; private set; }
     public double? Remaining { get; private set; }
     public bool HasReport { get; private set; }
     public LocalName Notice { get; private set; }
@@ -48,6 +57,7 @@ internal sealed class FishingSession
         this.status = status;
         this.rng = rng ?? Random.Shared;
         now = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+        settlement = new SettlementService(() => store.Current);
         timer.Tick += (_,_) => Pulse();
     }
 
@@ -56,16 +66,19 @@ internal sealed class FishingSession
 
     public void Cast(Waters water, RodDef rod, Pool pool, bool confirmed)
     {
-        if (Running || Manual.State != Phase.Ready) return;
+        if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
         owner = status?.Invoke();
         Manual.Cast(store.Current, water, rod, pool, rng, confirmed);
     }
 
     public FishInstance Land()
     {
-        if (Running || Manual.State != Phase.Caught) return null;
+        if (Running || Manual.State != Phase.Caught || settlement.ReadOnly) return null;
         if (owner != null && !SameSave(status())) { manualLost = true; return null; }
-        return settlement.Commit(Manual.Id, Manual.Target, rng);
+        if (settlement.Full) return null;
+        var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual);
+        LastRecord = fish != null && settlement.LastRecord;
+        return fish;
     }
 
     public void ResetManual()
@@ -73,26 +86,56 @@ internal sealed class FishingSession
         if (Running) return;
         Manual = new();
         manualLost = false;
+        LastRecord = false;
         owner = null;
         store.Publish();
     }
 
-    public bool Available => status?.Invoke()?.Save != null;
+    public bool SetLocked(Guid fishId, bool locked)
+    {
+        if (Running) return false;
+        var ok = settlement.SetLocked(fishId, locked);
+        Changed?.Invoke();
+        return ok;
+    }
+
+    public bool Recover(string source)
+    {
+        if (Running) Stop();
+        var ok = settlement.Recover(source);
+        owner = null;
+        pending = null;
+        Manual = new();
+        manualLost = false;
+        LastRecord = false;
+        store.Publish();
+        Changed?.Invoke();
+        return ok;
+    }
+
+    public bool Available => !settlement.ReadOnly && status?.Invoke()?.Save != null;
     public void Start(string selectedBait, int minutes, bool rareNotice)
     {
-        if (Running || Manual.State != Phase.Ready || minutes is not (0 or 15 or 30 or 60)) return;
+        if (Running || Manual.State != Phase.Ready || minutes is not (0 or 15 or 30 or 60) ||
+            settlement.ReadOnly) return;
         owner = status?.Invoke();
         if (owner?.Save == null) return;
         bait = selectedBait;
         notify = rareNotice;
+        if (!settlement.Reload())
+        {
+            if (settlement.ReadOnly) { owner = null; Changed?.Invoke(); return; }
+        }
+        if (settlement.Full) { owner = null; Changed?.Invoke(); return; }
         Remaining = minutes == 0 ? null : minutes*60;
         Attempts = Caught = Rare = 0;
         LastCatchImage = null;
+        LastRecord = false;
         Notice = null;
         HasReport = Running = true;
         tired = false;
         last = now();
-        if (!settlement.Reload()) Suspend(PauseReason.Save);
+        if (settlement.Error) Suspend(PauseReason.Save);
         else BeginAttempt();
         timer.Start();
         Changed?.Invoke();
@@ -107,6 +150,7 @@ internal sealed class FishingSession
         owner = null;
         pending = null;
         LastCatchImage = null;
+        LastRecord = false;
         Notice = null;
         ResetManual();
         Changed?.Invoke();
@@ -133,7 +177,8 @@ internal sealed class FishingSession
         var pet = status?.Invoke();
         if (pet?.Save == null) Suspend(PauseReason.Unavailable);
         else if (!SameSave(pet) && Pause != PauseReason.Switched) Suspend(PauseReason.Switched);
-        else if (!settlement.Reload()) Suspend(PauseReason.Save);
+        else if (!settlement.Reload() && !settlement.ReadOnly) Suspend(PauseReason.Save);
+        else if (settlement.ReadOnly) Suspend(PauseReason.Save);
         else
         {
             if (!SameSave(pet)) { owner = pet; pending = null; tired = false; }
@@ -144,13 +189,16 @@ internal sealed class FishingSession
 
     PauseReason Check()
     {
+        if (settlement.ReadOnly) return PauseReason.Save;
         var pet = status?.Invoke();
         if (pet?.Save == null) return PauseReason.Unavailable;
         if (!SameSave(pet)) return PauseReason.Switched;
         if (pet.Activity != PauseReason.None) return pet.Activity;
         if (pet.Energy is double energy && !double.IsFinite(energy)) return PauseReason.Unavailable;
         tired = pet.Energy < (tired ? .40 : .25);
-        return tired ? PauseReason.Tired : PauseReason.None;
+        if (tired) return PauseReason.Tired;
+        if (settlement.Full) return PauseReason.Full;
+        return PauseReason.None;
     }
 
     void BeginAttempt()
@@ -204,7 +252,11 @@ internal sealed class FishingSession
         LastCatchImage = null;
         if (rng.Next(100) < Success[fish.Rank])
         {
-            if (settlement.Commit(RoundId,fish,rng) == null) { Suspend(PauseReason.Save); return; }
+            if (settlement.Commit(RoundId, fish, rng, FishOrigin.Automatic) == null)
+            {
+                Suspend(settlement.Full ? PauseReason.Full : PauseReason.Save);
+                return;
+            }
             Caught++;
             LastCatchImage = fish.Image;
             if (fish.Rank >= 2)

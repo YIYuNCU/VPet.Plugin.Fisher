@@ -56,6 +56,8 @@ public class FisherPlugin : MainPlugin
             (notice == null ? "" : " · " + notice);
     }
     internal ContentStore Store { get; } = new();
+    internal FishingSession Session => session;
+    internal bool Recover(string source) => session.Recover(source);
     internal string CurrentPet()
     {
         var id=MW.Set.PetGraph;

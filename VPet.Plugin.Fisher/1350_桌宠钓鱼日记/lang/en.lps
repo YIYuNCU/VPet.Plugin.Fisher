@@ -156,3 +156,30 @@
 体力不足，恢复到 40% 后继续#Low energy. Resumes at 40%.:|
 存档已切换，请确认继续#Save changed. Confirm to resume.:|
 保存失败，请检查存档后继续#Save failed. Check the journal before resuming.:|
+鱼篓#Fish bag:|
+锁定#Lock:|
+解锁#Unlock:|
+旧档#Legacy:|
+手动#Manual:|
+自动#Auto:|
+按时间#Latest:|
+按重量#Weight:|
+按鱼种#Species:|
+超出容量，仅限制新增#Over capacity: new catches blocked:|
+鱼篓已满，请先整理鱼篓。#Fish bag is full. Make room before fishing.:|
+存档无法解析，已进入只读模式。#Journal could not be parsed. Read-only mode.:|
+检测到未知或更高版本存档，已进入只读模式。#Unknown or newer journal version. Read-only mode.:|
+旧档迁移前备份失败，已进入只读模式。#Legacy backup failed. Migration stopped in read-only mode.:|
+旧档记录冲突，已进入只读模式。#Conflicting legacy records. Read-only mode.:|
+旧档记录无效，已进入只读模式。#Invalid legacy records. Read-only mode.:|
+旧档备份与当前原档不一致，已进入只读模式。#Legacy backup differs from current file. Read-only mode.:|
+存档数据校验失败，已进入只读模式。#Journal validation failed. Read-only mode.:|
+旧档迁移失败，已进入只读模式。#Legacy migration failed. Read-only mode.:|
+备份恢复失败，已进入只读模式。#Backup recovery failed. Read-only mode.:|
+无法保存损坏副本，未执行恢复。#Could not preserve the damaged copy. Recovery cancelled.:|
+未找到可用备份，已进入只读模式。#No usable backup found. Read-only mode.:|
+旧档已迁移：{0} 条，图鉴 {1} 种，重复 {2} 条，超容量保留 {3} 条。#Legacy journal migrated: {0} fish, {1} codex species, {2} duplicates, {3} over capacity kept.:|
+存档只读#Journal read-only:|
+从滚动备份恢复#Restore rolling backup:|
+从旧档备份恢复#Restore legacy backup:|
+请手动备份并恢复存档。#Back up and restore the journal manually.:|

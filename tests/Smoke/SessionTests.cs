@@ -35,11 +35,14 @@ internal static class SessionTests
         {
             time=i;
             s.Pulse();
-            Require(s.Caught==i/8 && notices==(i<8 ? 0 : i<608 ? 1 : 2),"Rare cooldown or bite rate");
+            Require(s.Caught==Math.Min(i/8,60) && notices==(i<8 ? 0 : 1),"Rare cooldown, bite rate or bag capacity");
         }
-        Require(s.Rare==76 && s.Remaining==null && s.Journal.Catches.All(c=>c.SpeciesId=="example.river:amber_dace"),"Extension");
+        Require(s.Pause==PauseReason.Full && s.Caught==60 && s.Rare==60 && s.Remaining==null &&
+            s.Journal.Inventory.Count==60 && s.Journal.Inventory.All(c=>c.SpeciesId=="example.river:amber_dace") &&
+            s.Journal.Inventory.All(c=>c.Origin==FishOrigin.Automatic && c.Location==FishLocation.FishBag) &&
+            s.Journal.Codex.Single().Count==60,"Extension capacity or origin");
         s.Stop();
-        Console.WriteLine("PASS all-refused, unlimited, external fish, 8s bites, 600s rare cooldown");
+        Console.WriteLine("PASS all-refused, unlimited, external fish, 8s bites, 600s cooldown and 60 slot capacity");
     }
 
     public static void Run()
@@ -96,17 +99,20 @@ internal static class SessionTests
         s.Resume();
         Advance(8);
         Require(s.Caught==1 && s.Attempts==1,"Confirm new save");
-        var last=s.Journal.Catches.Last();
+        var last=s.Journal.Inventory.Last();
         Require(s.AttemptElapsed==0 && s.LastCatchImage==$"Fish/{last.SpeciesId}.png","Committed catch image");
-        Require(ModStorage.Append(last).Catches.Count==s.Journal.Catches.Count,"Duplicate round");
+        Require(ModStorage.Append(last).Inventory.Count==s.Journal.Inventory.Count,"Duplicate round");
         s.Stop();
         Advance(30);
         Require(!s.Running && s.Caught==1,"Stop");
         Require(s.AttemptDuration==0 && s.LastCatchImage==null,"Stopped animation");
         Start();
         Advance(900);
-        Require(!s.Running && s.Remaining==0 && s.Caught==112,"Session expiry");
+        Require(s.Running && s.Pause==PauseReason.Full && s.Caught==59 && s.Remaining>0 && s.Journal.Inventory.Count==60,
+            "Session fills bag and pauses before expiry");
+        s.Stop();
         string path=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.GetMODStorage("Fisher"),"journal.json");
+        ModStorage.Save(new Journal());
         var before=File.ReadAllBytes(path);
         Start();
         using (File.Open(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None)) Advance(8);
@@ -117,6 +123,6 @@ internal static class SessionTests
         Advance(8);
         Require(!s.Unsaved && s.Caught==1,"Confirmed retry");
         s.Stop();
-        Console.WriteLine("PASS session duration, pause, activity, hysteresis, suspend, switching, deduplication and write recovery");
+        Console.WriteLine("PASS session duration/capacity, pause, activity, hysteresis, suspend, switching, deduplication and write recovery");
     }
 }

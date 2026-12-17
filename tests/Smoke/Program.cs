@@ -6,6 +6,7 @@ using VPet.Plugin.Fisher;
 var testRoot = VPet_Simulator.Windows.Interface.ExtensionValue.Root;
 VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot.CreateSubdirectory("automatic");
 PackTests.Run();
+VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot.CreateSubdirectory("session");
 SessionTests.Run();
 VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
 
@@ -107,37 +108,7 @@ for (int site=0; site<3; site++)
         if (r.CatchCount!=1) throw new Exception("Uncatchable " +fish.Id);
     }
 }
-var root = VPet_Simulator.Windows.Interface.ExtensionValue.Root;
-var file = Path.Combine(root.FullName,"Fisher","journal.json");
-var book=new Journal();
-var caught=new FishInstance(Guid.NewGuid(),"01",500,DateTimeOffset.Now,true);
-book.Catches.Add(caught);
-ModStorage.Save(book);
-book.Catches.Add(caught with { Id=Guid.NewGuid() });
-ModStorage.Save(book);
-if(ModStorage.Load().Catches.Count!=2 || System.Text.Json.JsonSerializer.Deserialize<Journal>(File.ReadAllBytes(file+".bak")).Catches.Single()!=caught) throw new Exception("Journal");
-Console.WriteLine("Weather, tides, 300000 draws, all 30 fights, journal and backup passed");
-string legacy=Path.Combine(root.FullName,"Fisher","journal.pre-0.3.2.json");
-var before=File.ReadAllBytes(file);
-var external=caught with { Id=Guid.NewGuid(), SpeciesId="example.river:amber_dace" };
-book.Catches.Add(external);
-Directory.CreateDirectory(legacy);
-try { ModStorage.Save(book); throw new Exception("Should fail backup"); }
-catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
-if (!File.ReadAllBytes(file).SequenceEqual(before)) throw new Exception("Overwritten");
-Directory.Delete(legacy);
-ModStorage.Save(book);
-book.Catches.Add(external with { Id=Guid.NewGuid(), Grams=824 });
-ModStorage.Save(book);
-if(!File.ReadAllBytes(legacy).SequenceEqual(before) || ModStorage.Load().Catches[2]!=external) throw new Exception("Missing pack or backup");
-foreach(string id in new[]{"core:01", "30", "example.river:../test", "core.fake:fish", "x", ""})
-{
-    book.Catches[0]=caught with {SpeciesId=id};
-    File.WriteAllBytes(file,System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(book));
-    try { ModStorage.Load(); throw new Exception("Corrupt id"); } catch(InvalidDataException) { }
-}
-root.Delete(true);
-Console.WriteLine("PASS external IDs, backup failure, immutable legacy backup, malformed journal");
+JournalTests.Run(content);
 // Verify that the original v0.2 catalog and the new typed data are identical.
 var fixture = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"Fish.psv"));
 if (fixture.Length != Species.All.Length) throw new Exception("Catalog length changed");

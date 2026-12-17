@@ -16,6 +16,11 @@
         <StackPanel DockPanel.Dock="Top">
         <CheckBox x:Name="CbEnabled" Content="{ll:Str 启用}" Margin="0,0,0,12"
                   Foreground="{DynamicResource DARKPrimaryText}"/>
+        <StackPanel x:Name="JournalPanel" Margin="0,0,0,8">
+            <TextBlock x:Name="JournalStatus" TextWrapping="Wrap"
+                       Foreground="{DynamicResource DARKPrimaryText}"/>
+            <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0"/>
+        </StackPanel>
         <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>

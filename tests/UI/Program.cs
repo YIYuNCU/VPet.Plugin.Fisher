@@ -168,7 +168,7 @@ class Program
         window.Close();
         if (Application.Current.Windows.Count!=0 || !session.Running) throw new Exception("Window retained or session stopped");
         Advance(45);
-        if (session.Caught < 1 || session.Caught != ModStorage.Load().Catches.Count) throw new Exception("Background catch");
+        if (session.Caught < 1 || session.Caught != ModStorage.Load().Inventory.Count) throw new Exception("Background catch");
         pet=pet with {Activity=PauseReason.Sleeping};
         Advance(1);
         Open();
@@ -246,8 +246,14 @@ class Program
         await JS("send('up');send('down');send('up')");
         await Wait($"game.state==='Caught' && game.result.id==='example.river:amber_dace' && info.count==={initial+1} && !info.unsaved && $('#card img').naturalWidth>0");
         await Shot("result");
-        await JS("$('#card .close').click();send('down');send('up')");await Task.Delay(420);
+        await JS("$('#card .close').click()");
         await Wait("!card.open && game.state==='Ready' && !game.held");
+        await JS("$('#bag').click()");
+        await Wait("bagDialog.open && info.inventory.length===" + (initial+1) + " && document.querySelectorAll('#bagList .bag-item').length===" + (initial+1));
+        await JS("$('#bagList .lock').click()");
+        await Wait("info.inventory.some(f=>f.speciesId==='example.river:amber_dace' && f.locked===false)");
+        await JS("$('#bagTools [data-sort=weight]').click();$('#bagDialog .close').click()");
+        await Wait("!bagDialog.open");
         var grams=await JS("info.cards[10].best");
         window.Close();
         string manifest=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory,"ModData","Fisher","Packs","example.river","pack.json");
@@ -260,6 +266,7 @@ class Program
         await Wait($"info.count==={initial+1} && photo && info.missing.length===0");
         await JS("send('site creek')");
         await Wait($"!loading && info.cards[10].best==={grams} && info.cards[10].count===1");
+        if(await JS("info.inventory.find(f=>f.speciesId==='example.river:amber_dace').locked") != "false") throw new Exception("Lock did not persist");
         Console.WriteLine("PASS uninstall and reinstall with count and weight intact");
         await JS("send('down');send('up');send('down')");
         await Wait("card.open && game.state==='Escaped'");

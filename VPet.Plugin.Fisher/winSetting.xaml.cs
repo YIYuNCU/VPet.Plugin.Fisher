@@ -28,6 +28,32 @@ namespace VPet.Plugin.Fisher
         internal void Render()
         {
             var data = plugin.Store.Current;
+            var session = plugin.Session;
+            Recovery.Children.Clear();
+            if (session.ReadOnly)
+            {
+                JournalStatus.Text = "存档只读".Translate() + " · " + session.JournalIssue.Translate();
+                void Option(string source, string text)
+                {
+                    var button = new Button { Content = text.Translate(), Padding = new Thickness(10, 4, 10, 4),
+                        Margin = new Thickness(0, 0, 8, 0) };
+                    button.Click += (_, _) => { plugin.Recover(source); Render(); };
+                    Recovery.Children.Add(button);
+                }
+                if (session.HasRollingBackup) Option("bak", "从滚动备份恢复");
+                if (session.HasV1Backup) Option("v1", "从旧档备份恢复");
+                if (!session.RecoveryAvailable)
+                    Recovery.Children.Add(new TextBlock { Text = "请手动备份并恢复存档。".Translate(),
+                        TextWrapping = TextWrapping.Wrap, Foreground = Foreground });
+            }
+            else
+            {
+                var text = "鱼篓".Translate() + $" {session.Journal.BagCount}/{Journal.Capacity}";
+                if (session.Migration is { } report)
+                    text += " · " + string.Format(JournalMessages.MigrationSummary.Translate(),
+                        report.Kept, report.CodexSpecies, report.DuplicateEntries, report.Overflow);
+                JournalStatus.Text = text;
+            }
             Status.Text = (plugin.Store.Pending ? "空闲后应用刷新。".Translate()+"\n" : "") +
                 "当前来源".Translate()+$": {plugin.Set.Rod} · {plugin.Set.Bait}\nModData/Fisher/Packs";
             Sources.Children.Clear();

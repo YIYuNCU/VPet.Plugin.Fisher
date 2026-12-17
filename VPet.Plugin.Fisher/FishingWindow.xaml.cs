@@ -64,7 +64,8 @@ public partial class FishingWindow : Window
     static readonly string[] Ranks = { "普通", "优秀", "稀有", "史诗", "传说", "鱼王" };
     static readonly string[] Weather = { "晴天", "多云", "小雨", "大雨", "大雾", "特殊天气" };
     static readonly string[] Sites = { "萝莉湖畔", "枫叶溪谷", "晴空海岸" };
-    static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种"];
+    static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种",
+        "鱼篓","锁定","解锁","旧档","手动","自动","按时间","按重量","按鱼种","超出容量，仅限制新增","鱼篓已满，请先整理鱼篓。"];
     static readonly string[] Labels = { "收起", "关闭", "钓鱼成功", "鱼儿跑了", "抛竿力度", "新纪录", "收线中", "鱼儿在试探", "钓场", "鱼饵", "闪光", "青竹竿", "未发现", "抛竿", "等一等", "提竿！", "按住收线", "鱼体力", "鱼线张力", "按住蓄力，松开抛竿。", "浮漂下沉再提竿。", "咬钩了，快提竿！", "绿色最佳，黄色有效，红色危险。", "图鉴", "已收集", "渔获", "渔获未保存" };
 
     public FishingWindow() : this(new ContentStore(), new Setting())
@@ -102,7 +103,7 @@ public partial class FishingWindow : Window
     void OnSession()
     {
         if (!ready || closed || paused) return;
-        if (shownCount != session.Journal.Catches.Count || !session.Running || shownUnsaved != session.Unsaved) SendInfo();
+        if (shownCount != session.Journal.Inventory.Count || !session.Running || shownUnsaved != session.Unsaved) SendInfo();
         SendAuto();
     }
 
@@ -301,6 +302,16 @@ public partial class FishingWindow : Window
         string[] choice = cmd.Split(' ',2);
         if (choice.Length != 2) return;
         string id = choice[1];
+        if (choice[0] == "lock")
+        {
+            var fields = cmd.Split(' ');
+            if (fields.Length == 3 && Guid.TryParse(fields[1], out var fishId) && fields[2] is "0" or "1")
+            {
+                session.SetLocked(fishId, fields[2] == "1");
+                SendInfo();
+            }
+            return;
+        }
         if (choice[0]=="site" && ContentSnapshot.Sites.Contains(id)) site=ContentSnapshot.Sites.IndexOf(id);
         else if (choice[0]=="bait" && Data.Baits.Any(b=>b.Id==id)) settings.Bait=id;
         else if (choice[0]=="rod" && Data.Rods.Any(r=>r.Id==id)) settings.Rod=id;
@@ -342,6 +353,7 @@ public partial class FishingWindow : Window
 
     void TryCast(bool force)
     {
+        if (session.ReadOnly || session.Full) return;
         var water=Waters.At(site,settings.Bait,DateTime.Now);
         var pool=BaitResolver.Resolve(Data,water);
         var previousWater=confirmation;
@@ -396,7 +408,7 @@ public partial class FishingWindow : Window
         var f=round.Target;
         var fish=session.Land();
         if (fish==null) { reason="渔获未保存".Translate(); SendInfo(); return; }
-        bool record=!session.Journal.Catches.Any(c=>c.Id!=fish.Id && c.SpeciesId==f.SaveId && c.Grams>=fish.Grams);
+        bool record=session.LastRecord;
         result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record };
         SendInfo();
     }
@@ -415,28 +427,46 @@ public partial class FishingWindow : Window
     void SendInfo()
     {
         var journal=session.Journal;
-        shownCount=journal.Catches.Count;
+        shownCount=journal.Inventory.Count;
         shownUnsaved=session.Unsaved;
         var now=DateTime.Now;
         minute=now.Ticks/TimeSpan.TicksPerMinute;
         var w=round.Active ? round.Water : Waters.At(site,settings.Bait,now);
         var fit=BaitResolver.Resolve(Data,w).Fit;
-        var notice=fit switch {
+        var notice=session.ReadOnly ? session.JournalIssue.Translate() : fit switch {
             Fit.Partial=>"仅部分鱼种适用".Translate(), Fit.Refused=>"此处没有鱼会吃这种鱼饵。".Translate(),
-            Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(), _=>"" };
-        var log=journal.Catches.ToLookup(c=>c.SpeciesId);
+            Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(),
+            _=>journal.Full ? JournalMessages.Full.Translate() : "" };
+        var codex=journal.Codex.ToDictionary(c=>c.SpeciesId);
         var installed=Data.Fish.Select(f=>f.SaveId).ToHashSet();
-        var missing=log.Where(g=>!installed.Contains(g.Key)).Select(g=>new {
-            id=g.Key, name="未安装的鱼种".Translate(), count=g.Count(), best=g.Max(c=>c.Grams) });
+        var missing=journal.Codex.Where(c=>!installed.Contains(c.SpeciesId)).Select(c=>new {
+            id=c.SpeciesId, name="未安装的鱼种".Translate(), count=c.Count, best=c.MaxGrams });
         var cards=Data.At(site).Select(f=>new {
-            id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), count=log[f.SaveId].Count(),
-            best=log[f.SaveId].Select(c=>c.Grams).DefaultIfEmpty().Max() });
+            id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(),
+            count=codex.TryGetValue(f.SaveId,out var entry)?entry.Count:0,
+            best=entry?.MaxGrams??0 });
+        var inventory=journal.Inventory.Select(f=>{
+            var def=Data.Fish.FirstOrDefault(x=>x.SaveId==f.SpeciesId);
+            return new {
+                id=f.Id, speciesId=f.SpeciesId, image=def?.Image,
+                name=def!=null ? Text(def.Name) : "未安装的鱼种".Translate(),
+                rank=def!=null ? Ranks[def.Rank].Translate() : "",
+                grams=f.Grams, shiny=f.Shiny, locked=f.Locked,
+                origin=f.Origin.ToString(),
+                originName=(f.Origin switch {
+                    FishOrigin.Legacy=>"旧档", FishOrigin.Automatic=>"自动", _=>"手动"
+                }).Translate(),
+                caughtAt=f.CaughtAt.ToUnixTimeMilliseconds()
+            };
+        });
         Post(new {type="info",version=Data.Version,site,sites=ContentSnapshot.Sites,bait=settings.Bait,rod=Rod.Id,
             baits=Data.Baits.Select(b=>new {id=b.Id,name=Text(b.Name),icon=b.Icon}),
             rods=Data.Rods.Select(r=>new {id=r.Id,name=Text(r.Name),icon=r.Icon,preview=BandResolver.Resolve(Scene.At(site),r).Edges}),
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
-            tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Catches.Count,
-            total=Data.Fish.Length,unique=Data.Fish.Count(f=>log.Contains(f.SaveId)), cards, missing, unsaved=session.Unsaved});
+            tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Inventory.Count,
+            total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.ContainsKey(f.SaveId)),cards,missing,unsaved=session.Unsaved,
+            inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
+            readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});
     }
     static readonly string[] AutoLabels = ["自动钓鱼","时长（分钟）","不限时","稀有渔获提醒","开始钓鱼","暂停","继续","停止自动钓鱼","已暂停","自动钓鱼结束","尝试","稀有及以上","剩余","关闭钓场后继续","无法读取桌宠状态"];
 
@@ -454,11 +484,12 @@ public partial class FishingWindow : Window
             PauseReason.Switched => "存档已切换，请确认继续",
             PauseReason.Save => "保存失败，请检查存档后继续",
             PauseReason.Empty => "当前时段没有可钓鱼种",
+            PauseReason.Full => JournalMessages.Full,
             PauseReason.Invalid => "内容包无效，请重新选择鱼饵。",
             PauseReason.Refused => "此处没有鱼会吃这种鱼饵。",
             _ => null
         };
-        Post(new { type="auto", running=session.Running, available=session.Running || session.Available,
+        Post(new { type="auto", running=session.Running, available=session.Running || (session.Available && !session.Full),
             duration=session.AttemptDuration, elapsed=session.AttemptElapsed, landed=session.LastCatchImage,
             remaining=session.Remaining, reason=message?.Translate(), attempts=session.Attempts, caught=session.Caught,
             rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice) });
