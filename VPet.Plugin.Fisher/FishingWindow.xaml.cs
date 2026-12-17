@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -28,6 +29,8 @@ public partial class FishingWindow : Window
     Guid RoundId => session.Running ? session.RoundId : round.Id;
     static bool loaderSet;
     static Task<CoreWebView2Environment> sharedEnvironment;
+    static long lastDisposed;
+    const int ReopenSettleMs = 1000;
     FishingRound round => session.Manual;
     bool closed, failed, ready, held, paused, disposed;
     double previous, unlock, castStart, power;
@@ -136,6 +139,9 @@ public partial class FishingWindow : Window
         if (UIElementAutomationPeer.FromElement(Browser)?.GetParent() != null)
             new FrameworkElementAutomationPeer(BrowserHost).GetChildren();
         Browser.Dispose();
+        // WebView2 tears down its browser process with the last controller. Creating the
+        // next controller before that handoff finishes can stall rapid close/reopen cycles.
+        Interlocked.Exchange(ref lastDisposed, Environment.TickCount64);
     }
 
     void Navigating(object sender, CoreWebView2NavigationStartingEventArgs e)
@@ -190,6 +196,8 @@ public partial class FishingWindow : Window
             if (sharedEnvironment == null || sharedEnvironment.IsFaulted || sharedEnvironment.IsCanceled)
                 sharedEnvironment = CoreWebView2Environment.CreateAsync(null, Path.Combine(ExtensionValue.GetMODStorage("Fisher"),"WebView2"));
             var env = await sharedEnvironment;
+            var settle = ReopenSettleMs - (Environment.TickCount64 - Interlocked.Read(ref lastDisposed));
+            if (settle > 0) await Task.Delay((int)settle);
             if (closed || failed) return;
             await Browser.EnsureCoreWebView2Async(env);
             if (closed || failed) return;
