@@ -18,6 +18,19 @@
 - 主线改为 0.5.0 技术基线 → 0.6.0 内部地基 → 0.7.0 内部规则冻结与经济闭环 → 0.7.1 首个对外试玩（远游渔记）→ 0.8.0 → 0.9.0 → 1.0.0 → 1.1.0；0.4.x、0.5.1 保持暂缓。[路线图](docs/08-upgrade-roadmap.md)与[远游渔记专题](docs/12-v071-story-ecology.md)同步修订。
 - 0.6.0 的 v2 只做最小地基，不再预写后续货币/订单字段；每次修订独立备份。旧档迁入鱼只收藏、不出售、不计订单、不换本体钱。0.7.0 一次冻结逐鱼规则、行为、浅/中/深落点、五饵资格表（面包屑保底、付费饵定向）、环境权重、耐久、饵次、自动装置与保底；修正自动装置轮数预告，不能把竿耐久直接当最多轮数。0.7.1 只加剧情、线索、双门槛和装置获取，不重写核心规则。未改源码、存档或包，工程仍为 0.5.0。
 
+## 生图工具 · 美术制作 渠道与 P03 校样（2026-12-18，不改变游戏版本）
+
+- `tools/lake.py` 增加 `--protocol 美术制作`（`auto` 识别 美术制作 域名或 `图像工具*` 模型）：`/images/generations` 文生图、`/images/edits` multipart `image[]` 参考图改图；每张图成功保存后随机冷却 5–10 秒。离线测试 17 项通过。
+- 制作工具 生成首张 [P03 页面等待校样](docs/10-v040-action-prompts.md)：`artifacts/channel-tests/制作工具-P03.png`，透明 RGBA PNG，实际 `1248×832`（`SAVED_SIZE_MISMATCH`，不缩放）；风格、服饰和双手持竿可用，但发夹左右与参考图相反、视线/朝向偏正面、像素落点与设计稿有偏差。微调提示词后的 `制作工具-P03-v2.png` 已纠正发夹侧；继续优化后的 `制作工具-P03-v3.png` 竿尖接近设计位置且竿身更平，但朝向/视线仍偏正面，脚底偏高/底部留白仍不足，实际仍为 `1248×832`；透明边框适配候选 `制作工具-P03-v3-anchored-1536x1024.png` 已把画布补到 1536×1024 且脚底对齐 (约 385,900)，竿尖实测约 (1101,317)。已补充[P03 页面角色试接方案](docs/14-ui-art-integration.md)：采用透明画布归一化和脚点/竿尖元数据驱动渲染，不硬编码设计竿尖坐标，缺图回退单竿。未接入游戏，待负责人决定是否继续或重试。变更尚未提交。
+
+- 最小动态与自动坐姿：新增 `P03_blink.png` 眨眼帧与 `AutoSit_0.png` / `AutoSit_1.png` 自动钓鱼坐姿动作（透明 1536×1024）；`scene.js` 自动会话显示坐姿并按新竿尖锚点接线，手动/自动互斥回退程序竿；`--interaction-only`、`--auto`、打包 53 项扫描 5/5 DLL 通过。
+- 桌面 27 帧与同步接入：新增 `pet/vup.lps`、8 组 `pet/vup/Fisher*` 动作（`Fisher_Wait` 9 帧、`Fisher_Reel` 9 帧、`Fisher_Land` 5 帧、`Fisher_Miss` 4 帧，共 27 张 1024×1024 RGBA）；`Content/DesktopSequence.cs` + `DesktopActionPlayer.cs` 通过 `GraphCore.FindGraph` / `Main.Display` 驱动内置 vup 桌宠动作，支持手动投抛/等待/提竿/遛鱼/结果、自动运行等待循环、宿主抢占让出与 C 收尾，资源缺失/非 vup/非 Normal/生病自动跳过；`FishingWindow` 增加 `ActionEmitted` 事件并由 `FisherPlugin` 接入。Smoke 测试新增 `DesktopTests`；Release Rebuild 0/0、Smoke、`Check.exe --interaction-only`/`--auto`、打包 112 文件（SHA-256 `69070b4a65146e6427e1ac25a4c9963e27270abf32e77b6a9acdfa5aaafaef11`，归档 `artifacts/releases/Fisher-0.6.0-2d2e523-dirty-external-r4-WebView2.zip`，扫描 5/5 DLL）通过；显式将 Happy/Nomal/PoorCondition 三种非生病状态统一保底使用 Nomal 动作帧，宿主抢占/非 vup/生病时让出。已部署到 VPetMain 与 Steam VPet 并重启（PID 8592）。并新增外部包页面动画帧与桌面 `desktopGraph` 动作接入（`FishingWindow.SendActions`、`scene.js setPetActions`、`DesktopActionPlayer.RefreshPlan/ExternalGraph`），外部包示例 `petMode=external` 隔离 UI 回归通过，Happy/Nomal/PoorCondition 统一按 Nomal 保底。多 DPI 与多模组真实宿主抢占、外部包真实宿主视觉确认仍待人工验收；2026-12-18 负责人已确认 0.6.0 完整版真实宿主视觉效果无问题；相关改动未提交。
+- 页面全量帧接入：补齐 P00–P09 24 帧 + P10 自动坐姿 2 帧，共 26 帧（1536×1024 RGBA 归一化；`P02_0` 竿尖取左侧实测 `(5,147)`；其余帧取右侧）；新增 `Web/Pet/vup/actions.js` 动作表，`scene.js` 按 C# 状态/张力选帧并保留眨眼循环、自动坐姿与单竿回退；`index.html`、csproj、`tools/package.py`、UI 测试等待条件同步。Release 构建 0 警告 0 错误；Smoke 6 项+存档迁移、docs 检查、lake 17 项测试、`Check.exe --interaction-only`、`Check.exe --auto` 通过；打包 76 文件 SHA-256 `e87de5b37b71d8c746c206516dc4f8f784cb09f18ebedf24fc5a17f89a3c45c5`，扫描 5/5 DLL 通过；归档副本 `artifacts/releases/Fisher-0.6.0-2d2e523-dirty-floatfix-WebView2.zip`。修复战斗时浮漂脱离水面及鱼线与竿尖角度不自然（浮漂落水点与帧锚点解耦；`actions.js` 增加每帧竿尖切向 `dir`，战斗鱼线沿竿尖切向弯向浮漂）。已部署到 VPetMain 与 Steam VPet 的 `mod/1350_桌宠钓鱼日记`，旧 Steam 0.2.0 备份并重启 Steam VPet（PID 46384）。真实 VPet 宿主内验收、桌面 D03/27 帧与 100%/150%/200% DPI 专项仍未验证；相关改动未提交。
+
+## 生图工具 · 渠道与自定义样图（2026-12-13，不改变游戏版本）
+
+- `tools/lake.py` 支持按渠道选择配置模型、火山方舟 图像工具 原生请求、多张参考图、提示词、尺寸与输出路径。`--pet` 请求 1024×1024，不缩放返回图。[用法与验证](docs/HANDOFF.md)：14 项离线测试通过，P03 真实渠道最后返回 HTTP 429，未出图。
+
 ## 规划拆分（2026-12-13，仅文档）
 
 - 原 0.4.0、0.4.1 和 0.5.1 移入[角色动作与桌面钓鱼独立规划](docs/13-deferred-presentation.md)，暂缓实施。[主线](docs/08-upgrade-roadmap.md)由 0.5.0 直接衔接 0.6.0，保留钓场内动画与关窗续钓。

@@ -108,6 +108,7 @@ for (int site=0; site<3; site++)
         if (r.CatchCount!=1) throw new Exception("Uncatchable " +fish.Id);
     }
 }
+DesktopTests.Run();
 JournalTests.Run(content);
 // Verify that the original v0.2 catalog and the new typed data are identical.
 var fixture = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"Fish.psv"));
@@ -119,3 +120,4 @@ for (int i=0; i<fixture.Length; i++)
         throw new Exception("Incompatible species id " + i);
 }
 Console.WriteLine("Catalog matches v0.2 save IDs and weights");
+Console.WriteLine("PASS desktop wait/reel/land/miss choreography");

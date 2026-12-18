@@ -12,8 +12,25 @@ files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','
 files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.WebView2.Wpf','Microsoft.Web.WebView2.Core']]
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
 files+=['plugin/Web/'+name for name in ['Lake.png','Creek.png','CoastPainted.png','index.html','game.js','scene.js','game.css']]
+files+=['plugin/Web/Pet/vup/actions.js']
+files+=['plugin/Web/Pet/vup/'+name for name in [
+ 'P00_0.png','P00_1.png','P01_0.png','P01_1.png','P02_0.png','P02_1.png','P02_2.png',
+ 'P03_0.png','P03_1.png','P03_2.png','P04_0.png','P04_1.png','P05_0.png','P05_1.png',
+ 'P06_0.png','P06_1.png','P06_2.png','P07_0.png','P07_1.png','P07_2.png','P08_0.png','P08_1.png',
+ 'P09_0.png','P09_1.png','AutoSit_0.png','AutoSit_1.png']]
 files+=[f'plugin/Web/Fish/{i:02}.png' for i in range(30)]
 files+=['plugin/pack.schema.json']
+files+=['pet/vup.lps']
+files+=['pet/vup/'+folder+'/info.lps' for folder in ['FisherWaitA','FisherWaitB','FisherWaitC','FisherReelA','FisherReelB','FisherReelC','FisherLand','FisherMiss']]
+files+=['pet/vup/'+folder+'/'+name for folder,name in [
+ ('FisherWaitA','frame_000_150.png'),('FisherWaitA','frame_001_150.png'),('FisherWaitA','frame_002_150.png'),('FisherWaitA','frame_003_150.png'),
+ ('FisherWaitB','frame_000_800.png'),('FisherWaitB','frame_001_800.png'),('FisherWaitB','frame_002_200.png'),
+ ('FisherWaitC','frame_000_150.png'),('FisherWaitC','frame_001_150.png'),
+ ('FisherReelA','frame_000_100.png'),('FisherReelA','frame_001_100.png'),('FisherReelA','frame_002_100.png'),
+ ('FisherReelB','frame_000_200.png'),('FisherReelB','frame_001_200.png'),('FisherReelB','frame_002_200.png'),('FisherReelB','frame_003_200.png'),
+ ('FisherReelC','frame_000_150.png'),('FisherReelC','frame_001_150.png'),
+ ('FisherLand','frame_000_200.png'),('FisherLand','frame_001_200.png'),('FisherLand','frame_002_200.png'),('FisherLand','frame_003_200.png'),('FisherLand','frame_004_200.png'),
+ ('FisherMiss','frame_000_200.png'),('FisherMiss','frame_001_200.png'),('FisherMiss','frame_002_200.png'),('FisherMiss','frame_003_200.png')]]
 if (mod/'plugin/pack.schema.json').read_bytes() != (root/'docs/0.3.2/pack.schema.json').read_bytes():
     raise RuntimeError('Pack schema differs from the specification')
 output=root/'artifacts/build'

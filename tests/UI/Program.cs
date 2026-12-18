@@ -74,7 +74,7 @@ class Program
             window.Close();
             window=new FishingWindow();window.Show();
             if(n<20 && n%5==1) { await Task.Delay(25); continue; }
-            await Wait("photo && !loading && config && info.cards.length===10 && lastFrame>0");
+            await Wait("photo && !loading && config && info.cards.length===10 && petReady && lastFrame>0");
             await Task.Delay(300);
             if(n%5==0){
                 await Task.Delay(250);
@@ -154,7 +154,7 @@ class Program
         Advance(2);
         await Wait("autoState.caught===1 && autoPose(lastFrame).fish?.naturalWidth>0 && !card.open");
         await Shot("auto-land");
-        await Wait("autoPose(lastFrame).state==='Waiting' && autoPose(lastFrame).u<1");
+        await Wait("autoState.attempts===1 && autoPose(lastFrame).state==='Waiting'");
         Advance(1);
         await Wait("autoState.elapsed===1 && autoPose(autoMotion.start+1000).u<1 && autoPose(autoMotion.start+1300).u===1");
         Advance(7);
@@ -187,7 +187,7 @@ class Program
     }
     static async Task Run()
     {
-        await Wait("photo && !loading && config && info.cards.length===10");
+        await Wait("photo && !loading && config && info.cards.length===10 && petReady");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
         if (Environment.GetCommandLineArgs().Contains("--auto")) { await Automatic(); return; }
@@ -213,6 +213,7 @@ class Program
         Sample(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory);
         window=new FishingWindow();window.Show();
         await Wait("photo && !loading && info.total===31");
+        await Wait("petMode==='external' && petReady");
         await JS("$('#rod').click();$('.items').children[1].click()");
         await Wait("info.rod==='example.river:reed'",80);
         await Wait("$('#rod img').naturalWidth>0",80);

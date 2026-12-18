@@ -145,6 +145,7 @@ host.addEventListener('message',({data:packet})=>{
  if(packet.revision<=revision||viewId&&viewId!==packet.viewId)return;
  ({viewId,roundId,revision}=packet);
  const d=packet.payload;
+ if(d.type==='actions'){if(typeof setPetActions==='function')setPetActions(d);return}
  if(d.type==='auto'){renderAuto(d);return}
  if(d.type==='visibility'){
   if(d.paused)releasePointer();

@@ -24,6 +24,7 @@ public partial class FishingWindow : Window
     readonly FishingSession session;
     Guid viewId;
     long revision;
+    string pageActionsKey;
     int shownCount = -1;
     bool shownUnsaved;
     Guid RoundId => session.Running ? session.RoundId : round.Id;
@@ -40,10 +41,13 @@ public partial class FishingWindow : Window
     readonly Setting settings;
     readonly Func<string> currentPet;
     internal ActionProtocol Actions { get; } = new();
+    internal event Action<string> ActionEmitted;
     void Emit(string key)
     {
         string pet=currentPet?.Invoke() ?? "";
+        bool changed=Actions.Current?.Action!=key || Actions.Current?.PetId!=pet;
         Actions.Emit(Data,pet,settings.PreferredAction(pet),key);
+        if(changed) ActionEmitted?.Invoke(key);
     }
     string ActionKey => round.State switch
     {
@@ -64,6 +68,33 @@ public partial class FishingWindow : Window
     static readonly string[] Ranks = { "普通", "优秀", "稀有", "史诗", "传说", "鱼王" };
     static readonly string[] Weather = { "晴天", "多云", "小雨", "大雨", "大雾", "特殊天气" };
     static readonly string[] Sites = { "萝莉湖畔", "枫叶溪谷", "晴空海岸" };
+    static readonly string[] PageActionKeys = ["ready","charge","cast","wait","nibble","hook","reel","land","miss","end"];
+    void SendActions()
+    {
+        if (!ready || closed) return;
+        string pet=currentPet == null ? "vup" : currentPet();
+        var selected=ActionProtocol.Select(Data.Animations,pet,settings.PreferredAction(pet));
+        if (selected?.PetId!=pet) selected=null;
+        string key=pet+"|"+Data.Version+"|"+(selected?.Id ?? "");
+        if (key==pageActionsKey) return;
+        pageActionsKey=key;
+        if (selected==null)
+        {
+            Post(new { type="actions", pet, mode=pet=="vup" ? "builtin" : "none" });
+            return;
+        }
+        var actions=new System.Collections.Generic.Dictionary<string,object>();
+        foreach (var action in PageActionKeys)
+        {
+            if (!selected.Actions.TryGetProperty(action,out _)) continue;
+            var clip=Actions.Resolve(selected,pet,action);
+            if (clip==null) continue;
+            actions[action]=new { frames=clip.Frames.Select(f=>new {
+                src=f.Resource, ms=f.Ms, feet=new[]{f.FeetX,f.FeetY}, tip=new[]{f.TipX,f.TipY}
+            }) };
+        }
+        Post(new { type="actions", pet, mode="external", builtinFallback=pet=="vup", actions });
+    }
     static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种",
         "鱼篓","锁定","解锁","旧档","手动","自动","按时间","按重量","按鱼种","超出容量，仅限制新增","鱼篓已满，请先整理鱼篓。"];
     static readonly string[] Labels = { "收起", "关闭", "钓鱼成功", "鱼儿跑了", "抛竿力度", "新纪录", "收线中", "鱼儿在试探", "钓场", "鱼饵", "闪光", "青竹竿", "未发现", "抛竿", "等一等", "提竿！", "按住收线", "鱼体力", "鱼线张力", "按住蓄力，松开抛竿。", "浮漂下沉再提竿。", "咬钩了，快提竿！", "绿色最佳，黄色有效，红色危险。", "图鉴", "已收集", "渔获", "渔获未保存" };
@@ -234,6 +265,7 @@ public partial class FishingWindow : Window
     {
         if (closed || failed) return;
         Actions.Cancel();
+        ActionEmitted?.Invoke("closed");
         failed = true;
         StopBrowser();
         Notice.Text = "无法打开钓场，请检查 WebView2 运行时及模组文件。".Translate();
@@ -253,6 +285,7 @@ public partial class FishingWindow : Window
             SendTheme();
             Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).ToDictionary(s=>s,s=>s.Translate()),
                 duration=settings.Duration, rareNotice=settings.RareNotice });
+            SendActions();
             Send(); UpdateVisibility();
             return;
         }
@@ -467,6 +500,7 @@ public partial class FishingWindow : Window
             total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.ContainsKey(f.SaveId)),cards,missing,unsaved=session.Unsaved,
             inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
             readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});
+        SendActions();
     }
     static readonly string[] AutoLabels = ["自动钓鱼","时长（分钟）","不限时","稀有渔获提醒","开始钓鱼","暂停","继续","停止自动钓鱼","已暂停","自动钓鱼结束","尝试","稀有及以上","剩余","关闭钓场后继续","无法读取桌宠状态"];
 

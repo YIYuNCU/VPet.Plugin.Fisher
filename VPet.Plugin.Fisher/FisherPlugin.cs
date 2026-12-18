@@ -17,6 +17,7 @@ public class FisherPlugin : MainPlugin
     private FishingEntry entry;
     private MenuItem stop;
     private FishingSession session;
+    private DesktopActionPlayer desktop;
 
     // The referenced interface predates PetActivity. Main.State is also the host's source for it.
     PetStatus ReadPet()
@@ -77,8 +78,10 @@ public class FisherPlugin : MainPlugin
         if (MW.Set[PluginName] is { } saved) Set = new Setting(saved);
         if (!Set.Contains("Enabled")) Set.Enabled = true;
         MW.Set[PluginName] = Set;
+        desktop = new DesktopActionPlayer(MW, CurrentPet, Store, Set);
         session = new FishingSession(Store, ReadPet);
         session.Changed += UpdateMenu;
+        session.Changed += () => desktop?.OnSession(session);
         session.RareCaught += NotifyRare;
         Refresh();
     }
@@ -104,8 +107,14 @@ public class FisherPlugin : MainPlugin
         {
             if (fishing == null)
             {
-                fishing = new FishingWindow(Store, Set, CurrentPet, session);
-                fishing.Closed += (_, _) => fishing = null;
+                var window = new FishingWindow(Store, Set, CurrentPet, session);
+                window.ActionEmitted += key => desktop?.OnManualKey(key);
+                window.Closed += (_, _) =>
+                {
+                    desktop?.OnWindowClosed(session.Running);
+                    if (ReferenceEquals(fishing, window)) fishing = null;
+                };
+                fishing = window;
                 fishing.Show();
             }
             if (fishing.WindowState == System.Windows.WindowState.Minimized)
@@ -124,7 +133,7 @@ public class FisherPlugin : MainPlugin
         Set.Enabled = enabled;
         MW.Set[PluginName] = Set;
         if (entry != null) entry.IsEnabled = enabled;
-        if (!enabled) { session.Stop(); fishing?.Close(); }
+        if (!enabled) { session.Stop(); fishing?.Close(); desktop?.Reset(); }
     }
 
     public override void EndGame() => MW.Dispatcher.Invoke(() =>
@@ -142,6 +151,9 @@ public class FisherPlugin : MainPlugin
             stop = null;
             entry = null;
         }
+        desktop?.Reset();
+        desktop?.Dispose();
+        desktop = null;
         fishing?.Close();
         settings?.Close();
     });
