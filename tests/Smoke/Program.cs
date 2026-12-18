@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using VPet.Plugin.Fisher;
@@ -13,21 +15,23 @@ VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
 var content = new ContentSnapshot(new([],[]));
 var bamboo = content.Rods[0];
 var bread = content.Baits[0];
-var standard = content.Fish[1];
 foreach (var left in Enumerable.Range(1,26))
 foreach (var right in Enumerable.Range(1,30))
 foreach (var k in new[]{.5m,.8m,1m,1.1m})
 {
-    var b = BandResolver.Resolve(new Scene(left,1), bamboo with {YellowRight=right}, standard with {BandFactor=k});
+    var b = BandResolver.Resolve(new Scene(left,1), bamboo with {YellowRight=right}, content.Fish[1] with {BandFactor=k});
     if (b.A<10 || b.D>94 || b.B+b.C!=100 || b.Drain(b.A)!=12 || b.Drain(b.B)!=18 || b.Drain(b.C)!=18 || b.Drain(b.D)!=12 ||
         b.Drain(b.A-.001)!=0 || b.Drain(b.D+.001)!=0 || b.Drain(b.B-.001)!=12 || b.Drain(b.C+.001)!=12 ||
         b.A!=(double)(50-(10+left)*k) || b.D!=(double)(50+(10+right)*k)) throw new Exception("Bands");
 }
-foreach(var (site,right,k,expected) in new[]{(0,15,1m,new Bands(25,40,60,75)),(1,15,1m,new Bands(30,40,60,75)),
-    (1,20,1m,new Bands(30,40,60,80)),(1,20,.8m,new Bands(34,42,58,74))})
-    if (BandResolver.Resolve(Scene.At(site), bamboo with {YellowRight=right}, standard with {BandFactor=k}) != expected) throw new Exception("Example");
+foreach(var (site,right,k,expected) in new[]{(0,15,1m,new Bands(22,40,60,75)),(1,15,1m,new Bands(26,40,60,75)),
+    (1,20,1m,new Bands(26,40,60,80)),(1,20,.8m,new Bands(30.8,42,58,74))})
+    if (BandResolver.Resolve(Scene.At(site), bamboo with {YellowRight=right}, content.Fish[1] with {BandFactor=k}) != expected) throw new Exception("Example");
+if (Scene.At(0).Left != 18 || Scene.At(1).Left != 14 || Scene.At(2).Left != 10 ||
+    Scene.At(0).Pull != 1.0 || Scene.At(1).Pull != 1.12 || Scene.At(2).Pull != 1.25) throw new Exception("Scene table");
 var zero = bread with {DefaultRate=0};
-var lake = new Waters(0,bread.Id,0,false,false);
+var lake = new Waters(0,bread.Id,0,false,false) { Hour = 12 };
+var standard = content.Fish[1] with { BaitRates = ImmutableDictionary<string,double>.Empty.Add("core:worm", 1.3) };
 var refused = BaitResolver.Filter([standard],zero);
 var special = standard with { BaitRates=standard.BaitRates.Add(bread.Id,2) };
 if (BaitResolver.Filter([],zero).Fit!=Fit.Empty || refused.Fit!=Fit.Refused || refused.CanStart ||
@@ -54,7 +58,7 @@ Console.WriteLine("PASS 3120 bands, four examples, bait priority, no-bite confir
 FishingRound Bite()
 {
     var round = new FishingRound();
-    round.Cast(content,lake,bamboo,BaitResolver.Filter([standard],bread),new Random(123));
+    round.Cast(content,lake,bamboo,BaitResolver.Filter([standard],bread,lake),new Random(123));
     for (int n = 0; n < 130 && round.State == Phase.Waiting; n++) round.Tick(0.1, false);
     if (round.State != Phase.Bite) throw new Exception("No bite");
     return round;
@@ -79,36 +83,21 @@ foreach (int fps in new[] { 15, 30, 60 })
 Console.WriteLine("6 checks passed");
 
 var local = new DateTime(2026,12,12,17,0,0);
-if (!Waters.At(2,bread.Id,local).BossAllowed || Waters.At(2,bread.Id,local.AddMinutes(30)).BossAllowed || Waters.At(2,bread.Id,local.AddHours(3)).BossAllowed) throw new Exception("Tide or dusk");
-if (Waters.At(1,bread.Id,local) != Waters.At(1,bread.Id,local.AddMinutes(29))) throw new Exception("Weather");
+if (!new Waters(2,ContentSnapshot.Shrimp,0,true,true).BossAllowed ||
+    new Waters(2,ContentSnapshot.Shrimp,0,true,false).BossAllowed ||
+    new Waters(2,ContentSnapshot.Shrimp,0,false,true).BossAllowed ||
+    Waters.At(2,ContentSnapshot.Shrimp,local.AddMinutes(29)).HighTide != true ||
+    Waters.At(2,ContentSnapshot.Shrimp,local.AddMinutes(30)).HighTide != false ||
+    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,19,59,0)).DawnOrDusk != true ||
+    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,20,0,0)).DawnOrDusk != false ||
+    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,7,59,0)).DawnOrDusk != true ||
+    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,8,0,0)).DawnOrDusk != false ||
+    Waters.At(1,bread.Id,local) != Waters.At(1,bread.Id,local.AddMinutes(29))) throw new Exception("Tide, dusk or weather");
 if (Species.All.Length!=30 || Species.All.Select(f=>f.Id).Distinct().Count()!=30) throw new Exception("Catalog");
-var rng = new Random(123);
-for (int site=0; site<3; site++)
-{
-    var bait = content.Baits[2-site];
-    var w = new Waters(site,bait.Id,2,true,true);
-    var eligible = BaitResolver.Resolve(content,w);
-    var normal = BaitResolver.Resolve(content,w with { DawnOrDusk=false });
-    if (BaitResolver.Resolve(content,w,true).Matches.Any(m=>m.Fish.Rank==5)) throw new Exception("Automatic king");
-    var seen = new int[10];
-    for (int i=0;i<50000;i++)
-    {
-        var fish = eligible.Choose(rng).Fish;
-        if (!fish.Sites.Contains(site) || normal.Choose(rng).Fish.Rank==5) throw new Exception("Wrong pool");
-        seen[int.Parse(fish.SaveId)%10]++;
-    }
-    if(seen.Min()==0) throw new Exception("Missing species");
-    foreach (var fish in content.At(site))
-    {
-        var r = new FishingRound();
-        r.Cast(content,w,bamboo,BaitResolver.Filter([fish],bait),rng);
-        for(int i=0;i<180 && r.State==Phase.Waiting;i++) r.Tick(.1,false);
-        r.Press();
-        for(int i=0;i<1200;i++) r.Tick(1d/30,r.Tension<50);
-        if (r.CatchCount!=1) throw new Exception("Uncatchable " +fish.Id);
-    }
-}
+
 DesktopTests.Run();
+RulesTests.Run(content);
+EconomyTests.Run(content);
 JournalTests.Run(content);
 // Verify that the original v0.2 catalog and the new typed data are identical.
 var fixture = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"Fish.psv"));

@@ -204,6 +204,7 @@ function draw(ms){
  lastFrame=ms;
  if(!photo||loading)return;
  const t=ms/1000,{state,held,tension,test,power,lift=0}=pose||game;
+ if(typeof updateLandingDom==='function')updateLandingDom(ms);
  // Keep both the pier and the landing area visible even at extreme aspect ratios.
  const scale=Math.max(canvas.width/1536,canvas.height/1024);
  const sx=Math.min(scale,canvas.width/1110),sy=Math.min(scale,canvas.height/860);
@@ -288,8 +289,12 @@ function draw(ms){
  const u=pose?pose.u:waiting?Math.max(0,Math.min(1,(ms-cast)/420)):0;
  // Keep the float anchored to the water surface regardless of the current rod-tip
  // sprite frame; only its small tug/bob motion follows tension and state.
- const landingX=Math.min(768+canvas.width/sx*.44,waterBaseX+(100+420*power));
- const landingY=708-106*power;
+ const landingCode=pose?'Mid':(game.state==='Ready'?landingFromPower(held?Math.max(0,Math.min(1,(ms-start)/1000)):0):(game.landing||'Shallow'));
+ const maxLandingX=768+canvas.width/sx*.44;
+ const zoneX={Shallow:waterBaseX+120,Mid:waterBaseX+300,Deep:waterBaseX+500};
+ const zoneY={Shallow:704,Mid:642,Deep:576};
+ const landingX=Math.min(maxLandingX,zoneX[landingCode]||zoneX.Mid);
+ const landingY=zoneY[landingCode]||zoneY.Mid;
  const x=Math.min(768+canvas.width/sx*.44,tx+(landingX-tx)*u+(fight?Math.sin(t*3)*20:0));
  const arc=state==='Reel'?65:150;
  const bob=fight?bend*.12+Math.sin(t*3)*3:test?Math.sin(t*30)*10:Math.sin(t*3)*4;
@@ -303,6 +308,12 @@ function draw(ms){
   cy=ty+tipDir[1]*len;
  }
  line('#264155bd',3,tx,ty,cx,cy,x,y-17);
+ const showRing=!pose&&(game.state==='Ready'?game.held:['Waiting','Bite','Fighting','NoBite'].includes(game.state));
+ if(showRing){
+  pen.save();pen.strokeStyle='rgba(255,255,255,.9)';pen.lineWidth=3.5;pen.setLineDash([12,9]);
+  pen.beginPath();pen.ellipse(landingX,landingY+8,42+3*Math.sin(t*4),14,0,0,Math.PI*2);pen.stroke();pen.setLineDash([]);
+  pen.beginPath();pen.arc(landingX,landingY+8,10,0,Math.PI*2);pen.stroke();pen.restore();
+ }
  if(u===1&&state!=='Reel'){
   for(let i=0;i<3;i++){
    const k=((ms-(pose?.cast??cast))/2100+i/3)%1;
@@ -320,6 +331,6 @@ function draw(ms){
   pen.globalAlpha=Math.min(1,(1-p)*5);pen.scale(size,size);
   pen.drawImage(fish,-fish.naturalWidth/2,-fish.naturalHeight/2);pen.restore();
  }
- if(state==='Ready'&&held)$('#hint').textContent=labels['抛竿力度']+' '+Math.max(0,Math.min(100,Math.round((ms-start)/10)))+'%';
+ if(state==='Ready'&&held){const lt=(typeof landingText==='function'?landingText(landingCode):'');if(lt)$('#hint').textContent=(labels['落点']||'')+' '+lt;}
 }
 resize();nextFrame=requestAnimationFrame(draw);send('ready');

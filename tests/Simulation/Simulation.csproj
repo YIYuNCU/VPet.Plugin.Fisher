@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>Exe</OutputType><RollForward>Major</RollForward></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../VPet.Plugin.Fisher/Content/*.cs" Link="Content/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Journal.cs" Link="Journal.cs"/>
+  </ItemGroup>
+</Project>

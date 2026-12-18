@@ -53,6 +53,16 @@ internal static class PackTests
             store.Publish();
             var old = store.Current;
             var amber = old.At(1).Last();
+            var extRod = old.Rods.Single(r => r.Id == "example.river:reed");
+            var extBait = old.Baits.Single(b => b.Id == "example.river:mayfly");
+            if (extRod.Builtin || extRod.MaxDurability != 100 || extRod.RepairPrice != 20 || extRod.Price != 0 ||
+                extBait.Builtin || extBait.UsesPerPortion != 20 || extBait.Price != 40 || extBait.FreeRefill ||
+                amber.Builtin || amber.Behavior != FishBehavior.Legacy || amber.Period != 2 || amber.Amplitude != .25 ||
+                amber.Wear != 1 || amber.PriceBase != BuiltinRules.PriceBase[amber.Rank] ||
+                amber.XpBase != BuiltinRules.XpBase[amber.Rank] || amber.LandingPref != Landing.Any ||
+                amber.PreferredBait != null || extBait.DefaultRate != 0 ||
+                BaitResolver.Rate(amber, extBait) != 1.5)
+                throw new Exception("API 1 compatibility defaults");
             SessionTests.Extension(store);
             if (old.Fish.Length != 31 || old.At(0).Count()!=10 || amber.Name.Text("zh-TW", null) != "琥珀溪哥" ||
                 amber.Name.Text("en", null) != "Amber Dace" || !old.Issues.Any(i=>i.Warning) || amber.BaitRates.ContainsKey("bad.pack:extra"))
@@ -64,8 +74,9 @@ internal static class PackTests
                 {"id":"extra","name":{"zh-Hans":"饵","zh-Hant":"餌"},"icon":"assets/extra.png","defaultRate":1,"fishRates":{"example.river:amber_dace":0}}]}
                 """);
             store.Refresh(root.FullName, null, true);
+            var extraBait = store.Current.Baits.Single(b => b.Id == "bad.pack:extra");
             if (store.Current.Issues.Count(i=>i.Warning && i.Path.EndsWith("desktopGraph")) != 2 || store.Current.Fish.Last().BaitRates["bad.pack:extra"] != 2 ||
-                store.Current.Baits[3].Name.Text("zh-TW",null)!="餌" || store.Current.Baits[3].FishRates[amber.Id] != 0 ||
+                extraBait.Name.Text("zh-TW",null)!="餌" || extraBait.FishRates[amber.Id] != 0 ||
                 store.Current.OpenImage(amber.Image) != null || old.OpenImage(amber.Image) == null) throw new Exception("Two-pass resolution");
             var protocol=new ActionProtocol();
             var one=old.Animations.Single();

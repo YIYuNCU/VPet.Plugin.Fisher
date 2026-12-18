@@ -8,7 +8,7 @@ internal readonly record struct Scene(int Left, double Pull)
 {
     public static Scene At(int site) => site switch
     {
-        0 => new(15,1), 1 => new(10,1.2), 2 => new(12,1.1), _ => throw new ArgumentOutOfRangeException(nameof(site))
+        0 => new(18, 1.00), 1 => new(14, 1.12), 2 => new(10, 1.25), _ => throw new ArgumentOutOfRangeException(nameof(site))
     };
 }
 internal readonly record struct Bands(double A, double B, double C, double D)
@@ -30,17 +30,51 @@ internal record Match(FishDef Fish, double Rate)
 {
     public double Wait(Random rng) => Math.Clamp(Fish.BaseWait / Rate * (.85 + .3*rng.NextDouble()), 2, 180);
 }
-internal record Pool(Fit Fit, Match[] Matches)
+internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Landing = Landing.Any)
 {
-    static readonly double[] TierWeights = [55,25,13,5,1.8,.2];
     public bool CanStart => Fit is Fit.Available or Fit.Partial;
-    public Match Choose(Random rng)
+    public Match Choose(Random rng, PityState pity = null, bool manual = false)
     {
         if (!CanStart) throw new InvalidOperationException();
-        var groups = Matches.GroupBy(m=>m.Fish.Rank).ToArray();
-        var tier = Pick(groups, g=>TierWeights[g.Key], rng);
-        return Pick(tier.ToArray(), m=>m.Fish.Weight, rng);
+        double Weight(Match m)
+        {
+            double w = m.Fish.Weight;
+            if (m.Fish.Builtin && m.Fish.Rank != 5)
+            {
+                if (Landing != Landing.Any && m.Fish.LandingPref == Landing) w *= 1.5;
+                if (Water is Waters water) w *= m.Fish.ActiveWeight(water);
+            }
+            return w;
+        }
+        Match[] pool = Matches;
+        if (manual && pity != null)
+        {
+            if (pity.Boss >= 300)
+            {
+                var boss = Matches.Where(m => m.Fish.Rank == 5).ToArray();
+                if (boss.Length > 0) return PickWeighted(boss, Weight, rng);
+            }
+            if (pity.Legendary >= 100)
+            {
+                var high = Matches.Where(m => m.Fish.Rank >= 4).ToArray();
+                if (high.Length > 0) return PickByTier(high, Weight, rng, false);
+            }
+            if (pity.Epic >= 30)
+            {
+                var epic = Matches.Where(m => m.Fish.Rank >= 3).ToArray();
+                if (epic.Length > 0) return PickByTier(epic, Weight, rng, false);
+            }
+        }
+        return PickByTier(pool, Weight, rng, manual && pity != null && pity.Rare >= 10);
     }
+    Match PickByTier(Match[] items, Func<Match,double> weight, Random rng, bool doubleRare)
+    {
+        var groups = items.GroupBy(m => m.Fish.Rank).ToArray();
+        double TierWeight(IGrouping<int,Match> g) => BuiltinRules.TierWeights[g.Key] * (doubleRare && g.Key >= 2 ? 2.0 : 1);
+        var tier = Pick(groups, TierWeight, rng);
+        return PickWeighted(tier.ToArray(), weight, rng);
+    }
+    static Match PickWeighted(Match[] items, Func<Match,double> weight, Random rng) => Pick(items, weight, rng);
     static T Pick<T>(T[] items, Func<T,double> weight, Random rng)
     {
         double roll = rng.NextDouble()*items.Sum(weight);
@@ -53,13 +87,13 @@ internal static class BaitResolver
     public static double Rate(FishDef fish, BaitDef bait) => bait.FishRates.TryGetValue(fish.Id, out var rate) ? rate :
         fish.BaitRates.TryGetValue(bait.Id, out rate) ? rate : bait.DefaultRate;
 
-    public static Pool Resolve(ContentSnapshot snapshot, Waters water, bool automatic = false)
+    public static Pool Resolve(ContentSnapshot snapshot, Waters water, bool automatic = false, Landing landing = Landing.Any)
     {
         var bait = snapshot.Baits.FirstOrDefault(b=>b.Id == water.Bait);
         if (bait == null || water.Site is <0 or >2) return new(Fit.Invalid, []);
-        return Filter(snapshot.At(water.Site).Where(f=>f.Rank != 5 || (!automatic && water.BossAllowed)), bait);
+        return Filter(snapshot.At(water.Site).Where(f=>f.Rank != 5 || (!automatic && water.BossAllowed)), bait, water, landing);
     }
-    internal static Pool Filter(IEnumerable<FishDef> candidates, BaitDef bait)
+    internal static Pool Filter(IEnumerable<FishDef> candidates, BaitDef bait, Waters? water = null, Landing landing = Landing.Any)
     {
         var matches = new List<Match>();
         bool refused = false;
@@ -70,6 +104,6 @@ internal static class BaitResolver
             else if (rate is >=.1 and <=4) matches.Add(new(fish,rate));
             else return new(Fit.Invalid, []);
         }
-        return new(matches.Count == 0 ? (refused ? Fit.Refused : Fit.Empty) : (refused ? Fit.Partial : Fit.Available), [..matches]);
+        return new(matches.Count == 0 ? (refused ? Fit.Refused : Fit.Empty) : (refused ? Fit.Partial : Fit.Available), [..matches], water, landing);
     }
 }

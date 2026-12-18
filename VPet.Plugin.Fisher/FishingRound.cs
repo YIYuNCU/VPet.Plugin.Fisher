@@ -21,7 +21,11 @@ internal sealed class FishingRound
     public double Tension { get; private set; }
     public double Stamina { get; private set; }
     public int CatchCount { get; private set; }
-    private double remaining, slack, overload, elapsed, accumulator;
+    public Landing Landing { get; private set; } = Landing.Any;
+    public bool BossEligible { get; private set; }
+    public string Warning { get; private set; }
+    private double remaining, slack, overload, elapsed, behaviorTime, accumulator;
+    private int bossPhase;
 
     public FishDef Target { get; private set; }
     public ContentSnapshot Snapshot { get; private set; }
@@ -30,19 +34,26 @@ internal sealed class FishingRound
     public bool Active => State is Phase.Waiting or Phase.Bite or Phase.Fighting or Phase.NoBite;
     public bool TestingBait => State == Phase.Waiting && remaining is > .5 and < 1.1;
 
-    public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false)
+    public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false,
+        Landing landing = Landing.Any, PityState pity = null, bool manual = false)
     {
         if (State != Phase.Ready || !(pool.CanStart || (confirmed && pool.Fit == Fit.Refused))) return;
         Snapshot = snapshot;
         Water = water;
+        Landing = landing;
+        Warning = null;
         if (!pool.CanStart)
         {
             State = Phase.NoBite;
             remaining = 30;
             return;
         }
-        var pick = pool.Choose(rng);
+        // The cast landing and frozen water snapshot drive weighting even when the caller
+        // built the pool only from the current site/bait.
+        var weighted = pool with { Water = water, Landing = landing };
+        var pick = weighted.Choose(rng, pity, manual);
         Target = pick.Fish;
+        BossEligible = water.BossAllowed;
         Bands = BandResolver.Resolve(Scene.At(water.Site), rod, Target);
         State = Phase.Waiting;
         remaining = pick.Wait(rng);
@@ -61,9 +72,10 @@ internal sealed class FishingRound
                 State = Phase.Fighting;
                 Tension = 45;
                 Stamina = Target.Energy;
-                slack = overload = elapsed = 0;
+                slack = overload = elapsed = behaviorTime = accumulator = 0;
+                bossPhase = 0;
+                Warning = null;
                 break;
-
         }
     }
 
@@ -89,14 +101,23 @@ internal sealed class FishingRound
             if (State == Phase.Escaped) Failure = FailureReason.Late;
             return;
         }
-        // Fixed small steps keep threshold crossings stable on slow UI frames.
         accumulator += seconds;
         const double dt = .01;
         while (State == Phase.Fighting && accumulator >= dt-1e-10)
         {
             accumulator -= dt;
             elapsed += dt;
-            double pull = Target.PullSpeed * Scene.At(Water.Site).Pull * (1+.25*Math.Sin(Math.PI*elapsed));
+            behaviorTime += dt;
+            double scenePull = Scene.At(Water.Site).Pull;
+            double pull;
+            if (Target.Behavior == FishBehavior.Legacy)
+                pull = Target.PullSpeed * scenePull * (1 + Target.Amplitude * Math.Sin(Math.PI * elapsed));
+            else
+            {
+                double u = Cycle(behaviorTime, Target.Period);
+                var behavior = Target.Behavior == FishBehavior.King ? FishBehaviorMath.KingPhase(bossPhase) : Target.Behavior;
+                pull = Target.PullSpeed * scenePull * (1 + Target.Amplitude * FishBehaviorMath.Wave(behavior, u));
+            }
             Tension = Math.Clamp(Tension + dt * ((held ? 26 : -32) + pull), 0, 100);
             slack = Tension < 10 ? slack + dt : 0;
             overload = Tension >= 100 ? overload + dt : 0;
@@ -105,16 +126,36 @@ internal sealed class FishingRound
             if (!Active)
             {
                 Failure = State == Phase.Broken ? FailureReason.Overload : FailureReason.Slack;
+                Warning = null;
                 return;
             }
-            Stamina -= dt * (Water.Site == 1 ? .9 : 1) * Bands.Drain(Tension);
+            int drain = Bands.Drain(Tension);
+            Stamina -= dt * drain;
+            if (Target.Behavior == FishBehavior.King)
+            {
+                double ratio = Stamina / Target.Energy;
+                int phase = ratio > 2.0 / 3 ? 0 : ratio > 1.0 / 3 ? 1 : 2;
+                if (phase != bossPhase)
+                {
+                    bossPhase = phase;
+                    behaviorTime = 0;
+                }
+            }
             if (Stamina <= 0)
             {
                 State = Phase.Caught;
                 CatchCount++;
+                Warning = null;
             }
         }
+        if (State == Phase.Fighting)
+            Warning = FishBehaviorMath.Warning(Target, behaviorTime, Stamina, Target.Energy, Bands.Drain(Tension), bossPhase);
+    }
+
+    static double Cycle(double t, double period)
+    {
+        if (period <= 0) return 0;
+        double u = t / period % 1;
+        return u < 0 ? u + 1 : u;
     }
 }
-
-

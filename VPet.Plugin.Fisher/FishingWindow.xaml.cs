@@ -35,6 +35,8 @@ public partial class FishingWindow : Window
     FishingRound round => session.Manual;
     bool closed, failed, ready, held, paused, disposed;
     double previous, unlock, castStart, power;
+    Landing castLanding = Landing.Mid;
+    string uiNotice = "";
     int site { get => session.Site; set => session.Site = value; }
     long minute = -1;
     readonly ContentStore store;
@@ -275,7 +277,7 @@ public partial class FishingWindow : Window
     {
         if (closed || failed || e.Source != Url) return;
         var message = e.WebMessageAsJson;
-        if (message.Length > 512 || !message.StartsWith('"')) return;
+        if (message.Length > 8192 || !message.StartsWith('"')) return;
         if (message == "\"ready\"")
         {
             if (ready) return;
@@ -283,7 +285,7 @@ public partial class FishingWindow : Window
             viewId = Guid.NewGuid();
             ready = true;
             SendTheme();
-            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).ToDictionary(s=>s,s=>s.Translate()),
+            Post(new { type="init", sites=Sites.Select(s=>s.Translate()), labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).Concat(ShopLabels).ToDictionary(s=>s,s=>s.Translate()),
                 duration=settings.Duration, rareNotice=settings.RareNotice });
             SendActions();
             Send(); UpdateVisibility();
@@ -295,12 +297,18 @@ public partial class FishingWindow : Window
         var cmd = parts[2];
         if (cmd == "error") { Fail(); return; }
         if (paused) return;
+        bool pausedAuto = session.Running && session.Pause != PauseReason.None;
         if (session.Running)
         {
             if (cmd == "stop") session.Stop();
             if (cmd == "pause") session.PauseByUser();
             if (cmd == "resume") session.Resume();
-            return;
+            bool replenish = cmd.StartsWith("sell ", StringComparison.Ordinal) ||
+                cmd.StartsWith("buyrod ", StringComparison.Ordinal) ||
+                cmd.StartsWith("buybait ", StringComparison.Ordinal) ||
+                cmd.StartsWith("repairrod ", StringComparison.Ordinal) ||
+                cmd == "repairdevice" || cmd == "claimbread" || cmd.StartsWith("lock ", StringComparison.Ordinal);
+            if (cmd == "stop" || cmd == "pause" || cmd == "resume" || !pausedAuto || !replenish) return;
         }
         switch (cmd)
         {
@@ -321,14 +329,53 @@ public partial class FishingWindow : Window
                 }
                 return;
         }
-        if (!Idle || cmd.Length > 256) return;
+        if (!Idle && !pausedAuto) return;
+        if (cmd.Length > 4096) return;
+        void Trade(TradeResult result,string done,bool income=false)
+        {
+            uiNotice = result.Ok ? done.Translate() + (result.Amount > 0 ? (income ? " +" : " -") + result.Amount : "") : result.Error.Translate();
+            SendInfo();
+        }
+        if (cmd.StartsWith("sell ",StringComparison.Ordinal))
+        {
+            var ids = new System.Collections.Generic.List<Guid>();
+            foreach (var part in cmd[5..].Split(',',StringSplitOptions.RemoveEmptyEntries))
+                if (Guid.TryParse(part, out var fishId)) ids.Add(fishId); else return;
+            Trade(session.Sell(ids), "出售成功", true);
+            return;
+        }
+        if (cmd.StartsWith("buyrod ",StringComparison.Ordinal))
+        {
+            Trade(session.BuyRod(cmd[7..]), "购买成功");
+            return;
+        }
+        if (cmd.StartsWith("buybait ",StringComparison.Ordinal))
+        {
+            Trade(session.BuyBait(cmd[8..]), "购买成功");
+            return;
+        }
+        if (cmd.StartsWith("repairrod ",StringComparison.Ordinal))
+        {
+            Trade(session.RepairRod(cmd[10..]), "修理完成");
+            return;
+        }
+        if (cmd == "repairdevice")
+        {
+            Trade(session.RepairDevice(), "修理完成");
+            return;
+        }
+        if (cmd == "claimbread")
+        {
+            Trade(session.ClaimBread(), "领取成功", true);
+            return;
+        }
         if (cmd.StartsWith("auto ",StringComparison.Ordinal))
         {
             var fields = cmd.Split(' ');
             if (fields.Length != 3 || fields[1] is not ("0" or "15" or "30" or "60") || fields[2] is not ("0" or "1")) return;
             settings.Duration = fields[1];
             settings.RareNotice = fields[2] == "1";
-            session.Start(settings.Bait,int.Parse(fields[1]),settings.RareNotice);
+            session.Start(settings.Bait,int.Parse(fields[1]),settings.RareNotice,Rod.Id);
             if (!session.Running) SendAuto();
             return;
         }
@@ -345,9 +392,19 @@ public partial class FishingWindow : Window
             }
             return;
         }
-        if (choice[0]=="site" && ContentSnapshot.Sites.Contains(id)) site=ContentSnapshot.Sites.IndexOf(id);
-        else if (choice[0]=="bait" && Data.Baits.Any(b=>b.Id==id)) settings.Bait=id;
-        else if (choice[0]=="rod" && Data.Rods.Any(r=>r.Id==id)) settings.Rod=id;
+        if (session.Running) return;
+        if (choice[0]=="site" && ContentSnapshot.Sites.Contains(id))
+        {
+            int target = ContentSnapshot.Sites.IndexOf(id);
+            if (!session.SiteUnlocked(target)) { uiNotice = "钓场尚未解锁".Translate(); SendInfo(); return; }
+            site = target; uiNotice = "";
+        }
+        else if (choice[0]=="bait" && Data.Baits.Any(b=>b.Id==id)) { settings.Bait=id; uiNotice = ""; }
+        else if (choice[0]=="rod" && Data.Rods.Any(r=>r.Id==id))
+        {
+            if (!session.RodSelectable(id)) { uiNotice = "尚未拥有该钓竿".Translate(); SendInfo(); return; }
+            settings.Rod=id; uiNotice = "";
+        }
         else return;
         SendInfo();
     }
@@ -355,6 +412,7 @@ public partial class FishingWindow : Window
     void CancelInput()
     {
         if ((!held && confirmation==null) || !ready || closed) return;
+        uiNotice = "";
         held=false; confirmation=null;
         Actions.Cancel();
         if (Idle) store.Publish();
@@ -364,6 +422,7 @@ public partial class FishingWindow : Window
     void Input(bool down)
     {
         if (Now<unlock || down==held || confirmation!=null) return;
+        uiNotice = "";
         if (!Step()) return;
         if (round.State!=Phase.Ready && !round.Active) return;
         held=down;
@@ -373,6 +432,7 @@ public partial class FishingWindow : Window
             else
             {
                 power=Math.Clamp(Now-castStart,0,1);
+                castLanding=Waters.LandingFromPower(power);
                 TryCast(false);
             }
         }
@@ -395,7 +455,7 @@ public partial class FishingWindow : Window
         if (pool.Fit==Fit.Refused && !force) confirmation=water;
         else
         {
-            session.Cast(water,Rod,pool,force);
+            session.Cast(water,Rod,pool,force,castLanding);
             if (round.Active) Emit("cast");
         }
         if (Idle) store.Publish();
@@ -419,6 +479,8 @@ public partial class FishingWindow : Window
         var before=round.State;
         bool nibble=round.TestingBait;
         round.Tick(dt,held);
+        if (before==Phase.Waiting && round.State==Phase.Bite) session.OnManualBite();
+        if (before==Phase.Fighting && round.State==Phase.Broken) session.OnManualBroken();
         if (!round.Active) Finish();
         if (before!=round.State || round.State==Phase.Fighting || nibble!=round.TestingBait) Send();
         return true;
@@ -437,12 +499,16 @@ public partial class FishingWindow : Window
             _ => ""
         };
         if (round.State==Phase.Retrieved) reason="此处没有鱼会吃这种鱼饵。".Translate();
-        if (round.State!=Phase.Caught) return;
+        if (round.State!=Phase.Caught)
+        {
+            if (round.State!=Phase.Retrieved) SendInfo();
+            return;
+        }
         var f=round.Target;
         var fish=session.Land();
         if (fish==null) { reason="渔获未保存".Translate(); SendInfo(); return; }
         bool record=session.LastRecord;
-        result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record };
+        result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record, price=fish.PriceAtCatch, xp=f.XpBase };
         SendInfo();
     }
 
@@ -466,7 +532,11 @@ public partial class FishingWindow : Window
         minute=now.Ticks/TimeSpan.TicksPerMinute;
         var w=round.Active ? round.Water : Waters.At(site,settings.Bait,now);
         var fit=BaitResolver.Resolve(Data,w).Fit;
-        var notice=session.ReadOnly ? session.JournalIssue.Translate() : fit switch {
+        string resourceNotice = "";
+        if(!session.SiteUnlocked(site)) resourceNotice="钓场尚未解锁".Translate();
+        else if(!session.RodUsable(Rod.Id)) resourceNotice="钓竿耐久不足".Translate();
+        else if(session.BaitUses(settings.Bait)<=0) resourceNotice="鱼饵不足".Translate();
+        var notice=session.ReadOnly ? session.JournalIssue.Translate() : uiNotice.Length>0 ? uiNotice : resourceNotice.Length>0 ? resourceNotice : fit switch {
             Fit.Partial=>"仅部分鱼种适用".Translate(), Fit.Refused=>"此处没有鱼会吃这种鱼饵。".Translate(),
             Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(),
             _=>journal.Full ? JournalMessages.Full.Translate() : "" };
@@ -477,31 +547,66 @@ public partial class FishingWindow : Window
         var cards=Data.At(site).Select(f=>new {
             id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(),
             count=codex.TryGetValue(f.SaveId,out var entry)?entry.Count:0,
-            best=entry?.MaxGrams??0 });
+            best=entry?.MaxGrams??0,
+            star=f.Star, behavior=f.Behavior.ToString(), landingPref=f.LandingPref.ToString(),
+            timePref=f.TimePref.ToString(), tidePref=f.TidePref.ToString(), weatherPref=f.WeatherPref.ToString(),
+            preferredBait=f.PreferredBait, priceBase=f.PriceBase });
         var inventory=journal.Inventory.Select(f=>{
             var def=Data.Fish.FirstOrDefault(x=>x.SaveId==f.SpeciesId);
+            bool record=def!=null && codex.TryGetValue(f.SpeciesId,out var ce) && ce.MaxGrams==f.Grams;
             return new {
                 id=f.Id, speciesId=f.SpeciesId, image=def?.Image,
                 name=def!=null ? Text(def.Name) : "未安装的鱼种".Translate(),
                 rank=def!=null ? Ranks[def.Rank].Translate() : "",
-                grams=f.Grams, shiny=f.Shiny, locked=f.Locked,
-                origin=f.Origin.ToString(),
+                rankIndex=def?.Rank ?? -1,
+                grams=f.Grams, shiny=f.Shiny, locked=f.Locked, record,
+                origin=f.Origin.ToString(), price=f.PriceAtCatch,
+                sellable=f.Location==FishLocation.FishBag && f.Origin!=FishOrigin.Legacy,
                 originName=(f.Origin switch {
                     FishOrigin.Legacy=>"旧档", FishOrigin.Automatic=>"自动", _=>"手动"
                 }).Translate(),
                 caughtAt=f.CaughtAt.ToUnixTimeMilliseconds()
             };
         });
-        Post(new {type="info",version=Data.Version,site,sites=ContentSnapshot.Sites,bait=settings.Bait,rod=Rod.Id,
-            baits=Data.Baits.Select(b=>new {id=b.Id,name=Text(b.Name),icon=b.Icon}),
-            rods=Data.Rods.Select(r=>new {id=r.Id,name=Text(r.Name),icon=r.Icon,preview=BandResolver.Resolve(Scene.At(site),r).Edges}),
+        var device=journal.AutoDeviceDurability;
+        long deviceQuote=device is int dv && dv<ContentSnapshot.AutoDeviceMax
+            ? (long)Math.Ceiling(ContentSnapshot.AutoDeviceRepair*(decimal)(ContentSnapshot.AutoDeviceMax-dv)/ContentSnapshot.AutoDeviceMax) : 0;
+        var rodRows=Data.Rods.Select(r=>{
+            bool owned=session.RodSelectable(r.Id);
+            int durability=session.RodDurability(r.Id);
+            long repairCost=owned && durability<r.MaxDurability && r.MaxDurability>0
+                ? (long)Math.Ceiling(r.RepairPrice*(decimal)(r.MaxDurability-durability)/r.MaxDurability) : 0;
+            return new { id=r.Id, name=Text(r.Name), icon=r.Icon, preview=BandResolver.Resolve(Scene.At(site),r).Edges,
+                owned, durability, maxDurability=r.MaxDurability, price=r.Price, repairPrice=r.RepairPrice,
+                repairCost, builtin=r.Builtin, low=owned && r.MaxDurability>0 && durability*5<=r.MaxDurability };
+        }).ToArray();
+        var baitRows=Data.Baits.Select(b=>{
+            int uses=session.BaitUses(b.Id);
+            return new { id=b.Id, name=Text(b.Name), icon=b.Icon, uses, maxUses=b.UsesPerPortion,
+                price=b.Price, builtin=b.Builtin, freeRefill=b.FreeRefill,
+                claimable=b.FreeRefill && uses<=0 };
+        }).ToArray();
+        long deviceRepairCost=device is int dcur && dcur<ContentSnapshot.AutoDeviceMax
+            ? (long)Math.Ceiling(ContentSnapshot.AutoDeviceRepair*(decimal)(ContentSnapshot.AutoDeviceMax-dcur)/ContentSnapshot.AutoDeviceMax) : 0;
+        Post(new {type="info",version=Data.Version,site,sites=ContentSnapshot.Sites,
+            siteUnlocked=Enumerable.Range(0,ContentSnapshot.Sites.Length).Select(i=>session.SiteUnlocked(i)).ToArray(),
+            siteRequirement=Enumerable.Range(0,ContentSnapshot.Sites.Length).Select(JournalRules.SiteLevelRequirement).ToArray(),
+            bait=settings.Bait,rod=Rod.Id,
+            coins=journal.Coins,experience=journal.Experience,level=JournalRules.Level(journal.Experience),
+            intoLevel=JournalRules.IntoLevel(journal.Experience),nextLevelExp=JournalRules.Need(JournalRules.Level(journal.Experience)),
+            device=new { owned=device!=null, durability=device??0, max=ContentSnapshot.AutoDeviceMax,
+                repair=ContentSnapshot.AutoDeviceRepair, repairCost=deviceRepairCost,
+                low=device is int dl && dl*5<=ContentSnapshot.AutoDeviceMax },
+            baits=baitRows,rods=rodRows,
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
             tide=site==2 ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Inventory.Count,
             total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.ContainsKey(f.SaveId)),cards,missing,unsaved=session.Unsaved,
             inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
             readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});
         SendActions();
+        SendAuto();
     }
+    static readonly string[] ShopLabels = ["商店","渔币","等级","经验","浅","中","深","落点","将冲刺","将卸力","耐久","耐久预警","未拥有","修理","免费领取","余量未用尽","余量","购买","出售","出售所选","默认选择普通重复鱼","售价","受保护","不可出售","旧档不可出售","取消","确认","确认出售","确认购买","确认修理","确认领取","未解锁","需要 Lv.{0}","还需完成前置章节","按实际鱼种磨损结算","自动钓鱼装置","未获得：完成湖畔第一章后发放。","耐久已满","装备耐久预警","每份 {0} 次","新增 {0} 次","购买后余量 {0} 次","将出售 {0} 条，总价 {1} 渔币；受保护 {2} 条。","当前余额 {0} 渔币","耐久 {0}/{1}","价格 {0}","余量 {0}","预计 {0}–{1} 轮 · 按实际鱼种磨损结算","出售成功","购买成功","修理完成","领取成功","没有可出售的鱼","旧档鱼不能出售","锁定的鱼不能出售","钓竿无效","已拥有该钓竿","渔币不足","鱼饵无效","面包屑还有剩余","正在钓鱼","装备已满耐久","保存失败","钓竿耐久不足","鱼饵不足","没有自动钓鱼装置","自动钓鱼装置耐久耗尽","钓场尚未解锁","尚未拥有该钓竿","从 0.6.0 备份恢复","普通重复","出售确认","价格与余量","钓竿耐久预警","装置耐久预警"];
     static readonly string[] AutoLabels = ["自动钓鱼","时长（分钟）","不限时","稀有渔获提醒","开始钓鱼","暂停","继续","停止自动钓鱼","已暂停","自动钓鱼结束","尝试","稀有及以上","剩余","关闭钓场后继续","无法读取桌宠状态"];
 
     void SendAuto()
@@ -521,12 +626,20 @@ public partial class FishingWindow : Window
             PauseReason.Full => JournalMessages.Full,
             PauseReason.Invalid => "内容包无效，请重新选择鱼饵。",
             PauseReason.Refused => "此处没有鱼会吃这种鱼饵。",
+            PauseReason.Locked => "钓场尚未解锁",
+            PauseReason.NoDevice => "没有自动钓鱼装置",
+            PauseReason.DeviceBroken => "自动钓鱼装置耐久耗尽",
+            PauseReason.NoRod => "钓竿耐久不足",
+            PauseReason.NoBait => "鱼饵不足",
             _ => null
         };
+        var preview=session.AutoRoundsPreview(Rod.Id,settings.Bait);
         Post(new { type="auto", running=session.Running, available=session.Running || (session.Available && !session.Full),
             duration=session.AttemptDuration, elapsed=session.AttemptElapsed, landed=session.LastCatchImage,
             remaining=session.Remaining, reason=message?.Translate(), attempts=session.Attempts, caught=session.Caught,
-            rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice) });
+            rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice),
+            roundsMin=preview.Min, roundsMax=preview.Max, baitUses=session.BaitUses(settings.Bait),
+            rodDurability=session.RodDurability(Rod.Id), deviceDurability=session.Journal.AutoDeviceDurability??0 });
     }
     void Send()
     {
@@ -534,6 +647,7 @@ public partial class FishingWindow : Window
         Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
         guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
-        hp=round.Stamina/(round.Target?.Energy??1),test=round.TestingBait});
+        hp=round.Stamina/(round.Target?.Energy??1),test=round.TestingBait,
+        warning=round.Warning, landing=(round.State==Phase.Ready?Waters.LandingFromPower(held?Math.Clamp(Now-castStart,0,1):0):round.Landing).ToString()});
     }
 }

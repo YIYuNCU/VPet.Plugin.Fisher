@@ -3,18 +3,21 @@
 <link rel="stylesheet" href="game.css"></head><body>
 <canvas></canvas><div class="shade"></div>
 <header>
- <button id="site" class="panel"><svg viewBox="0 0 32 32"><path d="M16 29S5 18 5 12a11 11 0 0 1 22 0q0 6-11 17Z"/><circle cx="16" cy="12" r="4"/></svg><span><strong></strong><small id="sky"></small></span><b>⌄</b></button>
+ <button id="site" class="panel"><svg viewBox="0 0 32 32"><path d="M16 29S5 18 5 12a11 11 0 0 1 22 0q0 6-11 17Z"/><circle cx="16" cy="12" r="4"/></svg><span><strong></strong><small id="sky"></small></span><b>?</b></button>
  <button id="auto" class="panel" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2M3 12a9 9 0 1 0 9-9H5m3-3L5 3l3 3"/></svg><span data-t="自动钓鱼"></span><strong id="timeLeft"></strong></button>
  <button id="bag" class="panel"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12h22l-2 15H7ZM10 12Q16 3 22 12M11 17v6M16 17v6M21 17v6"/></svg><span data-t="鱼篓"></span><strong id="bagCount"></strong></button>
  <button id="book" class="panel"><svg viewBox="0 0 32 32"><path d="M16 9Q8 4 2 7V26Q8 23 16 28Q24 23 30 26V7Q24 4 16 9V28"/></svg><span data-t="图鉴"></span><strong id="total"></strong></button>
+ <button id="shop" class="panel"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 11h20l2 16H4ZM11 11Q11 4 16 4q5 0 5 7M12 18h8M16 14v8"/></svg><span data-t="商店"></span><strong id="coins">0</strong></button>
 </header>
 <aside hidden></aside>
+<div id="landing" class="panel" hidden><span data-t="落点"></span><strong></strong></div>
+<div id="warning" class="panel" hidden><svg viewBox="0 0 36 20" aria-hidden="true"><path d="M1 12q5-10 9 0t9 0 9 0 7 0"/></svg><strong></strong></div>
 <section id="gauge" class="panel" hidden><div><span data-t="鱼体力"></span><progress value="1" max="1"></progress></div><div><span data-t="鱼线张力"></span><div id="range"><i></i></div></div></section>
 <footer>
  <div id="gear">
   <div id="notice" role="status" hidden></div>
-  <button id="rod" class="panel"><img hidden alt=""><span><strong></strong><small class="strip" id="preview"></small></span><b>⌄</b></button>
-  <button id="bait" class="panel"><img hidden alt=""><span><strong></strong><small data-t="鱼饵"></small></span><b>⌄</b></button>
+  <button id="rod" class="panel"><img hidden alt=""><span><strong></strong><small class="strip" id="preview"></small></span><b>?</b></button>
+  <button id="bait" class="panel"><img hidden alt=""><span><strong></strong><small><span data-t="鱼饵"></span> <span id="baitStock"></span></small></span><b>?</b></button>
  </div>
  <span id="hint" role="status"></span><button id="act" class="action" disabled></button>
  <div id="session" hidden><span id="progress" role="status"></span><button id="pause" class="panel"></button><button id="stop" class="action" data-t="停止自动钓鱼"></button></div>
@@ -24,6 +27,7 @@
  <div id="options">
   <strong id="water"></strong>
   <div id="report" hidden></div>
+  <div id="autoPreview"></div>
   <fieldset><legend data-t="时长（分钟）"></legend>
    <label><input type="radio" name="length" value="15"><span>15</span></label>
    <label><input type="radio" name="length" value="30" checked><span>30</span></label>
@@ -40,7 +44,14 @@
  <div id="bagTools"><span id="bagSummary"></span><span class="sorts">
   <button data-sort="time" data-t="按时间"></button><button data-sort="weight" data-t="按重量"></button><button data-sort="species" data-t="按鱼种"></button>
  </span></div>
+ <div id="sellBar"><span id="sellSummary"></span><button id="sellDefault" data-t="默认选择普通重复鱼"></button><button id="sellOpen" class="action" data-t="出售所选"></button></div>
  <div id="bagList" class="items"></div>
 </dialog>
+<dialog id="sellDialog"><div class="title"><strong data-t="出售确认"></strong><button class="close">×</button></div>
+ <p id="sellText"></p><div class="dialogActions"><button class="sellCancel" data-t="取消"></button><button id="sellConfirm" class="action" data-t="确认出售"></button></div></dialog>
+<dialog id="shopDialog"><div class="title"><strong data-t="商店"></strong><button class="close">×</button></div>
+ <div id="shopWallet"></div><div id="shopBody"></div></dialog>
+<dialog id="tradeDialog"><div class="title"><strong id="tradeTitle" data-t="确认"></strong><button class="close tradeCancel">×</button></div>
+ <p id="tradeText"></p><div class="dialogActions"><button class="tradeCancel" data-t="取消"></button><button id="tradeConfirm" class="action" data-t="确认"></button></div></dialog>
 <dialog id="card"><div class="title"><strong></strong><button class="close">×</button></div><img alt=""><h2></h2><p></p><button class="action" id="ok" data-t="收起"></button></dialog>
 <script src="game.js"></script><script src="Pet/vup/actions.js"></script><script src="scene.js"></script></body></html>

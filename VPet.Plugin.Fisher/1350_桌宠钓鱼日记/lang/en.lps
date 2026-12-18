@@ -183,3 +183,87 @@
 从滚动备份恢复#Restore rolling backup:|
 从旧档备份恢复#Restore legacy backup:|
 请手动备份并恢复存档。#Back up and restore the journal manually.:|
+
+商店#Shop:|
+渔币#Coins:|
+等级#Level:|
+经验#XP:|
+浅#Shallow:|
+中#Mid:|
+深#Deep:|
+落点#Landing:|
+将冲刺#Sprint soon:|
+将卸力#Release soon:|
+耐久#Durability:|
+耐久预警#Low durability:|
+未拥有#Not owned:|
+修理#Repair:|
+免费领取#Claim free:|
+余量未用尽#Stock remaining:|
+余量#Stock:|
+购买#Buy:|
+出售#Sell:|
+出售所选#Sell selected:|
+默认选择普通重复鱼#Select ordinary duplicates:|
+售价#Value:|
+受保护#Protected:|
+不可出售#Not sellable:|
+旧档不可出售#Legacy fish cannot be sold:|
+取消#Cancel:|
+确认#Confirm:|
+确认出售#Confirm sale:|
+确认购买#Confirm purchase:|
+确认修理#Confirm repair:|
+确认领取#Confirm claim:|
+未解锁#Locked:|
+需要 Lv.{0}#Requires Lv.{0}:|
+还需完成前置章节#Requires previous chapter:|
+按实际鱼种磨损结算#Settled by actual species wear:|
+自动钓鱼装置#Auto fishing device:|
+未获得：完成湖畔第一章后发放。#Not owned: awarded after completing Lake Chapter 1.:|
+耐久已满#Durability full:|
+装备耐久预警#Equipment durability warning:|
+每份 {0} 次#{0} uses per portion:|
+新增 {0} 次#+{0} uses:|
+购买后余量 {0} 次#Remaining after purchase: {0} uses:|
+将出售 {0} 条，总价 {1} 渔币；受保护 {2} 条。#Selling {0} fish for {1} coins; {2} protected.:|
+当前余额 {0} 渔币#Current balance: {0} coins:|
+耐久 {0}/{1}#Durability {0}/{1}:|
+价格 {0}#Price {0}:|
+余量 {0}#Stock {0}:|
+预计 {0}–{1} 轮 · 按实际鱼种磨损结算#Estimated {0}–{1} rounds · settled by actual species wear:|
+出售成功#Sold:|
+购买成功#Purchased:|
+修理完成#Repaired:|
+领取成功#Claimed:|
+没有可出售的鱼#No fish available to sell:|
+旧档鱼不能出售#Legacy fish cannot be sold:|
+锁定的鱼不能出售#Locked fish cannot be sold:|
+钓竿无效#Invalid rod:|
+已拥有该钓竿#Rod already owned:|
+渔币不足#Not enough coins:|
+鱼饵无效#Invalid bait:|
+面包屑还有剩余#Bread crumbs still remain:|
+正在钓鱼#Fishing in progress:|
+装备已满耐久#Equipment durability is full:|
+保存失败#Save failed:|
+钓竿耐久不足#Rod durability is too low:|
+鱼饵不足#Out of bait:|
+没有自动钓鱼装置#No auto fishing device:|
+自动钓鱼装置耐久耗尽#Auto fishing device is broken:|
+钓场尚未解锁#Fishing spot is locked:|
+尚未拥有该钓竿#Rod not owned yet:|
+从 0.6.0 备份恢复#Restore 0.6.0 backup:|
+普通重复#Ordinary duplicate:|
+出售确认#Confirm sale:|
+价格与余量#Price and stock:|
+钓竿耐久预警#Rod durability warning:|
+装置耐久预警#Device durability warning:|
+轻木竿#Lightwood rod:|
+玻纤竿#Fiberglass rod:|
+碳素竿#Carbon rod:|
+海风竿#Seabreeze rod:|
+玉米#Corn:|
+小虾#Shrimp:|
+修订迁移前备份失败，已进入只读模式。#Revision backup failed. Migration stopped in read-only mode.:|
+修订迁移失败，已进入只读模式。#Revision migration failed. Read-only mode.:|

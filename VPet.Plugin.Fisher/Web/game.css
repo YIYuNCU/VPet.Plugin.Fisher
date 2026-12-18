@@ -47,3 +47,28 @@ aside{position:absolute;left:50%;top:5%;transform:translateX(-50%);padding:8px;b
 #progress{background:#113347db;border-radius:8px;padding:9px 12px;color:white;white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
 body.auto #gear{max-width:33%}body.auto #act,body.auto #hint,body.auto #notice{display:none}body.auto #auto{cursor:default}
 aside{top:18%}@media(max-width:820px){body.auto #gear{display:none}#session{width:100%}#progress{margin-right:auto}}
+
+
+#coins{color:var(--accent)}#shop strong{min-width:1.5em;text-align:right}
+#landing{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:4;padding:7px 14px;gap:8px;font-size:14px;background:color-mix(in srgb,var(--paper) 92%,transparent)}
+#landing strong{font-size:17px;color:var(--accent)}
+#warning{position:absolute;left:69%;top:37%;transform:translateX(-50%);z-index:5;flex-direction:column;gap:3px;padding:8px 13px;background:#7a302de8;color:white;text-align:center;border:1.5px solid white}
+#warning svg{width:38px;height:20px;stroke:white;stroke-width:2.4;fill:none;stroke-linecap:round}
+#warning strong{color:white;font-size:15px}
+#autoPreview{font-size:13px;line-height:1.55;background:color-mix(in srgb,var(--light) 45%,white);padding:8px 10px;border-radius:8px}#autoPreview:empty{display:none}
+#sellBar{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 16px 0;flex-wrap:wrap;font-size:13px}
+#sellBar #sellSummary{margin-right:auto;font-weight:600}#sellBar button{padding:8px 12px;border-radius:8px;background:white;font-size:13px}#sellBar #sellOpen{color:var(--text);background:var(--accent);min-width:auto;font-size:13px;padding:8px 14px}
+button:disabled{opacity:.48}#sellBar button:disabled{opacity:.45}
+#bagList .bag-item .sell-check{width:19px;height:19px;flex:none;accent-color:var(--accent)}
+#bagList .bag-item .bag-price{font-size:12px;font-weight:600;color:var(--accent);margin-top:2px}
+#bagList .bag-item .warn{color:#a5402e;font-weight:600}
+#sellDialog,#tradeDialog{width:min(420px,92vw);padding-bottom:18px}#sellDialog p,#tradeDialog p{line-height:1.65;font-size:15px;margin:14px 20px 4px}
+.dialogActions{display:flex;justify-content:center;gap:10px;padding:12px 18px 4px}.dialogActions button{padding:9px 16px;border-radius:9px}.dialogActions .action{min-width:110px;font-size:15px;padding:10px 16px}.tradeCancel{background:white;border:1px solid #b9cbd5}
+#shopDialog{width:min(94vw,800px);max-height:94vh}#shopWallet{padding:10px 18px 0;text-align:left;font-size:13px;font-weight:600;color:var(--accent)}
+#shopBody{padding:10px 16px 18px;max-height:68vh;overflow:auto;text-align:left;display:grid;gap:14px}
+#shopBody h3{margin:0 0 6px;font-size:15px;color:var(--accent)}#shopBody section{background:white;border-radius:10px;padding:10px 12px}
+.shopItem{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #e4edf2;flex-wrap:wrap}.shopItem:first-of-type{border-top:0}
+.shopItem img{width:36px;height:36px;object-fit:contain;flex:none}.shopItem .shopMeta{flex:1;min-width:150px}.shopItem .shopMeta strong{display:block;font-size:14px}.shopItem .shopMeta small{font-size:12px;margin-top:2px}
+.shopItem .strip{width:96px;max-width:30vw;flex:none}.shopItem .warn{color:#a5402e;font-weight:600}
+.shopItem button{padding:8px 11px;border-radius:8px;background:var(--accent);color:var(--text);font-size:13px;white-space:nowrap}.shopItem button:disabled{opacity:.45}
+@media(max-width:760px){#shopDialog{width:96vw}#shopBody{max-height:62vh;padding:8px}#sellBar{justify-content:flex-start}#landing{bottom:22%}}

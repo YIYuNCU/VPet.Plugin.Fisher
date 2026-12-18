@@ -79,7 +79,7 @@ public class FisherPlugin : MainPlugin
         if (!Set.Contains("Enabled")) Set.Enabled = true;
         MW.Set[PluginName] = Set;
         desktop = new DesktopActionPlayer(MW, CurrentPet, Store, Set);
-        session = new FishingSession(Store, ReadPet);
+        session = new FishingSession(Store, ReadPet, null, null, () => Set.TestFixture);
         session.Changed += UpdateMenu;
         session.Changed += () => desktop?.OnSession(session);
         session.RareCaught += NotifyRare;

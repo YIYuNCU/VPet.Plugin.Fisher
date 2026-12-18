@@ -6,9 +6,12 @@ using System.Text.Json;
 
 namespace VPet.Plugin.Fisher;
 
+internal sealed record TradeResult(bool Ok, long Amount = 0, string Error = "");
+
 internal sealed class SettlementService
 {
     readonly Func<ContentSnapshot> content;
+    readonly Func<bool> fixture;
     public Journal Journal { get; private set; } = new();
     public bool Error { get; private set; }
     public bool ReadOnly { get; private set; }
@@ -16,13 +19,16 @@ internal sealed class SettlementService
     public MigrationReport Migration { get; private set; }
     public bool HasRollingBackup { get; private set; }
     public bool HasV1Backup { get; private set; }
+    public bool HasRevisionBackup { get; private set; }
     public bool LastRecord { get; private set; }
-    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup;
+    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup;
     public bool Full => Journal.Full;
+    public bool Fixture => fixture?.Invoke() ?? false;
 
-    public SettlementService(Func<ContentSnapshot> content = null)
+    public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null)
     {
         this.content = content;
+        this.fixture = fixture;
         Reload();
     }
 
@@ -33,6 +39,7 @@ internal sealed class SettlementService
     {
         HasRollingBackup = opened.HasRollingBackup;
         HasV1Backup = opened.HasV1Backup;
+        HasRevisionBackup = opened.HasRevisionBackup;
         if (opened.ReadOnly)
         {
             ReadOnly = true;
@@ -48,9 +55,38 @@ internal sealed class SettlementService
         Issue = "";
     }
 
+    void EnsureFixture()
+    {
+        if (ReadOnly || !Fixture || Journal.AutoDeviceDurability != null) return;
+        try
+        {
+            var updated = ModStorage.Update(j =>
+            {
+                j.AutoDeviceDurability ??= ContentSnapshot.AutoDeviceMax;
+                JournalRules.SyncUnlocks(j, true);
+                return true;
+            }, content?.Invoke(), Journal.SaveId);
+            Journal = updated.Journal;
+            Error = false;
+        }
+        catch (JournalReadOnlyException e)
+        {
+            ReadOnly = true; Error = true; Issue = e.Message;
+        }
+        catch (Exception e) when (StorageError(e))
+        {
+            Error = true;
+        }
+    }
+
     public bool Reload()
     {
-        try { Apply(ModStorage.Open(content?.Invoke())); return !ReadOnly; }
+        try
+        {
+            Apply(ModStorage.Open(content?.Invoke()));
+            if (!ReadOnly) EnsureFixture();
+            return !ReadOnly;
+        }
         catch (Exception e) when (StorageError(e))
         {
             ReadOnly = true;
@@ -60,44 +96,278 @@ internal sealed class SettlementService
         }
     }
 
-    // The round ID is also the persisted catch ID. Only publish after atomic replacement succeeds.
-    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin)
+    T Change<T>(Func<Journal, T> change, T failure, Action<string> rejected = null)
     {
-        LastRecord = false;
-        if (ReadOnly) { Error = true; return null; }
-        var prior = Journal.Entry(target.SaveId);
-        int grams = rng.Next(target.Min, target.Max + 1);
-        bool shiny = rng.Next(200) == 0;
-        bool first = prior == null;
-        bool record = first || grams > prior.MaxGrams;
-        var caughtAt = DateTimeOffset.Now;
-        var fish = new FishInstance(round, target.SaveId, grams, caughtAt, shiny,
-            origin, FishLocation.FishBag,
-            JournalRules.DefaultLocked(target.Rank, new(round, target.SaveId, grams, caughtAt, shiny), first, record));
+        if (ReadOnly) { Error = true; return failure; }
         try
         {
-            Journal = ModStorage.Append(fish, content?.Invoke(), Journal.SaveId);
+            var updated = ModStorage.Update(change, content?.Invoke(), Journal.SaveId);
+            Journal = updated.Journal;
             Error = false;
-            LastRecord = record;
-            return Journal.Inventory.Find(c => c.Id == round);
+            return updated.Result;
+        }
+        catch (TradeRejectedException e)
+        {
+            Error = false;
+            rejected?.Invoke(e.Message);
+            return failure;
         }
         catch (JournalReadOnlyException e)
         {
-            ReadOnly = true;
-            Error = true;
-            Issue = e.Message;
-            return null;
+            ReadOnly = true; Error = true; Issue = e.Message;
+            return failure;
         }
-        catch (JournalFullException)
+        catch (JournalFullException e)
         {
             Error = false;
-            return null;
+            rejected?.Invoke(e.Message);
+            return failure;
         }
         catch (Exception e) when (StorageError(e))
         {
             Error = true;
-            return null;
+            return failure;
         }
+    }
+
+    static void AddTransaction(Journal journal, string kind, string roundId, long coins, long experience, string speciesId)
+    {
+        journal.Transactions.Add(new TransactionRecord(Guid.NewGuid(), kind, roundId ?? "", coins, experience,
+            speciesId ?? "", DateTimeOffset.Now));
+        if (journal.Transactions.Count > 200)
+            journal.Transactions.RemoveRange(0, journal.Transactions.Count - 200);
+    }
+
+    static int EnsureRod(Journal journal, ContentSnapshot data, string rodId)
+    {
+        int index = journal.Rods.FindIndex(r => r.Id == rodId);
+        if (index >= 0) return index;
+        var def = data?.Rods.FirstOrDefault(r => r.Id == rodId);
+        if (def != null && !def.Builtin)
+        {
+            journal.Rods.Add(new RodState(def.Id, def.MaxDurability));
+            return journal.Rods.Count - 1;
+        }
+        return -1;
+    }
+
+    static void SetRod(Journal journal, int index, int durability) =>
+        journal.Rods[index] = journal.Rods[index] with { Durability = Math.Max(0, durability) };
+
+    static int EnsureBait(Journal journal, ContentSnapshot data, string baitId)
+    {
+        if (string.IsNullOrEmpty(baitId)) return 0;
+        if (journal.BaitUses.TryGetValue(baitId, out var uses)) return uses;
+        var def = data?.Baits.FirstOrDefault(b => b.Id == baitId);
+        if (def != null && !def.Builtin)
+        {
+            journal.BaitUses[baitId] = def.UsesPerPortion;
+            return def.UsesPerPortion;
+        }
+        return 0;
+    }
+
+    static PityState AdvancePity(PityState pity, FishDef target, bool bossEligible)
+    {
+        pity ??= new();
+        if (target.Rank == 5)
+            return new PityState();
+        int rare = target.Rank >= 2 ? 0 : Math.Min(1_000_000, pity.Rare + 1);
+        int epic = target.Rank >= 3 ? 0 : Math.Min(1_000_000, pity.Epic + 1);
+        int legendary = target.Rank >= 4 ? 0 : Math.Min(1_000_000, pity.Legendary + 1);
+        int boss = bossEligible ? Math.Min(1_000_000, pity.Boss + 1) : pity.Boss;
+        return new PityState(rare, epic, legendary, boss);
+    }
+
+    // The round ID is also the persisted catch ID. Only publish after atomic replacement succeeds.
+    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin)
+    {
+        LastRecord = false;
+        var already = Journal?.Inventory?.FirstOrDefault(c => c.Id == round);
+        if (already != null) return already;
+        FishInstance committed = null;
+        bool record = false;
+        Change(j =>
+        {
+            var existing = j.Inventory.FirstOrDefault(c => c.Id == round);
+            if (existing != null) { committed = existing; return true; }
+            var prior = j.Entry(target.SaveId);
+            int grams = rng.Next(target.Min, target.Max + 1);
+            bool shiny = rng.Next(200) == 0;
+            bool first = prior == null;
+            record = first || grams > prior.MaxGrams;
+            var caughtAt = DateTimeOffset.Now;
+            long price = Economy.Price(target, grams, shiny, origin);
+            var fish = new FishInstance(round, target.SaveId, grams, caughtAt, shiny, origin,
+                FishLocation.FishBag, false, price);
+            fish = fish with { Locked = JournalRules.DefaultLocked(target.Rank, fish, first, record) };
+            if (j.Full) throw new JournalFullException();
+            j.Inventory.Add(fish);
+            var index = j.Codex.FindIndex(c => c.SpeciesId == fish.SpeciesId);
+            if (index < 0)
+                j.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt, fish.Shiny ? 1 : 0));
+            else
+            {
+                var entry = j.Codex[index];
+                j.Codex[index] = entry with
+                {
+                    Count = entry.Count + 1,
+                    MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
+                    FirstCaughtAt = fish.CaughtAt < entry.FirstCaughtAt ? fish.CaughtAt : entry.FirstCaughtAt,
+                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
+                };
+            }
+            j.Experience += target.XpBase;
+            JournalRules.SyncUnlocks(j, Fixture);
+            if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
+            AddTransaction(j, "catch", round.ToString(), 0, target.XpBase, target.SaveId);
+            committed = fish;
+            return true;
+        }, false);
+        if (committed == null) return null;
+        LastRecord = record;
+        return Journal.Inventory.FirstOrDefault(c => c.Id == round) ?? committed;
+    }
+
+    public bool BeginManualRound(Guid roundId, string rodId, string baitId, bool bossEligible)
+    {
+        string roundKey = roundId.ToString();
+        if (Journal?.ActiveRound?.RoundId == roundId ||
+            Journal?.Transactions.Any(t => t.Kind == "cast" && t.RoundId == roundKey) == true)
+            return true;
+        return Change(j =>
+        {
+            if (j.ActiveRound?.RoundId == roundId) return true;
+            string roundKey = roundId.ToString();
+            if (j.Transactions.Any(t => t.Kind == "cast" && t.RoundId == roundKey)) return true;
+            var data = content?.Invoke();
+            int rod = EnsureRod(j, data, rodId);
+            if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
+            int uses = EnsureBait(j, data, baitId);
+            if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
+            j.BaitUses[baitId] = uses - 1;
+            SetRod(j, rod, j.Rods[rod].Durability - 1);
+            j.ActiveRound = new RoundStage(roundId, rodId, baitId, 1, false, false, bossEligible, DateTimeOffset.Now);
+            AddTransaction(j, "cast", roundId.ToString(), 0, 0, "");
+            return true;
+        }, false);
+    }
+
+    public bool OnManualBite(Guid roundId, FishDef target)
+    {
+        if (Journal?.ActiveRound == null || Journal.ActiveRound.RoundId != roundId || Journal.ActiveRound.PityApplied)
+            return true;
+        return Change(j =>
+        {
+            if (j.ActiveRound == null || j.ActiveRound.RoundId != roundId || j.ActiveRound.PityApplied) return true;
+            int rod = EnsureRod(j, content?.Invoke(), j.ActiveRound.RodId);
+            if (rod >= 0)
+            {
+                int extra = Math.Max(0, target.Wear - 1);
+                SetRod(j, rod, j.Rods[rod].Durability - extra);
+            }
+            j.ActiveRound = j.ActiveRound with
+            {
+                WearApplied = Math.Max(j.ActiveRound.WearApplied, target.Wear),
+                PityApplied = true
+            };
+            j.Pity = AdvancePity(j.Pity, target, j.ActiveRound.BossEligible);
+            return true;
+        }, false);
+    }
+
+    public bool OnManualBroken(Guid roundId, FishDef target)
+    {
+        if (Journal?.ActiveRound == null || Journal.ActiveRound.RoundId != roundId || Journal.ActiveRound.BrokenApplied)
+            return true;
+        return Change(j =>
+        {
+            if (j.ActiveRound == null || j.ActiveRound.RoundId != roundId || j.ActiveRound.BrokenApplied) return true;
+            int rod = EnsureRod(j, content?.Invoke(), j.ActiveRound.RodId);
+            if (rod >= 0)
+            {
+                int total = Math.Min(3, target.Wear + 1);
+                int extra = Math.Max(0, total - j.ActiveRound.WearApplied);
+                SetRod(j, rod, j.Rods[rod].Durability - extra);
+            }
+            j.ActiveRound = j.ActiveRound with { BrokenApplied = true };
+            return true;
+        }, false);
+    }
+
+    public void ClearActiveRound()
+    {
+        if (ReadOnly || Journal.ActiveRound == null) return;
+        Change(j => { j.ActiveRound = null; return true; }, false);
+    }
+
+    public bool CompleteAuto(Guid round, FishDef target, string rodId, string baitId, Random rng, bool success,
+        out FishInstance fish)
+    {
+        FishInstance caught = null;
+        bool duplicate = false;
+        string roundKey = round.ToString();
+        if (Journal?.Transactions.Any(t => (t.Kind is "auto_catch" or "auto_miss") && t.RoundId == roundKey) == true)
+        {
+            fish = Journal.Inventory.FirstOrDefault(c => c.Id == round);
+            return true;
+        }
+        bool committed = Change(j =>
+        {
+            if (j.Transactions.Any(t => (t.Kind is "auto_catch" or "auto_miss") && t.RoundId == roundKey))
+            {
+                duplicate = true;
+                caught = j.Inventory.FirstOrDefault(c => c.Id == round);
+                return true;
+            }
+            var data = content?.Invoke();
+            int rod = EnsureRod(j, data, rodId);
+            if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
+            int uses = EnsureBait(j, data, baitId);
+            if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
+            if (j.AutoDeviceDurability is null) throw new TradeRejectedException("没有自动钓鱼装置");
+            if (j.AutoDeviceDurability <= 0) throw new TradeRejectedException("自动钓鱼装置耐久耗尽");
+            if (success && j.Full) throw new JournalFullException();
+            j.BaitUses[baitId] = uses - 1;
+            SetRod(j, rod, j.Rods[rod].Durability - target.Wear);
+            j.AutoDeviceDurability = Math.Max(0, j.AutoDeviceDurability.Value - 1);
+            if (success)
+            {
+                var prior = j.Entry(target.SaveId);
+                int grams = rng.Next(target.Min, target.Max + 1);
+                bool shiny = rng.Next(200) == 0;
+                bool first = prior == null;
+                bool record = first || grams > prior.MaxGrams;
+                var caughtAt = DateTimeOffset.Now;
+                long price = Economy.Price(target, grams, shiny, FishOrigin.Automatic);
+                var item = new FishInstance(round, target.SaveId, grams, caughtAt, shiny, FishOrigin.Automatic,
+                    FishLocation.FishBag, false, price);
+                item = item with { Locked = JournalRules.DefaultLocked(target.Rank, item, first, record) };
+                j.Inventory.Add(item);
+                var index = j.Codex.FindIndex(c => c.SpeciesId == item.SpeciesId);
+                if (index < 0)
+                    j.Codex.Add(new CodexEntry(item.SpeciesId, 1, item.Grams, item.CaughtAt, item.Shiny ? 1 : 0));
+                else
+                {
+                    var entry = j.Codex[index];
+                    j.Codex[index] = entry with
+                    {
+                        Count = entry.Count + 1,
+                        MaxGrams = Math.Max(entry.MaxGrams, item.Grams),
+                        FirstCaughtAt = item.CaughtAt < entry.FirstCaughtAt ? item.CaughtAt : entry.FirstCaughtAt,
+                        ShinyCount = entry.ShinyCount + (item.Shiny ? 1 : 0)
+                    };
+                }
+                j.Experience += target.XpBase;
+                JournalRules.SyncUnlocks(j, Fixture);
+                AddTransaction(j, "auto_catch", roundKey, 0, target.XpBase, target.SaveId);
+                caught = item;
+            }
+            else AddTransaction(j, "auto_miss", roundKey, 0, 0, target.SaveId);
+            return true;
+        }, false);
+        fish = caught;
+        return committed && (duplicate || !success || caught != null);
     }
 
     public bool SetLocked(Guid id, bool locked)
@@ -111,26 +381,145 @@ internal sealed class SettlementService
         }
         catch (JournalReadOnlyException e)
         {
-            ReadOnly = true;
-            Error = true;
-            Issue = e.Message;
-            return false;
+            ReadOnly = true; Error = true; Issue = e.Message; return false;
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException) { return false; }
+        catch (Exception e) when (StorageError(e)) { Error = true; return false; }
+    }
+
+    public TradeResult Sell(IReadOnlyList<Guid> ids, out long total)
+    {
+        total = 0;
+        if (ids == null || ids.Count == 0) return new(false, 0, "没有可出售的鱼");
+        long amount = 0;
+        string error = "";
+        bool ok = Change(j =>
         {
-            return false;
-        }
-        catch (Exception e) when (StorageError(e))
+            if (ids.Distinct().Count() != ids.Count) throw new TradeRejectedException("没有可出售的鱼");
+            var selected = new List<FishInstance>();
+            foreach (var id in ids)
+            {
+                var fish = j.Inventory.FirstOrDefault(f => f.Id == id);
+                if (fish == null) throw new TradeRejectedException("没有可出售的鱼");
+                if (fish.Origin == FishOrigin.Legacy) throw new TradeRejectedException("旧档鱼不能出售");
+                if (fish.Locked) throw new TradeRejectedException("锁定的鱼不能出售");
+                selected.Add(fish);
+            }
+            amount = selected.Sum(f => f.PriceAtCatch);
+            if (amount < 0 || j.Coins > long.MaxValue - amount) throw new TradeRejectedException("渔币不足");
+            j.Coins += amount;
+            var remove = ids.ToHashSet();
+            j.Inventory.RemoveAll(f => remove.Contains(f.Id));
+            AddTransaction(j, "sell", "", amount, 0, "");
+            return true;
+        }, false, code => error = code);
+        total = ok ? amount : 0;
+        return new(ok, total, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult BuyRod(string id)
+    {
+        string error = "";
+        long cost = 0;
+        bool ok = Change(j =>
         {
-            Error = true;
-            return false;
-        }
+            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == id);
+            if (def == null || !def.Builtin || def.Price <= 0) throw new TradeRejectedException("钓竿无效");
+            if (j.Rods.Any(r => r.Id == id)) throw new TradeRejectedException("已拥有该钓竿");
+            if (j.Coins < def.Price) throw new TradeRejectedException("渔币不足");
+            cost = def.Price;
+            j.Coins -= cost;
+            j.Rods.Add(new RodState(def.Id, def.MaxDurability));
+            AddTransaction(j, "buy_rod", "", -cost, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult BuyBait(string id)
+    {
+        string error = "";
+        long cost = 0;
+        bool ok = Change(j =>
+        {
+            var data = content?.Invoke();
+            var def = data?.Baits.FirstOrDefault(b => b.Id == id);
+            if (def == null || def.Price <= 0) throw new TradeRejectedException("鱼饵无效");
+            if (j.Coins < def.Price) throw new TradeRejectedException("渔币不足");
+            cost = def.Price;
+            j.Coins -= cost;
+            int uses = EnsureBait(j, data, id);
+            j.BaitUses[id] = uses + def.UsesPerPortion;
+            AddTransaction(j, "buy_bait", "", -cost, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult ClaimBread()
+    {
+        string error = "";
+        long amount = 0;
+        bool ok = Change(j =>
+        {
+            var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == ContentSnapshot.Bread);
+            int uses = j.BaitUses.TryGetValue(ContentSnapshot.Bread, out var u) ? u : 0;
+            if (!(def?.FreeRefill ?? false)) throw new TradeRejectedException("鱼饵无效");
+            if (uses > 0) throw new TradeRejectedException("面包屑还有剩余");
+            if (j.ActiveRound != null) throw new TradeRejectedException("正在钓鱼");
+            amount = def.UsesPerPortion;
+            j.BaitUses[ContentSnapshot.Bread] = def.UsesPerPortion;
+            AddTransaction(j, "claim_bread", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, ok ? amount : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult RepairRod(string id)
+    {
+        string error = "";
+        long cost = 0;
+        bool ok = Change(j =>
+        {
+            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == id);
+            int index = j.Rods.FindIndex(r => r.Id == id);
+            if (def == null || index < 0) throw new TradeRejectedException("钓竿无效");
+            int missing = def.MaxDurability - j.Rods[index].Durability;
+            if (missing <= 0) throw new TradeRejectedException("装备已满耐久");
+            cost = (long)Math.Ceiling(def.RepairPrice * (decimal)missing / def.MaxDurability);
+            if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
+            j.Coins -= cost;
+            SetRod(j, index, def.MaxDurability);
+            AddTransaction(j, "repair_rod", "", -cost, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult RepairDevice()
+    {
+        string error = "";
+        long cost = 0;
+        bool ok = Change(j =>
+        {
+            if (j.AutoDeviceDurability is null) throw new TradeRejectedException("没有自动钓鱼装置");
+            int missing = ContentSnapshot.AutoDeviceMax - j.AutoDeviceDurability.Value;
+            if (missing <= 0) throw new TradeRejectedException("装备已满耐久");
+            cost = (long)Math.Ceiling(ContentSnapshot.AutoDeviceRepair * (decimal)missing / ContentSnapshot.AutoDeviceMax);
+            if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
+            j.Coins -= cost;
+            j.AutoDeviceDurability = ContentSnapshot.AutoDeviceMax;
+            AddTransaction(j, "repair_device", "", -cost, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
     public bool Recover(string source)
     {
         var opened = ModStorage.Recover(source, content?.Invoke());
         Apply(opened);
+        if (!ReadOnly) EnsureFixture();
         return !ReadOnly;
     }
 }

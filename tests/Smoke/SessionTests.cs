@@ -22,6 +22,11 @@ internal static class SessionTests
     {
         double time=0;
         var pet=new PetStatus(new object(),"");
+        ModStorage.Save(new Journal
+        {
+            Experience = 410, Rods = [new(ContentSnapshot.Bamboo, 60)],
+            AutoDeviceDurability = 120, BaitUses = new()
+        });
         var s=new FishingSession(store,()=>pet,new Fixed(),()=>time);
         int notices=0;
         s.RareCaught+=_=>notices++;
@@ -35,20 +40,27 @@ internal static class SessionTests
         {
             time=i;
             s.Pulse();
-            Require(s.Caught==Math.Min(i/8,60) && notices==(i<8 ? 0 : 1),"Rare cooldown, bite rate or bag capacity");
+            Require(s.Caught==Math.Min(i/8,20) && notices==(i<8 ? 0 : 1),"Rare cooldown, external bait uses or bite rate");
         }
-        Require(s.Pause==PauseReason.Full && s.Caught==60 && s.Rare==60 && s.Remaining==null &&
-            s.Journal.Inventory.Count==60 && s.Journal.Inventory.All(c=>c.SpeciesId=="example.river:amber_dace") &&
+        Require(s.Pause==PauseReason.NoBait && s.Caught==20 && s.Rare==20 && s.Remaining==null &&
+            s.Journal.Inventory.Count==20 && s.Journal.Inventory.All(c=>c.SpeciesId=="example.river:amber_dace") &&
             s.Journal.Inventory.All(c=>c.Origin==FishOrigin.Automatic && c.Location==FishLocation.FishBag) &&
-            s.Journal.Codex.Single().Count==60,"Extension capacity or origin");
+            s.Journal.Codex.Single().Count==20 && s.BaitUses(bait)==0 &&
+            s.Journal.Inventory.All(c=>c.PriceAtCatch>0),"External bait uses, origin or price");
         s.Stop();
-        Console.WriteLine("PASS all-refused, unlimited, external fish, 8s bites, 600s cooldown and 60 slot capacity");
+        Console.WriteLine("PASS all-refused, external API 1 fish compatibility, 20 portion bait uses, 8s bites and 600s cooldown");
     }
 
     public static void Run()
     {
         double now=0;
         var store=new ContentStore();
+        ModStorage.Save(new Journal
+        {
+            Rods = [new(ContentSnapshot.Bamboo, 1000)],
+            AutoDeviceDurability = 1000,
+            BaitUses = new() { [ContentSnapshot.Bread] = 1000 }
+        });
         PetStatus pet=null;
         var rng=new Fixed();
         var s=new FishingSession(store,()=>pet,rng,()=>now);
@@ -113,8 +125,8 @@ internal static class SessionTests
         s.Stop();
         string path=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.GetMODStorage("Fisher"),"journal.json");
         ModStorage.Save(new Journal());
-        var before=File.ReadAllBytes(path);
         Start();
+        var before=File.ReadAllBytes(path);
         using (File.Open(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None)) Advance(8);
         Advance(60);
         Require(s.Pause==PauseReason.Save && s.Unsaved && s.Caught==0 && File.ReadAllBytes(path).SequenceEqual(before),"Write rollback");

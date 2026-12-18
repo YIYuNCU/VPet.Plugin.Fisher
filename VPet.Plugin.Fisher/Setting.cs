@@ -18,6 +18,12 @@ namespace VPet.Plugin.Fisher
         public void PreferAction(string pet,string id) => SetString(ActionKey(pet),id);
         static string ActionKey(string pet) => "Pet_" + System.Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(pet));
 
+        public bool TestFixture
+        {
+            get => GetString("TestFixture", "1") != "0";
+            set => SetString("TestFixture", value ? "1" : "0");
+        }
+
         public bool Enabled
         {
             get => GetBool("Enabled");

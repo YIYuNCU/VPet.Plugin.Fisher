@@ -113,15 +113,23 @@ class Program
     }
     sealed class AutoRandom : Random
     {
-        int attempts;
-        public override double NextDouble() => .5;
-        public override int Next(int maxValue) => maxValue == 100 && ++attempts == 2 ? 99 : 0;
+        int doubles;
+        public override double NextDouble()
+        {
+            doubles++;
+            // Attempt 1: choose tier/fish (2), wait (1), success (1) = 4 NextDouble calls.
+            // Attempt 2: choose (2), wait (1), success (1) = call 8; force that attempt to miss.
+            return doubles == 8 ? .99 : .5;
+        }
+        public override int Next(int maxValue) => maxValue == 200 ? 1 : 0;
+        public override int Next(int minValue, int maxValue) => minValue;
     }
     static async Task Automatic()
     {
         await JS("$('#auto').click()");
         await Wait("setup.open && $('#begin').disabled");
         window.Close();
+        ModStorage.Update(j => { j.Experience = 5000; return true; });
         var store = new ContentStore();
         var set = new Setting();
         var pet = new PetStatus(new object(), "");
@@ -202,22 +210,23 @@ class Program
             await Stability();
             await Stability();
         }
-        for(int i=0;i<3;i++){
-            await JS($"$('#site').click();$('.items').children[{i}].click()");
-            await Wait($"info.site==={i} && !loading && info.cards[0].id==='core:{i}0'");
-            await JS($"$('#bait').click();$('.items').children[{i}].click()");
-            await Wait($"info.bait===info.baits[{i}].id");
-            await Shot("map"+i);
-        }
+        await JS("$('#site').click()");
+        await Wait("menu.open && $('.items').children.length===3 && $('.items').children[1].disabled && $('.items').children[2].disabled");
+        await JS("$('.items').children[0].click()");
+        await Wait("info.site===0 && !loading && info.cards[0].id==='core:00'");
+        await JS("$('#bait').click();$('.items').children[0].click()");
+        await Wait("info.bait==='core:bread'");
+        await Shot("map0");
         window.Close();
+        ModStorage.Update(j => { j.Experience = 5000; return true; });
         Sample(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory);
         window=new FishingWindow();window.Show();
         await Wait("photo && !loading && info.total===31");
         await Wait("petMode==='external' && petReady");
-        await JS("$('#rod').click();$('.items').children[1].click()");
+        await JS("$('#rod').click();$('.items').children[5].click()");
         await Wait("info.rod==='example.river:reed'",80);
         await Wait("$('#rod img').naturalWidth>0",80);
-        await JS("$('#bait').click();$('.items').children[3].click()");
+        await JS("$('#bait').click();$('.items').children[5].click()");
         await Wait("info.fit==='Refused' && !$('#notice').hidden");
         await JS("send('down');send('up')");
         await Wait("refusal.open && document.activeElement===$('#change')");
@@ -240,7 +249,7 @@ class Program
         await JS("menu.close();send('down')");await Task.Delay(500);await JS("send('up')");
         await Wait("game.state==='Waiting'");await Task.Delay(600);await Shot("casting");
         await Wait("game.state==='Bite'");await JS("send('down')");await Wait("game.state==='Fighting'");
-        await Wait("game.edges.join(',')==='34,42,58,74' && $('#range').style.getPropertyValue('--d')==='74%'");
+        await Wait("game.edges.join(',')==='30.8,42,58,74' && $('#range').style.getPropertyValue('--d')==='74%'");
         await Shot("fight");
         await JS("window.reel=setInterval(()=>{if(game.state!=='Fighting')clearInterval(window.reel);else if(game.tension>54&&game.held)send('up');else if(game.tension<46&&!game.held)send('down')},25)");
         await Wait("card.open",900);

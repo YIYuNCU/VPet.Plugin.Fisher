@@ -59,15 +59,23 @@ internal static class JournalTests
             var opened = ModStorage.Open(content);
             Require(!opened.ReadOnly && opened.Report is { Input: 0, Kept: 0, DuplicateEntries: 0, Overflow: 0 },
                 "Empty v1 migration");
-            Require(opened.Journal.Version == 2 && opened.Journal.Revision == 1 &&
+            Require(opened.Journal.Version == 2 && opened.Journal.Revision == Journal.CurrentRevision &&
                 opened.Journal.SaveId != Guid.Empty && opened.Journal.Sequence == 1 &&
-                opened.Journal.Inventory.Count == 0 && opened.Journal.Codex.Count == 0, "v2 header");
+                opened.Journal.Inventory.Count == 0 && opened.Journal.Codex.Count == 0 &&
+                opened.Journal.Coins == 0 && opened.Journal.Experience == 0 &&
+                opened.Journal.UnlockedSites.SequenceEqual(["lake"]) &&
+                opened.Journal.Rods.Single() == new RodState(ContentSnapshot.Bamboo, 60) &&
+                opened.Journal.AutoDeviceDurability == null &&
+                opened.Journal.BaitUses[ContentSnapshot.Bread] == 30 &&
+                opened.Journal.Pity == new PityState() && opened.Journal.Transactions.Count == 0, "v2 header");
             Require(File.ReadAllBytes(Path.Combine(folder, "journal.v1.backup.json")).SequenceEqual(emptyV1),
                 "Exact v1 backup");
             using (var doc = JsonDocument.Parse(File.ReadAllBytes(file)))
             {
                 NoForbiddenFields(doc.RootElement,
-                    ["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex"], "v2 root fields");
+                    ["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex",
+                     "Coins", "Experience", "UnlockedSites", "Rods", "AutoDeviceDurability", "BaitUses",
+                     "Pity", "ActiveRound", "Transactions"], "v2 root fields");
             }
             var again = ModStorage.Open(content);
             Require(!again.ReadOnly && again.Report == null && again.Journal.SaveId == opened.Journal.SaveId &&
@@ -85,14 +93,14 @@ internal static class JournalTests
             var legacy = opened.Journal.Inventory.Single();
             Require(legacy.Id == single.Item1 && legacy.SpeciesId == "01" && legacy.Grams == 500 &&
                 legacy.Shiny && legacy.Origin == FishOrigin.Legacy && legacy.Location == FishLocation.FishBag &&
-                legacy.Locked, "Legacy fish fields");
+                legacy.Locked && legacy.PriceAtCatch == 0, "Legacy fish fields");
             var codex = opened.Journal.Codex.Single();
             Require(codex.SpeciesId == "01" && codex.Count == 1 && codex.MaxGrams == 500 &&
                 codex.FirstCaughtAt == stamp && codex.ShinyCount == 1, "Legacy codex");
             using (var doc = JsonDocument.Parse(File.ReadAllBytes(file)))
             {
                 NoForbiddenFields(doc.RootElement.GetProperty("Inventory")[0],
-                    ["Id", "SpeciesId", "Grams", "CaughtAt", "Shiny", "Origin", "Location", "Locked"],
+                    ["Id", "SpeciesId", "Grams", "CaughtAt", "Shiny", "Origin", "Location", "Locked", "PriceAtCatch"],
                     "inventory fields");
                 NoForbiddenFields(doc.RootElement.GetProperty("Codex")[0],
                     ["SpeciesId", "Count", "MaxGrams", "FirstCaughtAt", "ShinyCount"], "codex fields");
@@ -208,7 +216,7 @@ internal static class JournalTests
             Require(!opened.HasRollingBackup && !opened.HasV1Backup, "No writes on future version");
 
             file = Fresh(root, "future2", out folder);
-            var future2 = "{\"Version\":2,\"Revision\":2,\"SaveId\":\"" +
+            var future2 = "{\"Version\":2,\"Revision\":99,\"SaveId\":\"" +
                 Guid.NewGuid().ToString() + "\",\"Sequence\":1,\"UpdatedAt\":\"" + stamp.ToString("O") +
                 "\",\"Inventory\":[],\"Codex\":[],\"Currency\":1}";
             var futureBytes = System.Text.Encoding.UTF8.GetBytes(future2);
@@ -367,6 +375,10 @@ internal static class JournalTests
             Require(session.Caught == 1 && session.Pause == PauseReason.Full && session.Running,
                 "Automatic pauses when the 60th catch fills the bag");
             Require(session.Attempts == 1 && session.Journal.Inventory.Count == 60, "Full pause has no extra cast");
+            var unlockedForSale = session.Journal.Inventory.FirstOrDefault(f => !f.Locked);
+            Require(unlockedForSale != null && session.Sell([unlockedForSale.Id]).Ok &&
+                session.Journal.Inventory.Count == 59 && session.Pause == PauseReason.Full && session.Running,
+                "Paused automatic session can free bag space before confirmed resume");
             session.Stop();
 
             // Read-only mode disables manual, automatic and lock writes, and leaves bytes untouched.
