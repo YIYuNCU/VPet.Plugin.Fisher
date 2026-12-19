@@ -541,7 +541,7 @@ internal static class ModStorage
     }
 
     public static (Journal Journal, T Result) Update<T>(Func<Journal, T> change, ContentSnapshot snapshot = null,
-        Guid? expectedSaveId = null)
+        Guid? expectedSaveId = null, long? expectedSequence = null)
     {
         lock (writer)
         {
@@ -553,6 +553,8 @@ internal static class ModStorage
             var journal = opened.Journal;
             if (existed && expectedSaveId is Guid expected && journal.SaveId != expected)
                 throw new InvalidDataException();
+            if (expectedSequence is long expectedSeq && journal.Sequence != expectedSeq)
+                throw new TradeRejectedException("存档序号已变化，请刷新状态后重试");
             var result = change(journal);
             journal.Sequence++;
             journal.UpdatedAt = DateTimeOffset.Now;

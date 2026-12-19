@@ -98,7 +98,8 @@
 - `behavior`：`legacy/gentle/drift/sprint/stop_go/endurance/cunning/king`
 - `rank` 在 API 1.1 允许 `king`，鱼王必须由场地 `boss` 条件引用
 - 外部 API 1.0 旧包保持原默认值：`Legacy` 行为、`Wear=1`、`Star=1`、无偏好、重量系数 `w=1`、自动模式沿用旧固定成功率
-- 外部 API 1.1 默认重量系数范围 `0.90–1.10`，可用 `weightDifficulty.min/max` 覆盖；所有适用场地的 `pull × weightFactorMax × pullFactor × (1 + amplitude)` 必须小于 32
+- 外部 API 1.1 默认重量系数范围 `0.90–1.10`，可用 `weightDifficulty.min/max` 覆盖；所有适用场地的 `pull × weightFactorMax × pullFactor × (1 + amplitude)` 必须小于 32，超限包整包拒绝并报告 `$.fish[i].pullSpeed`
+- `rank: king` 的外部鱼必须使用 `behavior: king`，且必须被其所在场地的 `boss.fishId` 引用；场地的 `boss.fishId` 也必须指向本场地内已声明的 king 鱼，否则整包拒绝且不注册该包场地/内容
 - 外部鱼同样在命中目标时抽重并沿用至入篓
 
 ### 2.3 钓竿与饵料经济属性
@@ -139,6 +140,9 @@ if (FisherApi.TryGet(out var fisher))
   - 饵料：`SetBaitUses`、`AddBaitUses`
   - 装置：`SetDeviceDurability`
 - 自动运行未暂停或手动回合进行中拒绝写入；只读存档拒绝写入
+- 写入方法接受可选 `ExtensionWriteOptions(Guid? RequestId, long? ExpectedSequence)`：
+  - `RequestId` 写入交易记录并用于重复请求幂等返回；失败或已应用的请求不会二次修改
+  - `ExpectedSequence` 在事务锁内校验当前存档 `Sequence`，不一致返回“存档序号已变化，请刷新状态后重试”
 - 插件禁用或退出后旧 API 句柄失效，`FisherApi.TryGet` 返回 false
 
 ## 4. 后续玩法内容类型

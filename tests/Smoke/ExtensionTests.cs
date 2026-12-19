@@ -131,6 +131,62 @@ internal static class ExtensionTests
         Console.WriteLine("PASS API 1.1 sites, fish fields, group filter, rod/bait economy and version gate");
     }
 
+    public static void Validation()
+    {
+        var root = Temp("validation");
+        try
+        {
+            void Pack(string folderName, string json)
+            {
+                var dir = root.CreateSubdirectory(folderName);
+                foreach (var rel in new[] { "assets/fish/f.png", "assets/site/s.png" })
+                {
+                    string path = Path.Combine(dir.FullName, rel.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.Copy(Path.Combine(AppContext.BaseDirectory, "sample.png"), path);
+                }
+                File.WriteAllText(Path.Combine(dir.FullName, "pack.json"), json);
+            }
+            Pack("over.pack", """
+                {"apiVersion":"1.1","id":"over.pack","version":"1.0.0","name":{"zh-Hans":"超限"},
+                 "sites":[{"id":"pond","name":{"zh-Hans":"池"},"image":"assets/site/s.png","leftYellow":20,"pullFactor":1.3}],
+                 "fish":[{"id":"f","name":{"zh-Hans":"鱼"},"image":"assets/fish/f.png","sites":["over.pack:pond"],
+                   "rank":"common","weight":1,"grams":[100,500],"energy":50,"reactionSeconds":2,"bandFactor":1,
+                   "pullSpeed":18,"baseWaitSeconds":8,"baitRates":{},"amplitude":1.0,
+                   "weightDifficulty":{"min":1,"max":1.5}}]}
+                """);
+            Pack("badboss.pack", """
+                {"apiVersion":"1.1","id":"badboss.pack","version":"1.0.0","name":{"zh-Hans":"坏王"},
+                 "sites":[{"id":"pond","name":{"zh-Hans":"池"},"image":"assets/site/s.png","leftYellow":20,"pullFactor":1.1,
+                   "boss":{"fishId":"badboss.pack:f"}}],
+                 "fish":[{"id":"f","name":{"zh-Hans":"鱼"},"image":"assets/fish/f.png","sites":["badboss.pack:pond"],
+                   "rank":"common","weight":1,"grams":[100,500],"energy":50,"reactionSeconds":2,"bandFactor":1,
+                   "pullSpeed":5,"baseWaitSeconds":8,"baitRates":{}}]}
+                """);
+            Pack("lonely.pack", """
+                {"apiVersion":"1.1","id":"lonely.pack","version":"1.0.0","name":{"zh-Hans":"无主王"},
+                 "sites":[{"id":"pond","name":{"zh-Hans":"池"},"image":"assets/site/s.png","leftYellow":20,"pullFactor":1.1}],
+                 "fish":[{"id":"f","name":{"zh-Hans":"王"},"image":"assets/fish/f.png","sites":["lonely.pack:pond"],
+                   "rank":"king","behavior":"king","weight":1,"grams":[1000,5000],"energy":100,"reactionSeconds":1,
+                   "bandFactor":0.8,"pullSpeed":8,"baseWaitSeconds":8,"baitRates":{}}]}
+                """);
+            var scan = PackLoader.Scan(root.FullName);
+            R(scan.Issues.Count == 0, "Validation fixtures schema: " + string.Join(";", scan.Issues.Select(i => i.Folder + " " + i.Path + ":" + i.Reason + " " + i.Detail)));
+            var content = new ContentSnapshot(scan);
+            R(content.Fish.Length == 30 && content.SiteDefs.Length == 3, "Invalid packs must not load content");
+            R(!content.Packs.Single(p => p.Id == "over.pack").Enabled && !content.Packs.Single(p => p.Id == "badboss.pack").Enabled &&
+                !content.Packs.Single(p => p.Id == "lonely.pack").Enabled, "Invalid packs disabled");
+            R(content.Issues.Any(i => i.Folder == "over.pack" && i.Path == "$.fish[0].pullSpeed" && i.Reason.Contains("32")),
+                "Weight/pull upper bound rejected");
+            R(content.Issues.Any(i => i.Folder == "badboss.pack" && i.Path == "$.sites[0].boss.fishId"),
+                "Boss must reference king fish in site");
+            R(content.Issues.Any(i => i.Folder == "lonely.pack" && i.Path == "$.fish" && i.Reason.Contains("boss.fishId")),
+                "Unreferenced external king rejected");
+        }
+        finally { root.Delete(true); }
+        Console.WriteLine("PASS external fish weight bound, boss reference and king validation");
+    }
+
     public static void CodeApi()
     {
         var root = Temp("codeapi");
@@ -186,6 +242,23 @@ internal static class ExtensionTests
                 !api.SetBaitUses(ContentSnapshot.Worm, -1).Ok, "Code API bait uses");
             R(api.SetDeviceDurability(30).Ok && api.GetState().AutoDeviceDurability == 30 &&
                 api.SetDeviceDurability(null).Ok && api.GetState().AutoDeviceDurability == null, "Code API device durability");
+            long seq = api.GetState().Sequence;
+            var conflict = api.SetBaitUses(ContentSnapshot.Worm, 8, new ExtensionWriteOptions(ExpectedSequence: seq - 1));
+            R(!conflict.Ok && conflict.Error.Contains("序号"), "Code API expected sequence conflict");
+            var replayGrant = Guid.NewGuid();
+            R(api.GrantRod(ContentSnapshot.FiberRod, 50, new ExtensionWriteOptions(replayGrant, seq)).Ok, "Code API expected sequence write");
+            long afterGrant = api.GetState().Sequence;
+            R(api.GrantRod(ContentSnapshot.FiberRod, 50, new ExtensionWriteOptions(replayGrant)).Ok &&
+                api.GetState().Sequence == afterGrant, "Code API request id replay");
+            var replayAdd = new ExtensionAddFishRequest(Guid.NewGuid(), "00", 300);
+            var replayRequest = Guid.NewGuid();
+            R(api.AddFish(replayAdd, new ExtensionWriteOptions(replayRequest)).Ok &&
+                api.AddFish(replayAdd, new ExtensionWriteOptions(replayRequest)).Ok &&
+                api.GetState().Inventory.Count(f => f.Id == replayAdd.Id) == 1, "Code API add fish request id replay");
+            var removeRequest = Guid.NewGuid();
+            R(api.RemoveFish(replayAdd.Id!.Value, true, new ExtensionWriteOptions(removeRequest)).Ok &&
+                api.RemoveFish(replayAdd.Id.Value, true, new ExtensionWriteOptions(removeRequest)).Ok &&
+                !api.GetState().Inventory.Any(f => f.Id == replayAdd.Id), "Code API remove fish request id replay");
             api.Dispose();
             FisherApi.Unregister(api);
             R(!api.IsAvailable && !FisherApi.TryGet(out _), "Code API disposal");

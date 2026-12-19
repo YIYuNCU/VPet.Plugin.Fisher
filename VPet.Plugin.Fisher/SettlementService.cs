@@ -96,12 +96,12 @@ internal sealed class SettlementService
         }
     }
 
-    T Change<T>(Func<Journal, T> change, T failure, Action<string> rejected = null)
+    T Change<T>(Func<Journal, T> change, T failure, Action<string> rejected = null, long? expectedSequence = null)
     {
         if (ReadOnly) { Error = true; return failure; }
         try
         {
-            var updated = ModStorage.Update(change, content?.Invoke(), Journal.SaveId);
+            var updated = ModStorage.Update(change, content?.Invoke(), Journal.SaveId, expectedSequence);
             Journal = updated.Journal;
             Error = false;
             return updated.Result;
@@ -481,7 +481,7 @@ internal sealed class SettlementService
         return new(ok, ok ? amount : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult RepairRod(string id)
+    public TradeResult RepairRod(string id, Guid? requestId = null, long? expectedSequence = null)
     {
         string error = "";
         long cost = 0;
@@ -496,9 +496,9 @@ internal sealed class SettlementService
             if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
             j.Coins -= cost;
             SetRod(j, index, def.MaxDurability);
-            AddTransaction(j, "repair_rod", "", -cost, 0, "");
+            AddTransaction(j, "repair_rod", requestId?.ToString() ?? "", -cost, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
@@ -521,7 +521,8 @@ internal sealed class SettlementService
         return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult AddFish(Guid id, FishDef def, int grams, bool shiny, FishOrigin origin, bool? locked)
+    public TradeResult AddFish(Guid id, FishDef def, int grams, bool shiny, FishOrigin origin, bool? locked,
+        Guid? requestId = null, long? expectedSequence = null)
     {
         if (id == Guid.Empty || def == null) return new(false, 0, "参数无效");
         if (grams < def.Min || grams > def.Max) return new(false, 0, "克重超出范围");
@@ -529,6 +530,12 @@ internal sealed class SettlementService
         long price = 0;
         bool ok = Change(j =>
         {
+            if (requestId is Guid rid && j.Transactions.Any(t => t.Kind == "ext_add_fish" && t.RoundId == rid.ToString()))
+            {
+                var applied = j.Inventory.FirstOrDefault(f => f.Id == id);
+                price = applied?.PriceAtCatch ?? 0;
+                return true;
+            }
             var existing = j.Inventory.FirstOrDefault(f => f.Id == id);
             if (existing != null)
             {
@@ -559,60 +566,67 @@ internal sealed class SettlementService
                     ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
                 };
             }
-            AddTransaction(j, "ext_add_fish", id.ToString(), 0, 0, fish.SpeciesId);
+            AddTransaction(j, "ext_add_fish", requestId?.ToString() ?? id.ToString(), 0, 0, fish.SpeciesId);
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, ok ? price : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult RemoveFish(Guid id, bool allowLocked = false)
+    public TradeResult RemoveFish(Guid id, bool allowLocked = false, Guid? requestId = null, long? expectedSequence = null)
     {
         string error = "";
         bool ok = Change(j =>
         {
+            if (requestId is Guid rid && j.Transactions.Any(t => t.Kind == "ext_remove_fish" && t.RoundId == rid.ToString()))
+                return true;
             int index = j.Inventory.FindIndex(f => f.Id == id);
             if (index < 0) throw new TradeRejectedException("鱼没有找到");
             var fish = j.Inventory[index];
             if (fish.Locked && !allowLocked) throw new TradeRejectedException("锁定的鱼不能移除");
             j.Inventory.RemoveAt(index);
-            AddTransaction(j, "ext_remove_fish", id.ToString(), 0, 0, fish.SpeciesId);
+            AddTransaction(j, "ext_remove_fish", requestId?.ToString() ?? id.ToString(), 0, 0, fish.SpeciesId);
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult GrantRod(string rodId, int? durability = null)
+    public TradeResult GrantRod(string rodId, int? durability = null, Guid? requestId = null, long? expectedSequence = null)
     {
         string error = "";
         bool ok = Change(j =>
         {
+            if (requestId is Guid rid && j.Transactions.Any(t => t.Kind == "ext_grant_rod" && t.RoundId == rid.ToString() && j.Rods.Any(r => r.Id == rodId)))
+                return true;
             var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == rodId);
             if (def == null) throw new TradeRejectedException("钓竿无效");
             if (j.Rods.Any(r => r.Id == rodId)) throw new TradeRejectedException("已拥有该钓竿");
             int value = durability ?? def.MaxDurability;
             if (value < 0 || value > def.MaxDurability) throw new TradeRejectedException("耐久超出范围");
             j.Rods.Add(new RodState(rodId, value));
-            AddTransaction(j, "ext_grant_rod", "", 0, 0, "");
+            AddTransaction(j, "ext_grant_rod", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult RevokeRod(string rodId)
+    public TradeResult RevokeRod(string rodId, Guid? requestId = null, long? expectedSequence = null)
     {
         string error = "";
         bool ok = Change(j =>
         {
+            if (requestId is Guid rid && j.Transactions.Any(t => t.Kind == "ext_revoke_rod" && t.RoundId == rid.ToString()) &&
+                !j.Rods.Any(r => r.Id == rodId))
+                return true;
             int index = j.Rods.FindIndex(r => r.Id == rodId);
             if (index < 0) throw new TradeRejectedException("未拥有该钓竿");
             j.Rods.RemoveAt(index);
-            AddTransaction(j, "ext_revoke_rod", "", 0, 0, "");
+            AddTransaction(j, "ext_revoke_rod", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult SetRodDurability(string rodId, int durability)
+    public TradeResult SetRodDurability(string rodId, int durability, Guid? requestId = null, long? expectedSequence = null)
     {
         string error = "";
         bool ok = Change(j =>
@@ -623,13 +637,13 @@ internal sealed class SettlementService
             if (durability < 0 || durability > (def?.MaxDurability ?? 1_000_000))
                 throw new TradeRejectedException("耐久超出范围");
             j.Rods[index] = new RodState(rodId, durability);
-            AddTransaction(j, "ext_set_rod_durability", "", 0, 0, "");
+            AddTransaction(j, "ext_set_rod_durability", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult SetBaitUses(string baitId, int uses)
+    public TradeResult SetBaitUses(string baitId, int uses, Guid? requestId = null, long? expectedSequence = null)
     {
         if (uses < 0 || uses > 1_000_000_000) return new(false, 0, "余量超出范围");
         string error = "";
@@ -638,40 +652,46 @@ internal sealed class SettlementService
             var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == baitId);
             if (def == null) throw new TradeRejectedException("鱼饵无效");
             if (uses == 0) j.BaitUses.Remove(baitId); else j.BaitUses[baitId] = uses;
-            AddTransaction(j, "ext_set_bait_uses", "", 0, 0, "");
+            AddTransaction(j, "ext_set_bait_uses", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult AddBaitUses(string baitId, int delta)
+    public TradeResult AddBaitUses(string baitId, int delta, Guid? requestId = null, long? expectedSequence = null)
     {
-        if (delta == 0) return SetBaitUses(baitId, Journal?.BaitUses.TryGetValue(baitId, out var cur) == true ? cur : 0);
+        if (delta == 0)
+        {
+            var current = Journal?.BaitUses.TryGetValue(baitId, out var cur) == true ? cur : 0;
+            return SetBaitUses(baitId, current, requestId, expectedSequence);
+        }
         string error = "";
         bool ok = Change(j =>
         {
+            if (requestId is Guid rid && j.Transactions.Any(t => t.Kind == "ext_add_bait_uses" && t.RoundId == rid.ToString()))
+                return true;
             var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == baitId);
             if (def == null) throw new TradeRejectedException("鱼饵无效");
             long current = j.BaitUses.TryGetValue(baitId, out var uses) ? uses : 0;
             long next = current + delta;
             if (next < 0 || next > 1_000_000_000) throw new TradeRejectedException("余量超出范围");
             if (next == 0) j.BaitUses.Remove(baitId); else j.BaitUses[baitId] = (int)next;
-            AddTransaction(j, "ext_add_bait_uses", "", 0, 0, "");
+            AddTransaction(j, "ext_add_bait_uses", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult SetDeviceDurability(int? durability)
+    public TradeResult SetDeviceDurability(int? durability, Guid? requestId = null, long? expectedSequence = null)
     {
         if (durability is < 0 or > 1_000_000) return new(false, 0, "耐久超出范围");
         string error = "";
         bool ok = Change(j =>
         {
             j.AutoDeviceDurability = durability;
-            AddTransaction(j, "ext_set_device_durability", "", 0, 0, "");
+            AddTransaction(j, "ext_set_device_durability", requestId?.ToString() ?? "", 0, 0, "");
             return true;
-        }, false, code => error = code);
+        }, false, code => error = code, expectedSequence);
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 

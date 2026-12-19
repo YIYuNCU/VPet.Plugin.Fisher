@@ -110,5 +110,6 @@ for (int i=0; i<fixture.Length; i++)
 }
 Console.WriteLine("Catalog matches v0.2 save IDs and weights");
 ExtensionTests.Packs();
+ExtensionTests.Validation();
 ExtensionTests.CodeApi();
 Console.WriteLine("PASS desktop wait/reel/land/miss choreography");

@@ -70,6 +70,8 @@ public sealed record ExtensionAddFishRequest(
 
 public sealed record ExtensionOperationResult(bool Ok, string Error = "", Guid? FishId = null, long Amount = 0);
 
+public sealed record ExtensionWriteOptions(Guid? RequestId = null, long? ExpectedSequence = null);
+
 public interface IFisherExtensionApi
 {
     string ApiVersion { get; }
@@ -82,16 +84,16 @@ public interface IFisherExtensionApi
     event Action StateChanged;
     event Action ContentChanged;
 
-    ExtensionOperationResult AddFish(ExtensionAddFishRequest request);
-    ExtensionOperationResult RemoveFish(Guid fishId, bool allowLocked = false);
-    ExtensionOperationResult SetFishLocked(Guid fishId, bool locked);
-    ExtensionOperationResult GrantRod(string rodId, int? durability = null);
-    ExtensionOperationResult RevokeRod(string rodId);
-    ExtensionOperationResult SetRodDurability(string rodId, int durability);
-    ExtensionOperationResult RepairRod(string rodId);
-    ExtensionOperationResult SetBaitUses(string baitId, int uses);
-    ExtensionOperationResult AddBaitUses(string baitId, int delta);
-    ExtensionOperationResult SetDeviceDurability(int? durability);
+    ExtensionOperationResult AddFish(ExtensionAddFishRequest request, ExtensionWriteOptions options = null);
+    ExtensionOperationResult RemoveFish(Guid fishId, bool allowLocked = false, ExtensionWriteOptions options = null);
+    ExtensionOperationResult SetFishLocked(Guid fishId, bool locked, ExtensionWriteOptions options = null);
+    ExtensionOperationResult GrantRod(string rodId, int? durability = null, ExtensionWriteOptions options = null);
+    ExtensionOperationResult RevokeRod(string rodId, ExtensionWriteOptions options = null);
+    ExtensionOperationResult SetRodDurability(string rodId, int durability, ExtensionWriteOptions options = null);
+    ExtensionOperationResult RepairRod(string rodId, ExtensionWriteOptions options = null);
+    ExtensionOperationResult SetBaitUses(string baitId, int uses, ExtensionWriteOptions options = null);
+    ExtensionOperationResult AddBaitUses(string baitId, int delta, ExtensionWriteOptions options = null);
+    ExtensionOperationResult SetDeviceDurability(int? durability, ExtensionWriteOptions options = null);
 }
 
 // Public entry point for in-process code extensions. Writes require the plugin setting AllowExtensionWrites.
@@ -266,55 +268,68 @@ internal sealed class FisherExtensionApi : IFisherExtensionApi
         return true;
     }
 
-    ExtensionOperationResult Modify(Func<ExtensionOperationResult> action)
+    ExtensionOperationResult Modify(string transactionKind, ExtensionWriteOptions options, Func<ExtensionOperationResult> action)
     {
         if (!CanModify(out var error)) return error;
-        var result = Run(action);
-        if (result.Ok) session.NotifyChanged();
+        if (options?.ExpectedSequence is long expected && Run(() => session.Journal.Sequence != expected))
+            return Fail("存档序号已变化，请刷新状态后重试");
+        var result = Run(() =>
+        {
+            if (transactionKind != null && options?.RequestId is Guid rid && rid != Guid.Empty &&
+                session.Journal.Transactions.Any(t => t.Kind == transactionKind && t.RoundId == rid.ToString()))
+                return new ExtensionOperationResult(true);
+            return action();
+        });
+        if (result.Ok) Run(() => { session.NotifyChanged(); return 0; });
         return result;
     }
 
-    public ExtensionOperationResult AddFish(ExtensionAddFishRequest request)
+    public ExtensionOperationResult AddFish(ExtensionAddFishRequest request, ExtensionWriteOptions options = null)
     {
         if (request == null) return Fail("请求不能为空");
-        return Modify(() =>
+        return Modify("ext_add_fish", options, () =>
         {
             var def = store.Current.Fish.FirstOrDefault(f => f.SaveId == request.SpeciesId || f.Id == request.SpeciesId);
             if (def == null) return Fail("鱼种不存在或未安装");
             Guid id = request.Id ?? Guid.NewGuid();
-            var result = session.Settlement.AddFish(id, def, request.Grams, request.Shiny, request.Origin, request.Locked);
+            var result = session.Settlement.AddFish(id, def, request.Grams, request.Shiny, request.Origin, request.Locked,
+                options?.RequestId, options?.ExpectedSequence);
             return FromTrade(result, id);
         });
     }
 
-    public ExtensionOperationResult RemoveFish(Guid fishId, bool allowLocked = false) =>
-        Modify(() => FromTrade(session.Settlement.RemoveFish(fishId, allowLocked)));
+    public ExtensionOperationResult RemoveFish(Guid fishId, bool allowLocked = false, ExtensionWriteOptions options = null) =>
+        Modify("ext_remove_fish", options, () => FromTrade(session.Settlement.RemoveFish(fishId, allowLocked,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult SetFishLocked(Guid fishId, bool locked) =>
-        Modify(() => session.SetLocked(fishId, locked) ? new ExtensionOperationResult(true) : Fail("无法修改鱼篓记录"));
+    public ExtensionOperationResult SetFishLocked(Guid fishId, bool locked, ExtensionWriteOptions options = null) =>
+        Modify(null, options, () => session.SetLocked(fishId, locked) ? new ExtensionOperationResult(true) : Fail("无法修改鱼篓记录"));
 
-    public ExtensionOperationResult GrantRod(string rodId, int? durability = null) =>
-        Modify(() => FromTrade(session.Settlement.GrantRod(rodId, durability)));
+    public ExtensionOperationResult GrantRod(string rodId, int? durability = null, ExtensionWriteOptions options = null) =>
+        Modify("ext_grant_rod", options, () => FromTrade(session.Settlement.GrantRod(rodId, durability,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult RevokeRod(string rodId) =>
-        Modify(() => FromTrade(session.Settlement.RevokeRod(rodId)));
+    public ExtensionOperationResult RevokeRod(string rodId, ExtensionWriteOptions options = null) =>
+        Modify("ext_revoke_rod", options, () => FromTrade(session.Settlement.RevokeRod(rodId,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult SetRodDurability(string rodId, int durability) =>
-        Modify(() => FromTrade(session.Settlement.SetRodDurability(rodId, durability)));
+    public ExtensionOperationResult SetRodDurability(string rodId, int durability, ExtensionWriteOptions options = null) =>
+        Modify("ext_set_rod_durability", options, () => FromTrade(session.Settlement.SetRodDurability(rodId, durability,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult RepairRod(string rodId) =>
-        Modify(() =>
-        {
-            var result = session.Settlement.RepairRod(rodId);
-            return FromTrade(result);
-        });
+    public ExtensionOperationResult RepairRod(string rodId, ExtensionWriteOptions options = null) =>
+        Modify("repair_rod", options, () => FromTrade(session.Settlement.RepairRod(rodId,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult SetBaitUses(string baitId, int uses) =>
-        Modify(() => FromTrade(session.Settlement.SetBaitUses(baitId, uses)));
+    public ExtensionOperationResult SetBaitUses(string baitId, int uses, ExtensionWriteOptions options = null) =>
+        Modify("ext_set_bait_uses", options, () => FromTrade(session.Settlement.SetBaitUses(baitId, uses,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult AddBaitUses(string baitId, int delta) =>
-        Modify(() => FromTrade(session.Settlement.AddBaitUses(baitId, delta)));
+    public ExtensionOperationResult AddBaitUses(string baitId, int delta, ExtensionWriteOptions options = null) =>
+        Modify("ext_add_bait_uses", options, () => FromTrade(session.Settlement.AddBaitUses(baitId, delta,
+            options?.RequestId, options?.ExpectedSequence)));
 
-    public ExtensionOperationResult SetDeviceDurability(int? durability) =>
-        Modify(() => FromTrade(session.Settlement.SetDeviceDurability(durability)));
+    public ExtensionOperationResult SetDeviceDurability(int? durability, ExtensionWriteOptions options = null) =>
+        Modify("ext_set_device_durability", options, () => FromTrade(session.Settlement.SetDeviceDurability(durability,
+            options?.RequestId, options?.ExpectedSequence)));
 }
