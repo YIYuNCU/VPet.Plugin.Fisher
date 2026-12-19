@@ -15,16 +15,29 @@ function chargeColor(p){
  const light=68-24*p;
  return `hsl(${hue} 82% ${light}%)`;
 }
+function applyUiSettings(d){
+ if(!config)config={};
+ config.showChargePercent=d.showChargePercent!==false;
+ config.chargeColorHint=d.chargeColorHint!==false;
+ config.showOperationHints=d.showOperationHints!==false;
+ config.showPredictionRing=!!d.showPredictionRing;
+ config.reduceMotion=!!d.reduceMotion;
+ config.highContrastHints=!!d.highContrastHints;
+ document.body.classList.toggle('reduce-motion',config.reduceMotion);
+ document.body.classList.toggle('high-contrast',config.highContrastHints);
+ if(!config.showOperationHints)$('#hint').hidden=true;
+}
 function updateChargeDom(now){
  const el=$('#charge');if(!el)return;
  const charging=game.state==='Ready'&&!!game.held;
  el.hidden=!charging;
  if(!charging)return;
  const p=Math.max(0,Math.min(1,(now-start)/1000));
- const fill=$('#chargeFill');
+ const fill=$('#chargeFill'),value=$('#chargeValue');
  fill.style.width=(p*100).toFixed(1)+'%';
- fill.style.background=chargeColor(p);
- $('#chargeValue').textContent=Math.round(p*100)+'%';
+ fill.style.background=config?.chargeColorHint===false?'#7fdfe8':chargeColor(p);
+ value.hidden=config?.showChargePercent===false;
+ if(!value.hidden)value.textContent=Math.round(p*100)+'%';
 }
 function canTrade(){return !!info&&!info.readOnly&&((autoState.running&&!!autoState.reason)||(!autoState.running&&game.state==='Ready'&&!game.held&&!game.confirm))}
 function paintBand(element,edges){
@@ -348,12 +361,21 @@ host.addEventListener('message',({data:packet})=>{
   return;
  }
  if(d.type==='init'){
-  config=d;labels=d.labels;scenes=d.siteImages||scenes;
+  config=d;labels=d.labels;scenes=d.siteImages||scenes;applyUiSettings(d);
   const duration=[...document.querySelectorAll('input[name=length]')].find(el=>el.value===d.duration);
   if(duration)duration.checked=true;
   $('#rare').checked=d.rareNotice;
   document.querySelectorAll('[data-t]').forEach(el=>el.textContent=labels[el.dataset.t]);
   document.querySelectorAll('.close').forEach(el=>el.ariaLabel=labels['关闭']);
+  return;
+ }
+ if(d.type==='settings'){
+  applyUiSettings(d);
+  const duration=[...document.querySelectorAll('input[name=length]')].find(el=>el.value===d.duration);
+  if(duration&&!setup.open)duration.checked=true;
+  if(!setup.open)$('#rare').checked=d.rareNotice;
+  if(!config.showOperationHints){$('#hint').textContent='';$('#hint').hidden=true;}
+  updateChargeDom(performance.now());
   return;
  }
  if(d.type==='info'){
@@ -405,7 +427,8 @@ host.addEventListener('message',({data:packet})=>{
  act.textContent=labels[({Ready:'抛竿',NoBite:'收竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'按住收线':'按住收线'})[state]||'抛竿'];
  let hintText=d.guide||labels[({Ready:'按住蓄力，松开抛竿。',NoBite:'已收竿',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！'})[state]]||'';
  if(state==='Fighting'&&warningText)hintText=warningText+' · '+hintText;
- $('#hint').textContent=hintText;
+ if(config?.showOperationHints===false)hintText='';
+ $('#hint').textContent=hintText;$('#hint').hidden=!hintText;
  if(state==='Ready'&&card.open)card.close();
  if(['Caught','Broken','Escaped','Retrieved'].includes(state)&&!card.open){
   releasePointer();

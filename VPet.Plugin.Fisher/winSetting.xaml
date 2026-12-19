@@ -7,22 +7,52 @@
         mc:Ignorable="d"
         Title="{ll:Str 桌宠钓鱼日记 设置}" MinHeight="100" MinWidth="150" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource DARKPrimary}" Foreground="{DynamicResource DARKPrimaryText}"
-        Width="560" Height="460" MaxHeight="720">
+        Width="620" Height="680" MaxHeight="860">
     <Window.Resources>
         <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
     </Window.Resources>
     <DockPanel Margin="20">
         <Button DockPanel.Dock="Bottom" Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6" Margin="0,12,0,0"/>
         <StackPanel DockPanel.Dock="Top">
-        <CheckBox x:Name="CbEnabled" Content="{ll:Str 启用}" Margin="0,0,0,12"
-                  Foreground="{DynamicResource DARKPrimaryText}"/>
-        <StackPanel x:Name="JournalPanel" Margin="0,0,0,8">
-            <TextBlock x:Name="JournalStatus" TextWrapping="Wrap"
-                       Foreground="{DynamicResource DARKPrimaryText}"/>
-            <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0"/>
+            <CheckBox x:Name="CbEnabled" Content="{ll:Str 启用}" Margin="0,0,0,12"
+                      Foreground="{DynamicResource DARKPrimaryText}"/>
+            <StackPanel x:Name="JournalPanel" Margin="0,0,0,8">
+                <TextBlock x:Name="JournalStatus" TextWrapping="Wrap"
+                           Foreground="{DynamicResource DARKPrimaryText}"/>
+                <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0"/>
+            </StackPanel>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8"/>
         </StackPanel>
-        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8"/>
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <StackPanel x:Name="SettingsPanel" Margin="0,0,0,12">
+                    <TextBlock Text="{ll:Str 操作与提示}" FontWeight="Bold" Margin="0,8,0,6"/>
+                    <CheckBox x:Name="CbShowChargePercent" Content="{ll:Str 显示蓄力百分比}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <CheckBox x:Name="CbChargeColorHint" Content="{ll:Str 蓄力条颜色提示}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <CheckBox x:Name="CbShowOperationHints" Content="{ll:Str 显示操作提示文字}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+
+                    <TextBlock Text="{ll:Str 自动钓鱼默认值}" FontWeight="Bold" Margin="0,12,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="{ll:Str 默认自动时长}" VerticalAlignment="Center" Foreground="{DynamicResource DARKPrimaryText}"/>
+                        <ComboBox x:Name="CbDefaultDuration" Width="150" Margin="10,0,0,0" SelectionChanged="DefaultDuration_Changed"/>
+                    </StackPanel>
+                    <CheckBox x:Name="CbRareNotice" Content="{ll:Str 稀有渔获提醒}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <CheckBox x:Name="CbKeepAutoOnClose" Content="{ll:Str 关闭窗口时继续自动钓鱼}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+
+                    <TextBlock Text="{ll:Str 画面与辅助}" FontWeight="Bold" Margin="0,12,0,6"/>
+                    <CheckBox x:Name="CbShowPredictionRing" Content="{ll:Str 显示预测落点圈}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <CheckBox x:Name="CbReduceMotion" Content="{ll:Str 减少动态效果}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <CheckBox x:Name="CbHighContrast" Content="{ll:Str 高对比文字提示}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
+
+                    <TextBlock Text="{ll:Str 扩展与数据}" FontWeight="Bold" Margin="0,12,0,6"/>
+                    <CheckBox x:Name="CbAllowExtensionWrites" Content="{ll:Str 允许代码扩展写入存档}" Margin="0,0,0,4" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <TextBlock x:Name="ExtensionWarning" Text="{ll:Str 开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。}"
+                               TextWrapping="Wrap" FontSize="12" Margin="22,0,0,6" Foreground="{DynamicResource DARKPrimaryText}"/>
+                    <Button x:Name="ResetSettings" Content="{ll:Str 恢复默认设置}" Click="ResetSettings_Click" Padding="10,5" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <TextBlock Text="{ll:Str 内容包}" FontWeight="Bold" Margin="0,8,0,6"/>
+                <StackPanel x:Name="Sources"/>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

@@ -289,7 +289,10 @@ public partial class FishingWindow : Window
                 siteImages=Data.SiteDefs.Select(s=>s.Image).ToArray(),
                 siteLayouts=Data.SiteDefs.Select((s,i)=>new { petPlace=new[]{s.PetPlaceX,s.PetPlaceY}, petOffset=s.PetOffset, showTide=s.ShowTide }).ToArray(),
                 labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).Concat(ShopLabels).ToDictionary(s=>s,s=>s.Translate()),
-                duration=settings.Duration, rareNotice=settings.RareNotice });
+                duration=settings.Duration, rareNotice=settings.RareNotice,
+                showChargePercent=settings.ShowChargePercent, chargeColorHint=settings.ChargeColorHint,
+                showOperationHints=settings.ShowOperationHints, showPredictionRing=settings.ShowPredictionRing,
+                reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints });
             SendActions();
             Send(); UpdateVisibility();
             return;
@@ -531,6 +534,18 @@ public partial class FishingWindow : Window
         string ColorOf(string key,string fallback) => TryFindResource(key) is SolidColorBrush b ? $"#{b.Color.R:X2}{b.Color.G:X2}{b.Color.B:X2}" : fallback;
         Post(new {type="theme", accent=ColorOf("DARKPrimary","#039be5"), light=ColorOf("PrimaryLighter","#c1ebff"), primary=ColorOf("Primary","#81d4fa"), text=ColorOf("DARKPrimaryText","#ffffff"), ink=ColorOf("PrimaryText","#000000")});
     }
+    internal void NotifySettingsChanged()
+    {
+        if (!ready || closed) return;
+        Post(new
+        {
+            type="settings", duration=settings.Duration, rareNotice=settings.RareNotice,
+            showChargePercent=settings.ShowChargePercent, chargeColorHint=settings.ChargeColorHint,
+            showOperationHints=settings.ShowOperationHints, showPredictionRing=settings.ShowPredictionRing,
+            reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints
+        });
+    }
+
     void SendInfo()
     {
         if (Data.SiteDefs.Length == 0) return;

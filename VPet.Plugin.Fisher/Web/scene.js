@@ -210,24 +210,27 @@ function draw(ms){
  const sx=Math.min(scale,canvas.width/1110),sy=Math.min(scale,canvas.height/860);
  pen.setTransform(sx,0,0,sy,(canvas.width-1536*sx)/2,(canvas.height-1024*sy)/2);
  pen.drawImage(photo,0,0,1536,1024);
+ const reducedMotion=!!(config&&config.reduceMotion);
  if(info.weather===2||info.weather===3){
   pen.fillStyle='#30446028';pen.fillRect(0,0,1536,1024);
-  for(let n=0;n<(info.weather===3?180:75);n++){
+  if(!reducedMotion)for(let n=0;n<(info.weather===3?180:75);n++){
    const rx=(n*781)%1536,ry=(ms*.63+n*93)%1040;
    line('#ffffff88',1.6,rx,ry,rx-1,ry+7,rx-2,ry+14);
   }
  }else if(info.weather===4){pen.fillStyle='#eefafa48';pen.fillRect(0,0,1536,1024)}
- for(let i=0;i<30;i++){
-  const x=760+i*229%733,y=480+i*137%290;
-  oval(x,y,3+3*Math.sin(2*t+i),1,'#fffffaaa');
- }
- for(let i=0;i<3;i++){
-  const a=t*.39+2*i,x=1020+195*Math.sin(a),y=624+74*i+16*Math.cos(t+i);
-  pen.save();pen.translate(x,y);pen.scale(Math.cos(a)<0?-1:1,1);pen.globalAlpha=.18;
-  oval(0,0,33,8,'#094558');line('#094558',7,-28,0,-38,4*Math.sin(7*t),-46,6*Math.sin(7*t));pen.restore();
- }
- for(let i=0;i<(info.site===2?0:16);i++){
-  pen.save();pen.translate((i*233+ms*.045)%1620-30+26*Math.sin(t+i),(ms*.04+i*211)%1050);pen.rotate(t+i);oval(0,0,7,3,info.site===1?'#eb6a26dd':'#ffccdbd9');pen.restore();
+ if(!reducedMotion){
+  for(let i=0;i<30;i++){
+   const x=760+i*229%733,y=480+i*137%290;
+   oval(x,y,3+3*Math.sin(2*t+i),1,'#fffffaaa');
+  }
+  for(let i=0;i<3;i++){
+   const a=t*.39+2*i,x=1020+195*Math.sin(a),y=624+74*i+16*Math.cos(t+i);
+   pen.save();pen.translate(x,y);pen.scale(Math.cos(a)<0?-1:1,1);pen.globalAlpha=.18;
+   oval(0,0,33,8,'#094558');line('#094558',7,-28,0,-38,4*Math.sin(7*t),-46,6*Math.sin(7*t));pen.restore();
+  }
+  for(let i=0;i<(info.site===2?0:16);i++){
+   pen.save();pen.translate((i*233+ms*.045)%1620-30+26*Math.sin(t+i),(ms*.04+i*211)%1050);pen.rotate(t+i);oval(0,0,7,3,info.site===1?'#eb6a26dd':'#ffccdbd9');pen.restore();
+  }
  }
  const fight=state==='Fighting', waiting=['Bite','Waiting','Fighting','NoBite'].includes(state);
  const bend=fight?tension*.95:0;
@@ -312,7 +315,7 @@ function draw(ms){
   cy=ty+tipDir[1]*len;
  }
  line('#264155bd',3,tx,ty,cx,cy,x,y-17);
- const showRing=!pose&&game.state==='Ready'&&!!game.held;
+ const showRing=!pose&&game.state==='Ready'&&!!game.held&&!!(config&&config.showPredictionRing);
  if(showRing){
   pen.save();pen.strokeStyle='rgba(255,255,255,.9)';pen.lineWidth=3.5;pen.setLineDash([12,9]);
   pen.beginPath();pen.ellipse(landingX,landingY+8,42+3*Math.sin(t*4),14,0,0,Math.PI*2);pen.stroke();pen.setLineDash([]);

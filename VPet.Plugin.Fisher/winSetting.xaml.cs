@@ -9,18 +9,97 @@ namespace VPet.Plugin.Fisher
     public partial class winSetting : Window
     {
         private readonly FisherPlugin plugin;
+        private bool loadingSettings;
         public winSetting(FisherPlugin p)
         {
             plugin = p;
             InitializeComponent();
             Resources = Application.Current.Resources;   // 继承宿主全局主题
+            InitSettings();
             CbEnabled.IsChecked = plugin.Set.Enabled;
             CbEnabled.Checked += CbEnabled_Changed;
             CbEnabled.Unchecked += CbEnabled_Changed;
             plugin.Store.Changed += Render;
-            Closed += (_,_) => plugin.Store.Changed -= Render;
+            Closed += (_, _) =>
+            {
+                plugin.Store.Changed -= Render;
+                if (!loadingSettings) SaveSettings();
+            };
             Activated += (_,_) => Render();
             Render();
+        }
+
+        void InitSettings()
+        {
+            loadingSettings = true;
+            CbShowChargePercent.IsChecked = plugin.Set.ShowChargePercent;
+            CbChargeColorHint.IsChecked = plugin.Set.ChargeColorHint;
+            CbShowOperationHints.IsChecked = plugin.Set.ShowOperationHints;
+            CbRareNotice.IsChecked = plugin.Set.RareNotice;
+            CbKeepAutoOnClose.IsChecked = plugin.Set.KeepAutoOnWindowClose;
+            CbShowPredictionRing.IsChecked = plugin.Set.ShowPredictionRing;
+            CbReduceMotion.IsChecked = plugin.Set.ReduceMotion;
+            CbHighContrast.IsChecked = plugin.Set.HighContrastHints;
+            CbAllowExtensionWrites.IsChecked = plugin.Set.AllowExtensionWrites;
+            CbDefaultDuration.Items.Clear();
+            foreach (string value in new[] { "15", "30", "60", "0" })
+                CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : value, Tag = value });
+            CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == plugin.Set.Duration)
+                ?? CbDefaultDuration.Items[1];
+            void Bind(CheckBox box)
+            {
+                box.Checked += (_, _) => SaveSettings();
+                box.Unchecked += (_, _) => SaveSettings();
+            }
+            Bind(CbShowChargePercent);
+            Bind(CbChargeColorHint);
+            Bind(CbShowOperationHints);
+            Bind(CbRareNotice);
+            Bind(CbKeepAutoOnClose);
+            Bind(CbShowPredictionRing);
+            Bind(CbReduceMotion);
+            Bind(CbHighContrast);
+            Bind(CbAllowExtensionWrites);
+            ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
+            loadingSettings = false;
+        }
+
+        void SaveSettings()
+        {
+            if (loadingSettings) return;
+            plugin.Set.ShowChargePercent = CbShowChargePercent.IsChecked == true;
+            plugin.Set.ChargeColorHint = CbChargeColorHint.IsChecked == true;
+            plugin.Set.ShowOperationHints = CbShowOperationHints.IsChecked == true;
+            plugin.Set.RareNotice = CbRareNotice.IsChecked == true;
+            plugin.Set.KeepAutoOnWindowClose = CbKeepAutoOnClose.IsChecked == true;
+            plugin.Set.ShowPredictionRing = CbShowPredictionRing.IsChecked == true;
+            plugin.Set.ReduceMotion = CbReduceMotion.IsChecked == true;
+            plugin.Set.HighContrastHints = CbHighContrast.IsChecked == true;
+            plugin.Set.AllowExtensionWrites = CbAllowExtensionWrites.IsChecked == true;
+            if (CbDefaultDuration.SelectedItem is ComboBoxItem item && item.Tag is string duration)
+                plugin.Set.Duration = duration;
+            ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
+            plugin.NotifySettingsChanged();
+        }
+
+        private void DefaultDuration_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
+
+        private void ResetSettings_Click(object sender, RoutedEventArgs e)
+        {
+            loadingSettings = true;
+            CbShowChargePercent.IsChecked = true;
+            CbChargeColorHint.IsChecked = true;
+            CbShowOperationHints.IsChecked = true;
+            CbRareNotice.IsChecked = true;
+            CbKeepAutoOnClose.IsChecked = true;
+            CbShowPredictionRing.IsChecked = false;
+            CbReduceMotion.IsChecked = false;
+            CbHighContrast.IsChecked = false;
+            CbAllowExtensionWrites.IsChecked = false;
+            CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == "30")
+                ?? CbDefaultDuration.Items[1];
+            loadingSettings = false;
+            SaveSettings();
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e) => plugin.Refresh();

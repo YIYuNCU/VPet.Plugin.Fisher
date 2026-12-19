@@ -74,3 +74,6 @@ button:disabled{opacity:.48}#sellBar button:disabled{opacity:.45}
 .shopItem .strip{width:96px;max-width:30vw;flex:none}.shopItem .warn{color:#a5402e;font-weight:600}
 .shopItem button{padding:8px 11px;border-radius:8px;background:var(--accent);color:var(--text);font-size:13px;white-space:nowrap}.shopItem button:disabled{opacity:.45}
 @media(max-width:760px){#shopDialog{width:96vw}#shopBody{max-height:62vh;padding:8px}#sellBar{justify-content:flex-start}#charge{bottom:22%;gap:6px}#chargeTrack{width:150px}}
+body.high-contrast #hint,body.high-contrast #charge,body.high-contrast #notice{background:#000;color:#fff;border:2px solid #fff;font-weight:700}
+body.high-contrast #charge strong,body.high-contrast #hint{color:#fff}
+body.high-contrast #warning{background:#000;border-width:3px}

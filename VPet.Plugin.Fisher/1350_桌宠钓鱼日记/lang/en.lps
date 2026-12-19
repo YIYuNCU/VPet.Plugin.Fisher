@@ -264,6 +264,22 @@
 碳素竿#Carbon rod:|
 海风竿#Seabreeze rod:|
 玉米#Corn:|
-小虾#Shrimp:|
-修订迁移前备份失败，已进入只读模式。#Revision backup failed. Migration stopped in read-only mode.:|
-修订迁移失败，已进入只读模式。#Revision migration failed. Read-only mode.:|
+小虾#Shrimp:|
+修订迁移前备份失败，已进入只读模式。#Revision backup failed. Migration stopped in read-only mode.:|
+修订迁移失败，已进入只读模式。#Revision migration failed. Read-only mode.:|
+操作与提示#Controls & hints:|
+显示蓄力百分比#Show charge percentage:|
+蓄力条颜色提示#Charge bar color hint:|
+显示操作提示文字#Show operation hints:|
+自动钓鱼默认值#Auto fishing defaults:|
+默认自动时长#Default auto duration:|
+关闭窗口时继续自动钓鱼#Keep auto fishing when window closes:|
+画面与辅助#Visuals & accessibility:|
+显示预测落点圈#Show predicted landing ring:|
+减少动态效果#Reduce motion:|
+高对比文字提示#High-contrast hints:|
+扩展与数据#Extensions & data:|
+允许代码扩展写入存档#Allow code extensions to modify saves:|
+开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。#When enabled, external plugins can modify fish bag, rods, baits and device data. Only trust installed extensions.:|
+恢复默认设置#Restore defaults:|
+内容包#Content packs:|
