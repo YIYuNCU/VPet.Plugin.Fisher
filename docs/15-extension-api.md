@@ -154,3 +154,11 @@ if (FisherApi.TryGet(out var fisher))
 - 跨包引用两阶段解析
 - 条件与奖励全部由 C# 校验/结算
 - 不在内容包中执行脚本、DLL、HTML 或外部 URL
+
+## 5. 稳定场地 ID 与 API 2.0 口径（2026-12-19）
+
+- **当前最高内容包版本为 API 1.1**：`PackLoader.CurrentApiMajor = 1, CurrentApiMinor = 1`。外部场地 `sites[]`、外部鱼 `group` 与 0.7.0 规则/经济字段已在 1.1 次版本内提供，不另开 2.0；`1.0` 与 `1.1` 的旧语义保持不变。
+- **API 2.0 仅预留**：用于未来不兼容的主版本结构变更，当前没有 schema、加载器分支或白名单条目；`apiVersion: "2.0"` 会按“主版本高于当前”标记 `NeedsUpdate` 并禁止加载。测试同时锁定当前支持版本为 `1.1`。
+- **场地只认稳定 ID**：规则层 `FishDef.Sites`、`Waters.SiteId`、`FishingSession.SiteId`、解锁集合与命令 `site <siteId>` 均使用稳定 `siteId`（内置 `lake`/`creek`/`coast`，外部 `pack:site`）。`ContentSnapshot.SiteIndex`、界面 `info.site` 以及公共代码扩展视图中的 `Index`/`SiteIndex` 仅表示当前快照的显示顺序，不是存档、天气种子或规则身份。
+- **天气种子**：内置三场保留 `slot*3+0/1/2` 原种子流；外部场地由 `siteId` 的稳定 FNV-1a 映射生成，重排或重装包不会改变同一 ID 的半小时天气结果。HTML/页面仅从 C# 输出的 `siteLayouts` 读取栈桥、宠物位置与花瓣等表现字段。
+- **代码扩展 API 1.0** 不改版本号或现有字段：`ExtensionSiteDefView.Index`/`ExtensionSiteStateView.Index` 仍为显示序号，稳定引用请使用 `Id`；`ExtensionFishView.Sites` 与 `ExtensionPlayerState.UnlockedSites` 为稳定 `siteId` 数组。
