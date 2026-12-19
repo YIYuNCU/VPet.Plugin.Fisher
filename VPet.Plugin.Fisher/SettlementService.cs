@@ -180,7 +180,7 @@ internal sealed class SettlementService
     }
 
     // The round ID is also the persisted catch ID. Only publish after atomic replacement succeeds.
-    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin)
+    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin, int? grams = null)
     {
         LastRecord = false;
         var already = Journal?.Inventory?.FirstOrDefault(c => c.Id == round);
@@ -192,13 +192,15 @@ internal sealed class SettlementService
             var existing = j.Inventory.FirstOrDefault(c => c.Id == round);
             if (existing != null) { committed = existing; return true; }
             var prior = j.Entry(target.SaveId);
-            int grams = rng.Next(target.Min, target.Max + 1);
+            int caughtGrams = grams.HasValue
+                ? Math.Clamp(grams.Value, target.Min, target.Max)
+                : FishDifficulty.RollGrams(target, rng);
             bool shiny = rng.Next(200) == 0;
             bool first = prior == null;
-            record = first || grams > prior.MaxGrams;
+            record = first || caughtGrams > prior.MaxGrams;
             var caughtAt = DateTimeOffset.Now;
-            long price = Economy.Price(target, grams, shiny, origin);
-            var fish = new FishInstance(round, target.SaveId, grams, caughtAt, shiny, origin,
+            long price = Economy.Price(target, caughtGrams, shiny, origin);
+            var fish = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, origin,
                 FishLocation.FishBag, false, price);
             fish = fish with { Locked = JournalRules.DefaultLocked(target.Rank, fish, first, record) };
             if (j.Full) throw new JournalFullException();
@@ -302,7 +304,7 @@ internal sealed class SettlementService
     }
 
     public bool CompleteAuto(Guid round, FishDef target, string rodId, string baitId, Random rng, bool success,
-        out FishInstance fish)
+        out FishInstance fish, int? grams = null)
     {
         FishInstance caught = null;
         bool duplicate = false;
@@ -334,13 +336,15 @@ internal sealed class SettlementService
             if (success)
             {
                 var prior = j.Entry(target.SaveId);
-                int grams = rng.Next(target.Min, target.Max + 1);
+                int caughtGrams = grams.HasValue
+                    ? Math.Clamp(grams.Value, target.Min, target.Max)
+                    : FishDifficulty.RollGrams(target, rng);
                 bool shiny = rng.Next(200) == 0;
                 bool first = prior == null;
-                bool record = first || grams > prior.MaxGrams;
+                bool record = first || caughtGrams > prior.MaxGrams;
                 var caughtAt = DateTimeOffset.Now;
-                long price = Economy.Price(target, grams, shiny, FishOrigin.Automatic);
-                var item = new FishInstance(round, target.SaveId, grams, caughtAt, shiny, FishOrigin.Automatic,
+                long price = Economy.Price(target, caughtGrams, shiny, FishOrigin.Automatic);
+                var item = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, FishOrigin.Automatic,
                     FishLocation.FishBag, false, price);
                 item = item with { Locked = JournalRules.DefaultLocked(target.Rank, item, first, record) };
                 j.Inventory.Add(item);

@@ -29,7 +29,7 @@ sb.AppendLine("## 口径");
 sb.AppendLine();
 sb.AppendLine("- 主矩阵：3 场地 × 手动/自动 × 5 饵，每组 100,000 次，共 3,000,000 次。主矩阵采用中性环境（本地时间 12:00、晴天、非晨昏、非涨潮）与手动均匀落点；手动开启保底，自动不抽王、不推进保底。");
 sb.AppendLine("- 鱼竿按场地阶段统一使用轻木竿 / 玻纤竿 / 碳素竿，手动与自动同阶段同竿；饲料按每份次数摊销；鱼竿维修按 `满修价 / 最大耐久 × 实际磨损` 摊销；自动装置按 `120 / 120 = 1` 渔币/次摊销。只计算自动售价 0.65 一次，出售不再二次折价。");
-sb.AppendLine("- 手动单次时间 = 咬钩等待 + 遛鱼时间（体力 / 18），中等熟练度按鱼星级与场地取 0.98 − 0.05×(星−1) − 0.015×场地，范围 [0.35, 0.99]；自动按第 3 节公式以百分数判定并直接使用咬钩等待时间。时间用于每小时净收益折算，不替代逐帧验证。");
+sb.AppendLine("- 每次遭遇先按物种克重区间均匀抽重；内置鱼的重量系数 `w = 0.90 + 0.20 × 克重分位`，作用于拉力、体力、色带 `k / w` 与自动惩罚；外部 API 1 鱼保持 `w = 1`。手动单次时间 = 咬钩等待 + 遛鱼时间（体力 × w / 18），中等熟练度按鱼星级、场地与重量系数取 `0.98 − 0.05×(星−1) − 0.015×场地 − 0.03×(w−1)/0.10`，范围 [0.35, 0.99]；自动按第 3 节公式以百分数判定并直接使用咬钩等待时间。时间用于每小时净收益折算，不替代逐帧验证。");
 sb.AppendLine("- 拒绝、空池或无效饵的单组没有可执行轮次，不计入收益；P10/P50/P90 为单次净收益分位数（含失败与成本）。");
 sb.AppendLine();
 sb.AppendLine("## 1. 主矩阵（100,000 次/组）");
@@ -236,21 +236,16 @@ static RodDef RodFor(int site, ContentSnapshot content) => content.Rods.First(r 
     0 => ContentSnapshot.WoodRod, 1 => ContentSnapshot.FiberRod, _ => ContentSnapshot.CarbonRod
 }));
 
-static double AutoRate(FishDef fish, int site)
+static double AutoRate(FishDef fish, int site, int grams)
 {
-    if (!fish.Builtin) return new[] { 95, 90, 80, 65, 45 }[Math.Min(fish.Rank, 4)] / 100.0;
-    var scene = Scene.At(site);
-    double penalty = Math.Max(0,
-        (18 - scene.Left) / 2.0 +
-        (fish.PullSpeed * scene.Pull - 5) / 2.0 +
-        10 * (1 - (double)fish.BandFactor) +
-        3 * fish.Amplitude);
     double[] success = { 95, 90, 80, 65, 45 };
-    return Math.Clamp(success[Math.Min(fish.Rank, 4)] - penalty, 5, 95) / 100.0;
+    if (!fish.Builtin) return success[Math.Min(fish.Rank, 4)] / 100.0;
+    return Math.Clamp(success[Math.Min(fish.Rank, 4)] - FishDifficulty.AutoPenalty(fish, site, grams), 5, 95) / 100.0;
 }
-static double ManualRate(FishDef fish, int site, double skillOffset)
+static double ManualRate(FishDef fish, int site, double skillOffset, double sizeFactor)
 {
-    return Math.Clamp(0.98 - 0.05 * (fish.Star - 1) - 0.015 * site + skillOffset, 0.35, 0.99);
+    double weightOffset = -0.03 * (sizeFactor - 1.0) / 0.10;
+    return Math.Clamp(0.98 - 0.05 * (fish.Star - 1) - 0.015 * site + skillOffset + weightOffset, 0.35, 0.99);
 }
 static PityState AdvancePity(PityState pity, FishDef target, bool bossEligible)
 {
@@ -311,16 +306,17 @@ static GroupResult Simulate(ContentSnapshot content, int site, string baitId, bo
         encounter[idx]++;
         if (!auto && options.Pity) pity = AdvancePity(pity, fish, water.BossAllowed);
         double wait = pick.Wait(rng);
-        double fight = fish.Energy / 18.0;
+        int grams = rng.Next(fish.Min, fish.Max + 1);
+        double sizeFactor = FishDifficulty.SizeFactor(fish, grams);
+        double fight = FishDifficulty.Energy(fish, grams) / 18.0;
         double seconds = wait + (auto ? 0 : fight);
-        double probability = auto ? AutoRate(fish, site) : ManualRate(fish, site, options.SkillOffset);
+        double probability = auto ? AutoRate(fish, site, grams) : ManualRate(fish, site, options.SkillOffset, sizeFactor);
         bool success = rng.NextDouble() < probability;
         double price = 0;
         if (success)
         {
             catches[idx]++;
             totalCatch++;
-            int grams = rng.Next(fish.Min, fish.Max + 1);
             bool shiny = rng.Next(200) == 0;
             price = Economy.Price(fish, grams, shiny, auto ? FishOrigin.Automatic : FishOrigin.Manual);
         }
@@ -370,9 +366,11 @@ static PlayerResult PlayPlayer(ContentSnapshot content, int index)
         var fish = pick.Fish;
         pity = AdvancePity(pity, fish, false);
         double wait = pick.Wait(rng);
-        double fight = fish.Energy / 18.0;
+        int grams = rng.Next(fish.Min, fish.Max + 1);
+        double sizeFactor = FishDifficulty.SizeFactor(fish, grams);
+        double fight = FishDifficulty.Energy(fish, grams) / 18.0;
         time += wait + fight;
-        bool success = rng.NextDouble() < ManualRate(fish, site, offset);
+        bool success = rng.NextDouble() < ManualRate(fish, site, offset, sizeFactor);
         if (!success)
         {
             failStreak++;
@@ -382,7 +380,6 @@ static PlayerResult PlayPlayer(ContentSnapshot content, int index)
         {
             failStreak = 0;
             xp += fish.XpBase;
-            int grams = rng.Next(fish.Min, fish.Max + 1);
             bool shiny = rng.Next(200) == 0;
             double price = Economy.Price(fish, grams, shiny, FishOrigin.Manual);
             bool first = !seen.Contains(fish.SaveId);

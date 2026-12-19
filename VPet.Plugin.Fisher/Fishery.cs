@@ -90,6 +90,37 @@ internal static class BuiltinRules
     public static int Parse(string saveId) => TryParse(saveId, out var i) ? i : throw new ArgumentOutOfRangeException(nameof(saveId));
 }
 
+// Built-in fish difficulty follows individual weight: lighter is easier, heavier is harder.
+// External API 1 fish keep their package values unchanged for compatibility.
+internal static class FishDifficulty
+{
+    public const double MinSizeFactor = 0.90;
+    public const double SizeSpan = 0.20;
+    public static double SizeFactor(FishDef fish, int grams)
+    {
+        if (fish == null || !fish.Builtin) return 1;
+        int span = fish.Max - fish.Min;
+        double t = span <= 0 ? .5 : Math.Clamp((grams - fish.Min) / (double)span, 0, 1);
+        return MinSizeFactor + SizeSpan * t;
+    }
+    public static int RollGrams(FishDef fish, Random rng) =>
+        Math.Clamp(rng.Next(fish.Min, fish.Max + 1), fish.Min, fish.Max);
+    public static double Pull(FishDef fish, int grams) => fish.PullSpeed * SizeFactor(fish, grams);
+    public static double Energy(FishDef fish, int grams) => fish.Energy * SizeFactor(fish, grams);
+    public static double BandFactor(FishDef fish, int grams) =>
+        fish == null ? 1 : (double)fish.BandFactor / SizeFactor(fish, grams);
+    public static double AutoPenalty(FishDef fish, int site, int grams)
+    {
+        if (fish == null || !fish.Builtin) return 0;
+        var scene = Scene.At(site);
+        return Math.Max(0,
+            (18 - scene.Left) / 2.0 +
+            (Pull(fish, grams) * scene.Pull - 5) / 2.0 +
+            10 * (1 - BandFactor(fish, grams)) +
+            3 * fish.Amplitude);
+    }
+}
+
 internal static class FishBehaviorMath
 {
     static double Pulse(double u, double a, double b)

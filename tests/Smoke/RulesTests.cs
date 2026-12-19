@@ -83,12 +83,33 @@ internal static class RulesTests
             }
             foreach (int site in fish.Sites)
             {
-                double upper = fish.PullSpeed * Scene.At(site).Pull * (1 + fish.Amplitude);
-                R(upper < 32, "Pull upper bound " + i);
+                double upper = FishDifficulty.Pull(fish, fish.Max) * Scene.At(site).Pull * (1 + fish.Amplitude);
+                R(upper < 32, "Pull upper bound with weight " + i);
             }
         }
         R(expectedBaitCounts.All(p => baitCounts[p.Key] == p.Value), "Preferred bait counts " +
             string.Join(",", baitCounts.Select(p => p.Key + "=" + p.Value)));
+
+        // Individual weight scales built-in difficulty from 0.90 (min) to 1.10 (max).
+        var weighted = content.Fish.First(f => f.SaveId == "03");
+        int midGrams = (weighted.Min + weighted.Max) / 2;
+        R(Near(FishDifficulty.SizeFactor(weighted, weighted.Min), .90) &&
+            Near(FishDifficulty.SizeFactor(weighted, weighted.Max), 1.10) &&
+            Near(FishDifficulty.SizeFactor(weighted, midGrams), 1.0, 1e-4), "Weight factor range");
+        R(FishDifficulty.Pull(weighted, weighted.Max) > FishDifficulty.Pull(weighted, weighted.Min) &&
+            FishDifficulty.Energy(weighted, weighted.Max) > FishDifficulty.Energy(weighted, weighted.Min) &&
+            FishDifficulty.BandFactor(weighted, weighted.Max) < FishDifficulty.BandFactor(weighted, weighted.Min) &&
+            FishDifficulty.AutoPenalty(weighted, 0, weighted.Max) > FishDifficulty.AutoPenalty(weighted, 0, weighted.Min),
+            "Heavier fish harder");
+        var lightBands = BandResolver.Resolve(Scene.At(0), content.Rods[0], weighted, weighted.Min);
+        var heavyBands = BandResolver.Resolve(Scene.At(0), content.Rods[0], weighted, weighted.Max);
+        R(heavyBands.A > lightBands.A && heavyBands.B > lightBands.B &&
+            heavyBands.C < lightBands.C && heavyBands.D < lightBands.D, "Heavier fish narrows bands");
+        var externalFish = weighted with { Builtin = false };
+        R(Near(FishDifficulty.SizeFactor(externalFish, externalFish.Max), 1.0) &&
+            Near(FishDifficulty.AutoPenalty(externalFish, 0, externalFish.Max), 0.0) &&
+            FishDifficulty.Energy(externalFish, externalFish.Max) == externalFish.Energy &&
+            FishDifficulty.Pull(externalFish, externalFish.Max) == externalFish.PullSpeed, "External fish weight compatibility");
 
         // Explicit zero never falls back to default rate and cannot be revived by pity.
         var zeroFish = content.Fish.First(f => f.SaveId == "01") with { BaitRates = ImmutableDictionary<string,double>.Empty };
@@ -233,6 +254,7 @@ internal static class RulesTests
             var rod = content.Rods.First(r => r.Id == ContentSnapshot.Bamboo);
             round.Cast(content, water, rod, pool, combat, false,
                 fish.LandingPref == Landing.Any ? Landing.Mid : fish.LandingPref, null, true);
+            R(round.Grams >= fish.Min && round.Grams <= fish.Max, "Encounter weight " + fish.SaveId);
             for (int n = 0; n < 2000 && round.State == Phase.Waiting; n++) round.Tick(.1, false);
             R(round.State == Phase.Bite, "Bite for " + fish.SaveId + " got " + round.State);
             round.Press();
@@ -245,7 +267,7 @@ internal static class RulesTests
             R(round.State == Phase.Caught && round.CatchCount == 1,
                 $"Catch {fish.SaveId} failed at {round.State} after {frames} frames, stamina {round.Stamina}");
         }
-        Console.WriteLine("PASS 30 fish table, 5x30 bait table, landing/environment weights, wave warnings and skilled capture");
+        Console.WriteLine("PASS 30 fish table, 5x30 bait table, landing/environment/weight scaling, wave warnings and skilled capture");
     }
 
     sealed class FixedDouble : Random

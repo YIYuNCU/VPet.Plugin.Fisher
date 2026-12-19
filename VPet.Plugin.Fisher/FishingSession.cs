@@ -22,6 +22,7 @@ internal sealed class FishingSession
     readonly SettlementService settlement;
     PetStatus owner;
     Match pending;
+    int pendingGrams;
     double last, wait, fullWait, retry, nextNotice;
     bool tired, notify;
     string bait = ContentSnapshot.Bread;
@@ -147,7 +148,7 @@ internal sealed class FishingSession
         if (Running || Manual.State != Phase.Caught || settlement.ReadOnly) return null;
         if (owner != null && !SameSave(status())) { manualLost = true; return null; }
         if (settlement.Full) return null;
-        var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual);
+        var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual, Manual.Grams);
         LastRecord = fish != null && settlement.LastRecord;
         return fish;
     }
@@ -340,6 +341,7 @@ internal sealed class FishingSession
         if (pending == null)
         {
             pending = pool.Choose(rng, null, false);
+            pendingGrams = FishDifficulty.RollGrams(pending.Fish, rng);
             fullWait = pending.Wait(rng);
         }
         wait = fullWait;
@@ -370,26 +372,22 @@ internal sealed class FishingSession
         Changed?.Invoke();
     }
 
-    double AutoSuccess(FishDef target)
+    double AutoSuccess(FishDef target, int grams)
     {
         if (!target.Builtin) return Success[target.Rank];
-        var scene = Scene.At(Site);
-        double penalty = Math.Max(0,
-            (18 - scene.Left) / 2.0 +
-            (target.PullSpeed * scene.Pull - 5) / 2.0 +
-            10 * (1 - (double)target.BandFactor) +
-            3 * target.Amplitude);
-        return Math.Clamp(Success[target.Rank] - penalty, 5, 95);
+        return Math.Clamp(Success[target.Rank] - FishDifficulty.AutoPenalty(target, Site, grams), 5, 95);
     }
 
     void Complete(double current)
     {
         var target = pending.Fish;
+        int grams = pendingGrams;
         pending = null;
+        pendingGrams = 0;
         Attempts++;
         LastCatchImage = null;
-        bool success = rng.NextDouble() * 100 < AutoSuccess(target);
-        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish))
+        bool success = rng.NextDouble() * 100 < AutoSuccess(target, grams);
+        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish, grams))
         {
             Suspend(settlement.Full ? PauseReason.Full : PauseReason.Save);
             return;

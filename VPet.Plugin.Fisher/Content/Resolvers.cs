@@ -22,8 +22,15 @@ internal static class BandResolver
     public static Bands Resolve(Scene scene, RodDef rod, FishDef fish = null)
     {
         decimal k = fish?.BandFactor ?? 1m;
-        return new((double)(50-(10+scene.Left)*k), (double)(50-10*k), (double)(50+10*k), (double)(50+(10+rod.YellowRight)*k));
+        return Build(scene, rod, k);
     }
+    public static Bands Resolve(Scene scene, RodDef rod, FishDef fish, int grams)
+    {
+        decimal k = fish == null ? 1m : (decimal)FishDifficulty.BandFactor(fish, grams);
+        return Build(scene, rod, k);
+    }
+    static Bands Build(Scene scene, RodDef rod, decimal k) =>
+        new((double)(50-(10+scene.Left)*k), (double)(50-10*k), (double)(50+10*k), (double)(50+(10+rod.YellowRight)*k));
 }
 internal enum Fit { Available, Partial, Refused, Empty, Invalid }
 internal record Match(FishDef Fish, double Rate)

@@ -28,6 +28,8 @@ internal sealed class FishingRound
     private int bossPhase;
 
     public FishDef Target { get; private set; }
+    public int Grams { get; private set; }
+    public double MaxStamina => Target == null ? 1 : FishDifficulty.Energy(Target, Grams);
     public ContentSnapshot Snapshot { get; private set; }
     public Bands Bands { get; private set; }
     public Waters Water { get; private set; }
@@ -53,8 +55,9 @@ internal sealed class FishingRound
         var weighted = pool with { Water = water, Landing = landing };
         var pick = weighted.Choose(rng, pity, manual);
         Target = pick.Fish;
+        Grams = FishDifficulty.RollGrams(Target, rng);
         BossEligible = water.BossAllowed;
-        Bands = BandResolver.Resolve(Scene.At(water.Site), rod, Target);
+        Bands = BandResolver.Resolve(Scene.At(water.Site), rod, Target, Grams);
         State = Phase.Waiting;
         remaining = pick.Wait(rng);
     }
@@ -71,7 +74,7 @@ internal sealed class FishingRound
             case Phase.Bite:
                 State = Phase.Fighting;
                 Tension = 45;
-                Stamina = Target.Energy;
+                Stamina = MaxStamina;
                 slack = overload = elapsed = behaviorTime = accumulator = 0;
                 bossPhase = 0;
                 Warning = null;
@@ -109,14 +112,15 @@ internal sealed class FishingRound
             elapsed += dt;
             behaviorTime += dt;
             double scenePull = Scene.At(Water.Site).Pull;
+            double basePull = FishDifficulty.Pull(Target, Grams) * scenePull;
             double pull;
             if (Target.Behavior == FishBehavior.Legacy)
-                pull = Target.PullSpeed * scenePull * (1 + Target.Amplitude * Math.Sin(Math.PI * elapsed));
+                pull = basePull * (1 + Target.Amplitude * Math.Sin(Math.PI * elapsed));
             else
             {
                 double u = Cycle(behaviorTime, Target.Period);
                 var behavior = Target.Behavior == FishBehavior.King ? FishBehaviorMath.KingPhase(bossPhase) : Target.Behavior;
-                pull = Target.PullSpeed * scenePull * (1 + Target.Amplitude * FishBehaviorMath.Wave(behavior, u));
+                pull = basePull * (1 + Target.Amplitude * FishBehaviorMath.Wave(behavior, u));
             }
             Tension = Math.Clamp(Tension + dt * ((held ? 26 : -32) + pull), 0, 100);
             slack = Tension < 10 ? slack + dt : 0;
@@ -133,7 +137,7 @@ internal sealed class FishingRound
             Stamina -= dt * drain;
             if (Target.Behavior == FishBehavior.King)
             {
-                double ratio = Stamina / Target.Energy;
+                double ratio = Stamina / MaxStamina;
                 int phase = ratio > 2.0 / 3 ? 0 : ratio > 1.0 / 3 ? 1 : 2;
                 if (phase != bossPhase)
                 {
@@ -149,7 +153,7 @@ internal sealed class FishingRound
             }
         }
         if (State == Phase.Fighting)
-            Warning = FishBehaviorMath.Warning(Target, behaviorTime, Stamina, Target.Energy, Bands.Drain(Tension), bossPhase);
+            Warning = FishBehaviorMath.Warning(Target, behaviorTime, Stamina, MaxStamina, Bands.Drain(Tension), bossPhase);
     }
 
     static double Cycle(double t, double period)

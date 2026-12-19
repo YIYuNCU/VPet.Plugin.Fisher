@@ -197,7 +197,26 @@ internal static class EconomyTests
         store = new ContentStore();
         session = new FishingSession(store, () => pet, new FixedRandom(), () => 0, () => false);
         R(session.AutoRoundsPreview(ContentSnapshot.Bamboo, ContentSnapshot.Bread) == (20, 30), "Auto preview combines device/bait");
-        Console.WriteLine("PASS manual/auto phase accounting, idempotency, early retrieve, free bread and round preview");
+        // Encounter weight is the same weight committed for manual and automatic catches.
+        Fresh(root, "weight-commit", out folder);
+        Seed(folder, new Journal
+        {
+            Rods = [new(ContentSnapshot.Bamboo, 60)],
+            AutoDeviceDurability = 10,
+            BaitUses = new() { [ContentSnapshot.Bread] = 10 }
+        });
+        var weighted = content.Fish.First(f => f.SaveId == "03");
+        int chosenGrams = weighted.Min + (weighted.Max - weighted.Min) / 3;
+        s = new SettlementService(() => content, () => false);
+        var wm = s.Commit(Guid.NewGuid(), weighted, new FixedRandom(), FishOrigin.Manual, chosenGrams);
+        R(wm != null && wm.Grams == chosenGrams && wm.PriceAtCatch == Economy.Price(weighted, chosenGrams, false, FishOrigin.Manual),
+            "Manual commit keeps encounter weight");
+        var wa = s.CompleteAuto(Guid.NewGuid(), weighted, ContentSnapshot.Bamboo, ContentSnapshot.Bread,
+            new FixedRandom(), true, out var weightedAuto, chosenGrams);
+        R(wa && weightedAuto != null && weightedAuto.Grams == chosenGrams &&
+            weightedAuto.PriceAtCatch == Economy.Price(weighted, chosenGrams, false, FishOrigin.Automatic),
+            "Automatic commit keeps encounter weight");
+        Console.WriteLine("PASS manual/auto phase accounting, idempotency, early retrieve, free bread, round preview and encounter weight");
     }
 
     static void Trades(DirectoryInfo root, ContentSnapshot content)

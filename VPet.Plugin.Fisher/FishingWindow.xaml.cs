@@ -647,7 +647,7 @@ public partial class FishingWindow : Window
         Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
         guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
-        hp=round.Stamina/(round.Target?.Energy??1),test=round.TestingBait,
+        hp=round.Target==null?1:round.Stamina/round.MaxStamina,test=round.TestingBait,
         warning=round.Warning, landing=(round.State==Phase.Ready?Waters.LandingFromPower(held?Math.Clamp(Now-castStart,0,1):0):round.Landing).ToString()});
     }
 }
