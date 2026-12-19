@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Windows.Controls;
 using LinePutScript.Localization.WPF;
+using Panuon.WPF.UI;
 
 namespace VPet.Plugin.Fisher
 {
@@ -46,7 +47,7 @@ namespace VPet.Plugin.Fisher
                 CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : value, Tag = value });
             CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == plugin.Set.Duration)
                 ?? CbDefaultDuration.Items[1];
-            void Bind(CheckBox box)
+            void Bind(Switch box)
             {
                 box.Checked += (_, _) => SaveSettings();
                 box.Unchecked += (_, _) => SaveSettings();

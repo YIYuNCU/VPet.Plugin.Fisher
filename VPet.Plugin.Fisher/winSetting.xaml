@@ -4,55 +4,162 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
+        xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
         mc:Ignorable="d"
-        Title="{ll:Str 桌宠钓鱼日记 设置}" MinHeight="100" MinWidth="150" WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource DARKPrimary}" Foreground="{DynamicResource DARKPrimaryText}"
-        Width="620" Height="680" MaxHeight="860">
+        Title="{ll:Str 桌宠钓鱼日记 设置}"
+        Width="600" Height="600" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
+        Background="{DynamicResource PrimaryLighter}">
     <Window.Resources>
         <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
     </Window.Resources>
-    <DockPanel Margin="20">
-        <Button DockPanel.Dock="Bottom" Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6" Margin="0,12,0,0"/>
-        <StackPanel DockPanel.Dock="Top">
-            <CheckBox x:Name="CbEnabled" Content="{ll:Str 启用}" Margin="0,0,0,12"
-                      Foreground="{DynamicResource DARKPrimaryText}"/>
-            <StackPanel x:Name="JournalPanel" Margin="0,0,0,8">
-                <TextBlock x:Name="JournalStatus" TextWrapping="Wrap"
-                           Foreground="{DynamicResource DARKPrimaryText}"/>
-                <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0"/>
-            </StackPanel>
-            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8"/>
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <StackPanel x:Name="SettingsPanel" Margin="0,0,0,12">
-                    <TextBlock Text="{ll:Str 操作与提示}" FontWeight="Bold" Margin="0,8,0,6"/>
-                    <CheckBox x:Name="CbShowChargePercent" Content="{ll:Str 显示蓄力百分比}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <CheckBox x:Name="CbChargeColorHint" Content="{ll:Str 蓄力条颜色提示}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <CheckBox x:Name="CbShowOperationHints" Content="{ll:Str 显示操作提示文字}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-
-                    <TextBlock Text="{ll:Str 自动钓鱼默认值}" FontWeight="Bold" Margin="0,12,0,6"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="{ll:Str 默认自动时长}" VerticalAlignment="Center" Foreground="{DynamicResource DARKPrimaryText}"/>
-                        <ComboBox x:Name="CbDefaultDuration" Width="150" Margin="10,0,0,0" SelectionChanged="DefaultDuration_Changed"/>
-                    </StackPanel>
-                    <CheckBox x:Name="CbRareNotice" Content="{ll:Str 稀有渔获提醒}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <CheckBox x:Name="CbKeepAutoOnClose" Content="{ll:Str 关闭窗口时继续自动钓鱼}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-
-                    <TextBlock Text="{ll:Str 画面与辅助}" FontWeight="Bold" Margin="0,12,0,6"/>
-                    <CheckBox x:Name="CbShowPredictionRing" Content="{ll:Str 显示预测落点圈}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <CheckBox x:Name="CbReduceMotion" Content="{ll:Str 减少动态效果}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <CheckBox x:Name="CbHighContrast" Content="{ll:Str 高对比文字提示}" Margin="0,0,0,5" Foreground="{DynamicResource DARKPrimaryText}"/>
-
-                    <TextBlock Text="{ll:Str 扩展与数据}" FontWeight="Bold" Margin="0,12,0,6"/>
-                    <CheckBox x:Name="CbAllowExtensionWrites" Content="{ll:Str 允许代码扩展写入存档}" Margin="0,0,0,4" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <TextBlock x:Name="ExtensionWarning" Text="{ll:Str 开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。}"
-                               TextWrapping="Wrap" FontSize="12" Margin="22,0,0,6" Foreground="{DynamicResource DARKPrimaryText}"/>
-                    <Button x:Name="ResetSettings" Content="{ll:Str 恢复默认设置}" Click="ResetSettings_Click" Padding="10,5" HorizontalAlignment="Left"/>
+    <TabControl x:Name="SetControl" Background="{DynamicResource PrimaryLight}"
+                BorderThickness="0" FontSize="15"
+                pu:TabControlHelper.HeaderPanelBackground="{DynamicResource PrimaryLighter}"
+                pu:TabControlHelper.ItemsSelectedBackground="{DynamicResource PrimaryLight}">
+        <TabItem Header="{ll:Str 操作与提示}">
+            <Grid Margin="8" Background="{DynamicResource PrimaryLighter}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{ll:Str 显示蓄力百分比}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbShowChargePercent" Grid.Row="0" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="1" Text="{ll:Str 蓄力条颜色提示}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbChargeColorHint" Grid.Row="1" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="2" Text="{ll:Str 显示操作提示文字}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbShowOperationHints" Grid.Row="2" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="3" Text="{ll:Str 显示预测落点圈}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbShowPredictionRing" Grid.Row="3" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="4" Text="{ll:Str 减少动态效果}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbReduceMotion" Grid.Row="4" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="5" Text="{ll:Str 高对比文字提示}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbHighContrast" Grid.Row="5" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+            </Grid>
+        </TabItem>
+        <TabItem Header="{ll:Str 自动钓鱼}">
+            <Grid Margin="8" Background="{DynamicResource PrimaryLighter}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{ll:Str 默认自动时长}" VerticalAlignment="Center" Margin="10,0" />
+                <ComboBox x:Name="CbDefaultDuration" Grid.Row="0" Grid.Column="2" Margin="5,6"
+                        Style="{DynamicResource StandardComboBoxStyle}" FontSize="15" SelectionChanged="DefaultDuration_Changed" />
+                <TextBlock Grid.Row="1" Text="{ll:Str 稀有渔获提醒}" VerticalAlignment="Center" Margin="10,0" />
+                <pu:Switch x:Name="CbRareNotice" Grid.Row="1" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                <TextBlock Grid.Row="2" Text="{ll:Str 关闭窗口时继续自动钓鱼}" VerticalAlignment="Center" Margin="10,0" TextWrapping="Wrap" />
+                <pu:Switch x:Name="CbKeepAutoOnClose" Grid.Row="2" Grid.Column="2" Margin="5,0"
+                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+            </Grid>
+        </TabItem>
+        <TabItem Header="{ll:Str 扩展与数据}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{DynamicResource PrimaryLighter}">
+                <StackPanel Margin="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="3*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="44" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="44" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{ll:Str 允许代码扩展写入存档}" VerticalAlignment="Center" Margin="10,0" />
+                        <pu:Switch x:Name="CbAllowExtensionWrites" Grid.Row="0" Grid.Column="2" Margin="5,0"
+                                BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                                CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                                BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                                ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                        <TextBlock x:Name="ExtensionWarning" Grid.Row="1" Grid.ColumnSpan="3" Margin="10,0,10,8"
+                                Text="{ll:Str 开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。}"
+                                TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource DARKPrimaryDark}" />
+                        <TextBlock Grid.Row="2" Text="{ll:Str 启用}" VerticalAlignment="Center" Margin="10,0" />
+                        <pu:Switch x:Name="CbEnabled" Grid.Row="2" Grid.Column="2" Margin="5,0"
+                                BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                                CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                                BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                                ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                        <StackPanel x:Name="JournalPanel" Grid.Row="3" Grid.ColumnSpan="3" Margin="10,8,10,4">
+                            <TextBlock x:Name="JournalStatus" TextWrapping="Wrap" />
+                            <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="10,8,10,8" />
+                    <Button x:Name="ResetSettings" Content="{ll:Str 恢复默认设置}" Click="ResetSettings_Click"
+                            Padding="12,6" Margin="10,4,10,8" HorizontalAlignment="Left"
+                            Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
                 </StackPanel>
-                <TextBlock Text="{ll:Str 内容包}" FontWeight="Bold" Margin="0,8,0,6"/>
-                <StackPanel x:Name="Sources"/>
-            </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
+            </ScrollViewer>
+        </TabItem>
+        <TabItem Header="{ll:Str 内容包}">
+            <Grid Margin="8" Background="{DynamicResource PrimaryLighter}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Button Grid.Row="0" Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6"
+                        HorizontalAlignment="Left" Margin="0,0,0,8"
+                        Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                        BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Sources" />
+                </ScrollViewer>
+            </Grid>
+        </TabItem>
+    </TabControl>
 </Window>

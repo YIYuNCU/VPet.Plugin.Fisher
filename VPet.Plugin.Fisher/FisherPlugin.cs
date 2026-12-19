@@ -20,7 +20,6 @@ public class FisherPlugin : MainPlugin
     private DesktopActionPlayer desktop;
     private FisherExtensionApi extensionApi;
     private bool ended;
-    private bool settingMenuAdded;
 
     // The referenced interface predates PetActivity. Main.State is also the host's source for it.
     PetStatus ReadPet()
@@ -110,12 +109,6 @@ public class FisherPlugin : MainPlugin
         var items = MW.Main.ToolBar.MenuDIY.Items;
         if (entry != null) items.Remove(entry);
         if (stop != null) items.Remove(stop);
-        if (!settingMenuAdded)
-        {
-            // VPet main settings dropdown entry; the host provides this plugin menu hook.
-            MW.Main.ToolBar.AddMenuButton(VPet_Simulator.Core.ToolBar.MenuType.Setting, "桌宠钓鱼日记 设置".Translate(), Setting);
-            settingMenuAdded = true;
-        }
         entry = new FishingEntry { IsEnabled = Set.Enabled };
         entry.Click += (_, _) =>
         {
