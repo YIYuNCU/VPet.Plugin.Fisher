@@ -336,7 +336,7 @@ function syncAutoMotion(d){
  if(!d.duration){autoMotion=null;return}
  // Only a live transition can land a fish. Reattaching shows the current cast.
  const autoStart=performance.now()-1000*d.elapsed;
- if(autoMotion&&!paused&&d.attempts===autoState.attempts&&d.elapsed>0){
+ if(autoMotion&&!paused&&d.attempts===autoState.attempts&&d.elapsed>=0){
   autoMotion.start=autoStart;
   if(d.elapsed>=.85)autoMotion.fish=null;
   return;
