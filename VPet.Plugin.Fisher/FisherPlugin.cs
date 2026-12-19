@@ -90,10 +90,19 @@ public class FisherPlugin : MainPlugin
         extensionApi = new FisherExtensionApi(session, Store, () => !ended && Set.Enabled,
             () => Set.AllowExtensionWrites, action => MW.Dispatcher.Invoke(action));
         FisherApi.Register(extensionApi);
+        MenuItem modset = MW.Main.ToolBar.MenuMODConfig;
+        modset.Visibility = Visibility.Visible;
+        var menuset = new MenuItem()
+        {
+            Header = "钓鱼日记".Translate(),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        menuset.Click += (s, e) => { Setting(); };
+        modset.Items.Add(menuset);
         Refresh();
     }
 
-    public override void Setting() => MW.Dispatcher.Invoke(() =>
+    public override void Setting()
     {
         if (settings == null)
         {
@@ -102,9 +111,9 @@ public class FisherPlugin : MainPlugin
             settings.Show();
         }
         settings.Activate();
-    });
+    }
 
-    public override void LoadDIY() => MW.Dispatcher.Invoke(() =>
+    public override void LoadDIY()
     {
         var items = MW.Main.ToolBar.MenuDIY.Items;
         if (entry != null) items.Remove(entry);
@@ -134,7 +143,7 @@ public class FisherPlugin : MainPlugin
         stop.Click += (_,_) => session.Stop();
         items.Add(stop);
         UpdateMenu();
-    });
+    }
 
     internal void NotifySettingsChanged()
     {
