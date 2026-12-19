@@ -6,7 +6,7 @@
         xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
         xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
         mc:Ignorable="d"
-        Title="{ll:Str 桌宠钓鱼日记 设置}"
+        Title="{ll:Str 钓鱼日记 设置}"
         Width="600" Height="600" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         Background="{DynamicResource PrimaryLighter}">
