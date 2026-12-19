@@ -8,7 +8,6 @@ let lastFrame=-100, paused=false, nextFrame;
 let autoMotion=null;
 // Built-in page sprite actions are described in Pet/vup/actions.js. Each frame carries its
 // normalized measured rod-tip anchor; external pack frames arrive through setPetActions().
-const petPlaces=[[258,658],[268,662],[270,552]];
 const petFeet=[385/1536,900/1024];
 const petScale=.48;
 const petPage=window.PET_PAGE||{actions:{}};
@@ -228,14 +227,17 @@ function draw(ms){
    pen.save();pen.translate(x,y);pen.scale(Math.cos(a)<0?-1:1,1);pen.globalAlpha=.18;
    oval(0,0,33,8,'#094558');line('#094558',7,-28,0,-38,4*Math.sin(7*t),-46,6*Math.sin(7*t));pen.restore();
   }
-  for(let i=0;i<(info.site===2?0:16);i++){
-   pen.save();pen.translate((i*233+ms*.045)%1620-30+26*Math.sin(t+i),(ms*.04+i*211)%1050);pen.rotate(t+i);oval(0,0,7,3,info.site===1?'#eb6a26dd':'#ffccdbd9');pen.restore();
+  const siteLayout=info.siteLayouts&&info.siteLayouts[info.site];
+  const petalCount=siteLayout?.petalCount??16;
+  const petalColor=siteLayout?.petalColor||'#ffccdbd9';
+  for(let i=0;i<petalCount;i++){
+   pen.save();pen.translate((i*233+ms*.045)%1620-30+26*Math.sin(t+i),(ms*.04+i*211)%1050);pen.rotate(t+i);oval(0,0,7,3,petalColor);pen.restore();
   }
  }
  const fight=state==='Fighting', waiting=['Bite','Waiting','Fighting','NoBite'].includes(state);
  const bend=fight?tension*.95:0;
  const siteLayout=info.siteLayouts&&info.siteLayouts[info.site];
- const offset=siteLayout?.petOffset??([-24,-12,-133][info.site]??0);
+ const offset=siteLayout?.petOffset??0;
  let tx,ty,waterBaseX;
  const autoActive=typeof autoState!=='undefined'&&autoState.running;
  let choice=null;
@@ -248,7 +250,7 @@ function draw(ms){
  }
  const petImg=choice&&choice.frame&&choice.frame.img;
  if(petImg&&petImg.complete&&petImg.naturalWidth>0){
-  const [px,py]=(siteLayout&&siteLayout.petPlace)||(petPage.places&&petPage.places[info.site])||petPlaces[info.site]||petPlaces[0];
+  const [px,py]=(siteLayout&&siteLayout.petPlace)||[258,658];
   const h=1024*petScale,fw=petImg.naturalWidth||1536,fh=petImg.naturalHeight||1024;
   const w=h*fw/fh;
   const feet=choice.frame.feet||petFeet;

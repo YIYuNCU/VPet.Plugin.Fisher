@@ -103,11 +103,8 @@ internal static class JournalRules
         while (left >= Need(level)) { left -= Need(level); level++; }
         return left;
     }
-    public static string SiteId(int site) => site is >= 0 and <= 2 ? ContentSnapshot.Sites[site] : "";
-    public static string SiteId(int site, ContentSnapshot data) => data != null && site >= 0 && site < data.SiteIds.Length ? data.SiteIds[site] : "";
-    public static int SiteLevelRequirement(int site) => site switch { 0 => 1, 1 => 5, 2 => 10, _ => 99 };
-    public static int SiteLevelRequirement(int site, ContentSnapshot data) =>
-        data != null && site >= 0 && site < data.SiteDefs.Length ? data.SiteDefs[site].UnlockLevel : SiteLevelRequirement(site);
+    public static int SiteLevelRequirement(string siteId, ContentSnapshot data = null) =>
+        data?.SiteAt(siteId)?.UnlockLevel ?? (siteId switch { "lake" => 1, "creek" => 5, "coast" => 10, _ => 99 });
     public static bool ValidSiteId(string id)
     {
         if (id is "lake" or "creek" or "coast") return true;
@@ -133,18 +130,18 @@ internal static class JournalRules
         if (level >= 10 && chapterFixture && !journal.UnlockedSites.Contains("coast")) { journal.UnlockedSites.Add("coast"); changed = true; }
         return changed;
     }
-    public static bool IsSiteUnlocked(Journal journal, int site, bool chapterFixture, ContentSnapshot data = null)
+    public static bool IsSiteUnlocked(Journal journal, string siteId, bool chapterFixture, ContentSnapshot data = null)
     {
-        if (data != null && site >= 0 && site < data.SiteDefs.Length)
+        if (string.IsNullOrEmpty(siteId)) return false;
+        var def = data?.SiteAt(siteId);
+        if (def != null)
         {
-            var def = data.SiteDefs[site];
             if (journal.UnlockedSites.Contains(def.Id)) return true;
             return Level(journal.Experience) >= def.UnlockLevel && (def.RequiresChapter == null || chapterFixture);
         }
-        var id = site switch { 0 => "lake", 1 => "creek", 2 => "coast", _ => "" };
-        if (string.IsNullOrEmpty(id)) return false;
-        if (journal.UnlockedSites.Contains(id)) return true;
-        return (site == 0) || (chapterFixture && Level(journal.Experience) >= SiteLevelRequirement(site));
+        if (data != null) return false; // Active snapshot does not contain this site (missing pack or removed map).
+        if (journal.UnlockedSites.Contains(siteId)) return true;
+        return siteId == "lake" || (chapterFixture && Level(journal.Experience) >= SiteLevelRequirement(siteId));
     }
 }
 

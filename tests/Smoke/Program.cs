@@ -26,11 +26,11 @@ foreach (var k in new[]{.5m,.8m,1m,1.1m})
 }
 foreach(var (site,right,k,expected) in new[]{(0,15,1m,new Bands(22,40,60,75)),(1,15,1m,new Bands(26,40,60,75)),
     (1,20,1m,new Bands(26,40,60,80)),(1,20,.8m,new Bands(30.8,42,58,74))})
-    if (BandResolver.Resolve(Scene.At(site), bamboo with {YellowRight=right}, content.Fish[1] with {BandFactor=k}) != expected) throw new Exception("Example");
-if (Scene.At(0).Left != 18 || Scene.At(1).Left != 14 || Scene.At(2).Left != 10 ||
-    Scene.At(0).Pull != 1.0 || Scene.At(1).Pull != 1.12 || Scene.At(2).Pull != 1.25) throw new Exception("Scene table");
+    if (BandResolver.Resolve(Scene.From(content.SiteAt(site switch { 0 => "lake", 1 => "creek", _ => "coast" })), bamboo with {YellowRight=right}, content.Fish[1] with {BandFactor=k}) != expected) throw new Exception("Example");
+if (Scene.From(content.SiteAt("lake")).Left != 18 || Scene.From(content.SiteAt("creek")).Left != 14 || Scene.From(content.SiteAt("coast")).Left != 10 ||
+    Scene.From(content.SiteAt("lake")).Pull != 1.0 || Scene.From(content.SiteAt("creek")).Pull != 1.12 || Scene.From(content.SiteAt("coast")).Pull != 1.25) throw new Exception("Scene table");
 var zero = bread with {DefaultRate=0};
-var lake = new Waters(0,bread.Id,0,false,false) { Hour = 12 };
+var lake = new Waters("lake",bread.Id,0,false,false) { Hour = 12 };
 var standard = content.Fish[1] with { BaitRates = ImmutableDictionary<string,double>.Empty.Add("core:worm", 1.3) };
 var refused = BaitResolver.Filter([standard],zero);
 var special = standard with { BaitRates=standard.BaitRates.Add(bread.Id,2) };
@@ -83,16 +83,16 @@ foreach (int fps in new[] { 15, 30, 60 })
 Console.WriteLine("6 checks passed");
 
 var local = new DateTime(2026,12,12,17,0,0);
-if (!new Waters(2,ContentSnapshot.Shrimp,0,true,true).BossAllowed ||
-    new Waters(2,ContentSnapshot.Shrimp,0,true,false).BossAllowed ||
-    new Waters(2,ContentSnapshot.Shrimp,0,false,true).BossAllowed ||
-    Waters.At(2,ContentSnapshot.Shrimp,local.AddMinutes(29)).HighTide != true ||
-    Waters.At(2,ContentSnapshot.Shrimp,local.AddMinutes(30)).HighTide != false ||
-    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,19,59,0)).DawnOrDusk != true ||
-    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,20,0,0)).DawnOrDusk != false ||
-    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,7,59,0)).DawnOrDusk != true ||
-    Waters.At(2,ContentSnapshot.Shrimp,new DateTime(2026,12,12,8,0,0)).DawnOrDusk != false ||
-    Waters.At(1,bread.Id,local) != Waters.At(1,bread.Id,local.AddMinutes(29))) throw new Exception("Tide, dusk or weather");
+if (!new Waters("coast",ContentSnapshot.Shrimp,0,true,true).BossAllowed ||
+    new Waters("coast",ContentSnapshot.Shrimp,0,true,false).BossAllowed ||
+    new Waters("coast",ContentSnapshot.Shrimp,0,false,true).BossAllowed ||
+    Waters.At("coast",ContentSnapshot.Shrimp,local.AddMinutes(29)).HighTide != true ||
+    Waters.At("coast",ContentSnapshot.Shrimp,local.AddMinutes(30)).HighTide != false ||
+    Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,19,59,0)).DawnOrDusk != true ||
+    Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,20,0,0)).DawnOrDusk != false ||
+    Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,7,59,0)).DawnOrDusk != true ||
+    Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,8,0,0)).DawnOrDusk != false ||
+    Waters.At("creek",bread.Id,local) != Waters.At("creek",bread.Id,local.AddMinutes(29))) throw new Exception("Tide, dusk or weather");
 if (Species.All.Length!=30 || Species.All.Select(f=>f.Id).Distinct().Count()!=30) throw new Exception("Catalog");
 
 DesktopTests.Run();
@@ -111,5 +111,6 @@ for (int i=0; i<fixture.Length; i++)
 Console.WriteLine("Catalog matches v0.2 save IDs and weights");
 ExtensionTests.Packs();
 ExtensionTests.Validation();
+ExtensionTests.StableSiteIds();
 ExtensionTests.CodeApi();
 Console.WriteLine("PASS desktop wait/reel/land/miss choreography");

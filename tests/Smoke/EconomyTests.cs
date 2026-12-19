@@ -55,15 +55,15 @@ internal static class EconomyTests
         long lv10 = 0;
         for (int level = 1; level < 10; level++) lv10 += JournalRules.Need(level);
         var journal = new Journal { Experience = 155 };
-        R(!JournalRules.IsSiteUnlocked(journal, 1, true), "Creek level gate");
+        R(!JournalRules.IsSiteUnlocked(journal, "creek", true), "Creek level gate");
         journal.Experience = 410;
-        R(JournalRules.IsSiteUnlocked(journal, 1, true) && !JournalRules.IsSiteUnlocked(journal, 1, false),
+        R(JournalRules.IsSiteUnlocked(journal, "creek", true) && !JournalRules.IsSiteUnlocked(journal, "creek", false),
             "Creek requires both level and chapter fixture");
-        R(!JournalRules.IsSiteUnlocked(journal, 2, true), "Coast level gate");
+        R(!JournalRules.IsSiteUnlocked(journal, "coast", true), "Coast level gate");
         journal.UnlockedSites.Add("creek");
-        R(JournalRules.IsSiteUnlocked(journal, 1, false), "Persisted unlock survives without fixture");
+        R(JournalRules.IsSiteUnlocked(journal, "creek", false), "Persisted unlock survives without fixture");
         journal.Experience = lv10;
-        R(JournalRules.IsSiteUnlocked(journal, 2, true) && !JournalRules.IsSiteUnlocked(journal, 2, false),
+        R(JournalRules.IsSiteUnlocked(journal, "coast", true) && !JournalRules.IsSiteUnlocked(journal, "coast", false),
             "Coast dual gate");
         var sync = new Journal { Experience = 410 };
         R(!JournalRules.SyncUnlocks(sync, false) && sync.UnlockedSites.SequenceEqual(["lake"]), "No unlocks without chapter");
@@ -76,7 +76,7 @@ internal static class EconomyTests
 
     static void PityRules(ContentSnapshot content)
     {
-        var water = new Waters(0, ContentSnapshot.Bread, 2, true, false) { Hour = 12 };
+        var water = new Waters("lake", ContentSnapshot.Bread, 2, true, false) { Hour = 12 };
         var pool = BaitResolver.Resolve(content, water);
         var rng = new Random(123);
         int rareBase = 0, rareDouble = 0, n = 30000;
@@ -87,7 +87,7 @@ internal static class EconomyTests
         }
         R(rareBase / (double)n is > .18 and < .22, "Base rarity distribution");
         R(rareDouble / (double)n is > .31 and < .35, "Rare pity doubles weight");
-        var nectar = new Waters(0, ContentSnapshot.Nectar, 2, true, false) { Hour = 6 };
+        var nectar = new Waters("lake", ContentSnapshot.Nectar, 2, true, false) { Hour = 6 };
         var nectarPool = BaitResolver.Resolve(content, nectar);
         R(nectarPool.Matches.Any(m => m.Fish.Rank == 5), "Boss candidate window");
         R(nectarPool.Choose(rng, new PityState(Boss: 300), true).Fish.Rank == 5, "Boss pity guarantee");

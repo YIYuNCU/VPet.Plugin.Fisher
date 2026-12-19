@@ -37,7 +37,8 @@ public partial class FishingWindow : Window
     double previous, unlock, castStart, power;
     Landing castLanding = Landing.Mid;
     string uiNotice = "";
-    int site { get => session.Site; set => session.Site = value; }
+    string SiteId => Data.SiteAt(session.SiteId) != null ? session.SiteId : Data.SiteIds[0];
+    int SiteIndex => Math.Max(0, Data.SiteIndex(SiteId));
     long minute = -1;
     readonly ContentStore store;
     readonly Setting settings;
@@ -63,6 +64,20 @@ public partial class FishingWindow : Window
     Waters? confirmation;
     internal bool Idle => !session.Running && !held && confirmation == null && round.State == Phase.Ready;
     static string Text(LocalName name) => name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate());
+    static object SiteLayout(SiteDef site)
+    {
+        var (petals, color) = site.Id switch
+        {
+            "coast" => (0, ""),
+            "creek" => (16, "#eb6a26dd"),
+            _ => (16, "#ffccdbd9")
+        };
+        return new
+        {
+            id = site.Id, petPlace = new[] { site.PetPlaceX, site.PetPlaceY }, petOffset = site.PetOffset,
+            showTide = site.ShowTide, petalCount = petals, petalColor = color
+        };
+    }
     object result;
     string reason = "";
     double Now => clock.Elapsed.TotalSeconds;
@@ -287,7 +302,8 @@ public partial class FishingWindow : Window
             Post(new { type="init", sites=Data.SiteDefs.Select(s=>Text(s.Name)).ToArray(),
                 siteIds=Data.SiteIds.ToArray(), siteNames=Data.SiteDefs.Select(s=>Text(s.Name)).ToArray(),
                 siteImages=Data.SiteDefs.Select(s=>s.Image).ToArray(),
-                siteLayouts=Data.SiteDefs.Select((s,i)=>new { petPlace=new[]{s.PetPlaceX,s.PetPlaceY}, petOffset=s.PetOffset, showTide=s.ShowTide }).ToArray(),
+                siteLayouts=Data.SiteDefs.Select(SiteLayout).ToArray(),
+                siteId=SiteId,
                 labels=Labels.Concat(ExtraLabels).Concat(AutoLabels).Concat(ShopLabels).ToDictionary(s=>s,s=>s.Translate()),
                 duration=settings.Duration, rareNotice=settings.RareNotice,
                 showChargePercent=settings.ShowChargePercent, chargeColorHint=settings.ChargeColorHint,
@@ -406,9 +422,8 @@ public partial class FishingWindow : Window
         if (session.Running) return;
         if (choice[0]=="site" && Data.SiteIds.Contains(id))
         {
-            int target = Data.SiteIds.IndexOf(id);
-            if (!session.SiteUnlocked(target)) { uiNotice = "钓场尚未解锁".Translate(); SendInfo(); return; }
-            site = target; uiNotice = "";
+            if (!session.SiteUnlocked(id)) { uiNotice = "钓场尚未解锁".Translate(); SendInfo(); return; }
+            session.SiteId = id; uiNotice = "";
         }
         else if (choice[0]=="bait" && Data.Baits.Any(b=>b.Id==id)) { settings.Bait=id; uiNotice = ""; }
         else if (choice[0]=="rod" && Data.Rods.Any(r=>r.Id==id))
@@ -458,7 +473,7 @@ public partial class FishingWindow : Window
     void TryCast(bool force)
     {
         if (session.ReadOnly || session.Full) return;
-        var water=Waters.At(Data,site,settings.Bait,DateTime.Now);
+        var water=Waters.At(Data,SiteId,settings.Bait,DateTime.Now);
         var pool=BaitResolver.Resolve(Data,water);
         var previousWater=confirmation;
         confirmation=null;
@@ -483,7 +498,7 @@ public partial class FishingWindow : Window
         if (Actions.Current?.PetId != (currentPet?.Invoke() ?? "")) Emit(ActionKey);
         if (DateTime.Now.Ticks/TimeSpan.TicksPerMinute!=minute)
         {
-            if (confirmation!=null && confirmation!=Waters.At(Data,site,settings.Bait,DateTime.Now)) CancelInput();
+            if (confirmation!=null && confirmation!=Waters.At(Data,SiteId,settings.Bait,DateTime.Now)) CancelInput();
             SendInfo();
         }
         if (!round.Active) return true;
@@ -549,16 +564,17 @@ public partial class FishingWindow : Window
     void SendInfo()
     {
         if (Data.SiteDefs.Length == 0) return;
-        if (site < 0 || site >= Data.SiteDefs.Length) site = 0;
+        if (Data.SiteAt(session.SiteId) == null) session.SiteId = Data.SiteIds[0];
+        int site = SiteIndex;
         var journal=session.Journal;
         shownCount=journal.Inventory.Count;
         shownUnsaved=session.Unsaved;
         var now=DateTime.Now;
         minute=now.Ticks/TimeSpan.TicksPerMinute;
-        var w=round.Active ? round.Water : Waters.At(Data,site,settings.Bait,now);
+        var w=round.Active ? round.Water : Waters.At(Data,SiteId,settings.Bait,now);
         var fit=BaitResolver.Resolve(Data,w).Fit;
         string resourceNotice = "";
-        if(!session.SiteUnlocked(site)) resourceNotice="钓场尚未解锁".Translate();
+        if(!session.SiteUnlocked(SiteId)) resourceNotice="钓场尚未解锁".Translate();
         else if(!session.RodUsable(Rod.Id)) resourceNotice="钓竿耐久不足".Translate();
         else if(session.BaitUses(settings.Bait)<=0) resourceNotice="鱼饵不足".Translate();
         var notice=session.ReadOnly ? session.JournalIssue.Translate() : uiNotice.Length>0 ? uiNotice : resourceNotice.Length>0 ? resourceNotice : fit switch {
@@ -569,7 +585,7 @@ public partial class FishingWindow : Window
         var installed=Data.Fish.Select(f=>f.SaveId).ToHashSet();
         var missing=journal.Codex.Where(c=>!installed.Contains(c.SpeciesId)).Select(c=>new {
             id=c.SpeciesId, name="未安装的鱼种".Translate(), count=c.Count, best=c.MaxGrams });
-        var cards=Data.At(site).Select(f=>new {
+        var cards=Data.At(SiteId).Select(f=>new {
             id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(),
             count=codex.TryGetValue(f.SaveId,out var entry)?entry.Count:0,
             best=entry?.MaxGrams??0,
@@ -601,7 +617,7 @@ public partial class FishingWindow : Window
             int durability=session.RodDurability(r.Id);
             long repairCost=owned && durability<r.MaxDurability && r.MaxDurability>0
                 ? (long)Math.Ceiling(r.RepairPrice*(decimal)(r.MaxDurability-durability)/r.MaxDurability) : 0;
-            return new { id=r.Id, name=Text(r.Name), icon=r.Icon, preview=BandResolver.Resolve(Scene.From(Data.SiteAt(site)),r).Edges,
+            return new { id=r.Id, name=Text(r.Name), icon=r.Icon, preview=BandResolver.Resolve(Scene.From(Data.SiteAt(SiteId)),r).Edges,
                 owned, durability, maxDurability=r.MaxDurability, price=r.Price, repairPrice=r.RepairPrice,
                 repairCost, builtin=r.Builtin, low=owned && r.MaxDurability>0 && durability*5<=r.MaxDurability };
         }).ToArray();
@@ -613,12 +629,12 @@ public partial class FishingWindow : Window
         }).ToArray();
         long deviceRepairCost=device is int dcur && dcur<ContentSnapshot.AutoDeviceMax
             ? (long)Math.Ceiling(ContentSnapshot.AutoDeviceRepair*(decimal)(ContentSnapshot.AutoDeviceMax-dcur)/ContentSnapshot.AutoDeviceMax) : 0;
-        Post(new {type="info",version=Data.Version,site,sites=Data.SiteIds,
+        Post(new {type="info",version=Data.Version,siteId=SiteId,site,sites=Data.SiteIds,
             siteNames=Data.SiteDefs.Select(s=>Text(s.Name)).ToArray(),
             siteImages=Data.SiteDefs.Select(s=>s.Image).ToArray(),
-            siteLayouts=Data.SiteDefs.Select(s=>new { petPlace=new[]{s.PetPlaceX,s.PetPlaceY}, petOffset=s.PetOffset, showTide=s.ShowTide }).ToArray(),
-            siteUnlocked=Enumerable.Range(0,Data.SiteDefs.Length).Select(i=>session.SiteUnlocked(i)).ToArray(),
-            siteRequirement=Enumerable.Range(0,Data.SiteDefs.Length).Select(i=>Data.SiteDefs[i].UnlockLevel).ToArray(),
+            siteLayouts=Data.SiteDefs.Select(SiteLayout).ToArray(),
+            siteUnlocked=Data.SiteDefs.Select(s=>session.SiteUnlocked(s.Id)).ToArray(),
+            siteRequirement=Data.SiteDefs.Select(s=>s.UnlockLevel).ToArray(),
             bait=settings.Bait,rod=Rod.Id,
             coins=journal.Coins,experience=journal.Experience,level=JournalRules.Level(journal.Experience),
             intoLevel=JournalRules.IntoLevel(journal.Experience),nextLevelExp=JournalRules.Need(JournalRules.Level(journal.Experience)),
@@ -627,7 +643,7 @@ public partial class FishingWindow : Window
                 low=device is int dl && dl*5<=ContentSnapshot.AutoDeviceMax },
             baits=baitRows,rods=rodRows,
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
-            tide=Data.SiteAt(site).ShowTide ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Inventory.Count,
+            tide=Data.SiteAt(SiteId).ShowTide ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Inventory.Count,
             total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.ContainsKey(f.SaveId)),cards,missing,unsaved=session.Unsaved,
             inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
             readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});

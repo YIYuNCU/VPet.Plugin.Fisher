@@ -200,7 +200,7 @@ internal sealed class FisherExtensionApi : IFisherExtensionApi
             return new ExtensionContentSnapshot(
                 data.Version,
                 data.Fish.Select(f => new ExtensionFishView(
-                    f.Id, Text(f.Name), f.Sites.Select(i => data.SiteIds[i]).ToArray(),
+                    f.Id, Text(f.Name), f.Sites.ToArray(),
                     Ranks(f.Rank), f.Rank, f.Group, f.Min, f.Max, f.Weight, f.PullSpeed, f.Energy,
                     f.Reaction, (double)f.BandFactor, f.Behavior.ToString(), f.Period, f.Amplitude,
                     f.Wear, f.Star, f.PreferredBait ?? "", f.LandingPref.ToString(), f.TimePref.ToString(),
@@ -245,11 +245,11 @@ internal sealed class FisherExtensionApi : IFisherExtensionApi
                     b.FreeRefill, b.Purchasable, b.FreeRefill && uses <= 0, b.Builtin);
             }).ToArray();
             var sites = data.SiteDefs.Select((s, i) => new ExtensionSiteStateView(
-                s.Id, Text(s.Name), i, s.LeftYellow, s.PullFactor, s.UnlockLevel, session.SiteUnlocked(i), s.Builtin)).ToArray();
+                s.Id, Text(s.Name), i, s.LeftYellow, s.PullFactor, s.UnlockLevel, session.SiteUnlocked(s.Id), s.Builtin)).ToArray();
             return new ExtensionPlayerState(j.SaveId, j.Sequence, session.ReadOnly, session.JournalIssue,
                 j.Coins, j.Experience, JournalRules.Level(j.Experience), inventory, codex, rods, baits, sites,
                 j.UnlockedSites.ToArray(), j.AutoDeviceDurability, session.Running,
-                session.Running && session.Pause != PauseReason.None, session.Site);
+                session.Running && session.Pause != PauseReason.None, data.SiteIndex(session.SiteId));
         });
     }
 

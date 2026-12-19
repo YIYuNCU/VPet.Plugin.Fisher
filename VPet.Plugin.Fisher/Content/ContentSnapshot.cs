@@ -18,7 +18,7 @@ internal record LocalName(string Core, JsonElement Values = default)
     }
 }
 
-internal record FishDef(string Id, LocalName Name, string Image, ImmutableArray<int> Sites, int Rank,
+internal record FishDef(string Id, LocalName Name, string Image, ImmutableArray<string> Sites, int Rank,
     double Weight, int Min, int Max, int Energy, double Reaction, decimal BandFactor, double PullSpeed,
     double BaseWait, ImmutableDictionary<string,double> BaitRates)
 {
@@ -113,16 +113,19 @@ internal sealed class ContentSnapshot
     public readonly ImmutableArray<PackInfo> Packs;
     public readonly ImmutableArray<PackIssue> Issues;
     readonly ImmutableDictionary<string, byte[]> images;
+    readonly ImmutableDictionary<string, SiteDef> siteById;
     public readonly string Version = Guid.NewGuid().ToString("N");
     public Stream OpenImage(string key) => images.TryGetValue(key, out var bytes) ? new MemoryStream(bytes, false) : null;
-    public IEnumerable<FishDef> At(int site)
+    public SiteDef SiteAt(string siteId) => siteId != null && siteById.TryGetValue(siteId, out var site) ? site : null;
+    public int SiteIndex(string siteId) => string.IsNullOrEmpty(siteId) ? -1 : SiteIds.IndexOf(siteId);
+    public IEnumerable<FishDef> At(string siteId)
     {
-        if (site < 0 || site >= SiteDefs.Length) return [];
-        var allowed = SiteDefs[site].AllowedGroups;
-        return Fish.Where(f => f.Sites.Contains(site) &&
+        var site = SiteAt(siteId);
+        if (site == null) return [];
+        var allowed = site.AllowedGroups;
+        return Fish.Where(f => f.Sites.Contains(siteId) &&
             (allowed.Length == 0 || allowed.Contains(f.Group, StringComparer.Ordinal)));
     }
-    public SiteDef SiteAt(int site) => site >= 0 && site < SiteDefs.Length ? SiteDefs[site] : SiteDefs[0];
 
     public ContentSnapshot(PackScan scan, IReadOnlySet<string> disabled = null)
     {
@@ -149,8 +152,8 @@ internal sealed class ContentSnapshot
             new("coast", new("晴空海岸"), "CoastPainted.png", 10, 1.25, 10, "chapter", [], 270, 552, -133, true,
                 new BossRule("core:29", true, WeatherPref.None, null, TidePref.High, Shrimp)){ Builtin = true }
         };
-        var siteIndexById = new Dictionary<string,int>(StringComparer.Ordinal);
-        for (int i = 0; i < sites.Count; i++) siteIndexById[sites[i].Id] = i;
+        var sitesById = new Dictionary<string,SiteDef>(StringComparer.Ordinal);
+        foreach (var site in sites) sitesById[site.Id] = site;
         foreach (var f in Species.All)
         {
             var rule = BuiltinRules.Rule(f.Index);
@@ -162,7 +165,7 @@ internal sealed class ContentSnapshot
                     : (bait == Bread ? 1.0 : (rule.PreferredBait == bait ? 1.3 : 0));
                 rates[bait] = rate;
             }
-            fish.Add(new("core:"+f.Id, new(f.Name), $"Fish/{f.Id}.png", [f.Site], f.Rank, 1, f.Min, f.Max, rule.Energy,
+            fish.Add(new("core:"+f.Id, new(f.Name), $"Fish/{f.Id}.png", [f.SiteId], f.Rank, 1, f.Min, f.Max, rule.Energy,
                 rule.Reaction, (decimal)rule.BandFactor, rule.Pull, 8+f.Rank, rates.ToImmutable())
             {
                 Builtin = true, Group = "default", Behavior = rule.Behavior, Period = rule.Period, Amplitude = rule.Amplitude,
@@ -253,7 +256,7 @@ internal sealed class ContentSnapshot
             string rankName = Ranks[sp.Rank];
             var rule = BuiltinRules.Rule(i);
             string behavior = rule.Behavior == FishBehavior.King ? "king" : rule.Behavior.ToString().ToLowerInvariant();
-            rawFish["core:" + sp.Id] = (rankName, behavior, new HashSet<string>(StringComparer.Ordinal) { Sites[sp.Site] });
+            rawFish["core:" + sp.Id] = (rankName, behavior, new HashSet<string>(StringComparer.Ordinal) { sp.SiteId });
         }
         foreach (var pack in active)
             foreach (var item in pack.Items("fish"))
@@ -295,7 +298,7 @@ internal sealed class ContentSnapshot
                         issues.Add(new(pack.Id, field + ".boss.fishId",
                             "鱼王必须引用本场地内已声明为 king 行为、rank 为 king 的鱼。", bossId));
                         rejectedPacks.Add(pack.Id);
-                        for (int k = sites.Count - 1; k >= sitesBefore; k--) siteIndexById.Remove(sites[k].Id);
+                        for (int k = sitesBefore; k < sites.Count; k++) sitesById.Remove(sites[k].Id);
                         sites.RemoveRange(sitesBefore, sites.Count - sitesBefore);
                         break;
                     }
@@ -315,29 +318,19 @@ internal sealed class ContentSnapshot
                     item.TryGetProperty("requiresChapter", out var rc) && rc.ValueKind == JsonValueKind.String ? rc.GetString() : null,
                     groups, petX, petY, item.TryGetProperty("petOffset", out var po) ? (int)Math.Round(po.GetDouble()) : 0,
                     item.TryGetProperty("showTide", out var st) && st.ValueKind == JsonValueKind.True, boss);
-                siteIndexById[siteId] = sites.Count;
+                sitesById[siteId] = site;
                 sites.Add(site);
             }
         }
         void RemovePackSites(string rejectedId)
         {
-            var oldToNew = new Dictionary<int,int>();
-            var kept = new List<SiteDef>();
-            var newIndex = new Dictionary<string,int>(StringComparer.Ordinal);
-            for (int i = 0; i < sites.Count; i++)
-            {
-                if (sites[i].Id.StartsWith(rejectedId + ":", StringComparison.Ordinal)) continue;
-                oldToNew[i] = kept.Count;
-                newIndex[sites[i].Id] = kept.Count;
-                kept.Add(sites[i]);
-            }
-            sites.Clear(); sites.AddRange(kept);
-            siteIndexById.Clear();
-            foreach (var pair in newIndex) siteIndexById[pair.Key] = pair.Value;
+            sites.RemoveAll(s => s.Id.StartsWith(rejectedId + ":", StringComparison.Ordinal));
+            sitesById.Clear();
+            foreach (var site in sites) sitesById[site.Id] = site;
             for (int i = 0; i < fish.Count; i++)
                 fish[i] = fish[i] with
                 {
-                    Sites = fish[i].Sites.Where(idx => oldToNew.ContainsKey(idx)).Select(idx => oldToNew[idx]).Distinct().ToImmutableArray()
+                    Sites = fish[i].Sites.Where(sitesById.ContainsKey).Distinct().ToImmutableArray()
                 };
         }
         // Second pass: parse fish, rods, baits and animations, rejecting the whole pack on invalid content.
@@ -358,10 +351,10 @@ internal sealed class ContentSnapshot
                 string field = $"$.fish[{fishIndex++}]";
                 var g = item.GetProperty("grams");
                 var siteRefs = item.GetProperty("sites").EnumerateArray().Select(s => s.GetString()).ToArray();
-                var resolved = new List<int>();
+                var resolved = new List<string>();
                 foreach (var siteRef in siteRefs)
                 {
-                    if (siteIndexById.TryGetValue(siteRef, out int idx)) resolved.Add(idx);
+                    if (sitesById.ContainsKey(siteRef)) resolved.Add(siteRef);
                     else if (siteRef.StartsWith(pack.Id + ":", StringComparison.Ordinal) || siteRef is "lake" or "creek" or "coast")
                     {
                         packIssues.Add(new(pack.Id, field + ".sites", "引用的场地不存在。", siteRef));
@@ -411,13 +404,14 @@ internal sealed class ContentSnapshot
                     packIssues.Add(new(pack.Id, field + ".behavior", "鱼王必须使用 king 行为。", ""));
                     valid = false; break;
                 }
-                foreach (int siteIdx in fishDef.Sites)
+                foreach (string siteId in fishDef.Sites)
                 {
-                    double upper = FishDifficulty.Pull(fishDef, fishDef.Max) * sites[siteIdx].PullFactor * (1 + fishDef.Amplitude);
+                    var site = sitesById[siteId];
+                    double upper = FishDifficulty.Pull(fishDef, fishDef.Max) * site.PullFactor * (1 + fishDef.Amplitude);
                     if (!(upper < 32))
                     {
                         packIssues.Add(new(pack.Id, field + ".pullSpeed",
-                            $"重量难度上界 {upper:F2} 不得达到或超过 32。", sites[siteIdx].Id));
+                            $"重量难度上界 {upper:F2} 不得达到或超过 32。", siteId));
                         valid = false; break;
                     }
                 }
@@ -435,8 +429,8 @@ internal sealed class ContentSnapshot
             foreach (var king in packFish.Where(f => f.Rank == 5))
             {
                 bool referenced = false;
-                for (int i = 0; i < sites.Count; i++)
-                    if (king.Sites.Contains(i) && sites[i].Boss?.FishId == king.Id) { referenced = true; break; }
+                foreach (var site in sites)
+                    if (king.Sites.Contains(site.Id) && site.Boss?.FishId == king.Id) { referenced = true; break; }
                 if (!referenced)
                 {
                     packIssues.Add(new(pack.Id, "$.fish", "rank 为 king 的外部鱼必须被其所在场地的 boss.fishId 引用。", king.Id));
@@ -492,6 +486,7 @@ internal sealed class ContentSnapshot
         }
         SiteDefs = [..sites];
         SiteIds = [..sites.Select(s => s.Id)];
+        siteById = sitesById.ToImmutableDictionary(StringComparer.Ordinal);
         Packs = scan.Packs.Select(p => new PackInfo(p.Id, SafeName(p.Data), SafeGet(p.Data, "version"),
             active.Contains(p) && !rejectedPacks.Contains(p.Id), p.ApiVersion, p.Status, p.Status == "Outdated")).ToImmutableArray();
         Fish = [..fish]; Rods = [..rods]; Baits = [..baits]; Animations = [..animations]; Issues = [..issues]; images = assets.ToImmutable();

@@ -392,7 +392,7 @@ internal static class JournalTests
                 "Read-only state");
             ro.Start(ContentSnapshot.Bread, 30, false);
             Require(!ro.Running, "Auto disabled in read-only");
-            var lakeWater = Waters.At(0, ContentSnapshot.Bread, DateTime.Now);
+            var lakeWater = Waters.At("lake", ContentSnapshot.Bread, DateTime.Now);
             ro.Cast(lakeWater, content.Rods[0], BaitResolver.Resolve(content, lakeWater), false);
             Require(ro.Manual.State == Phase.Ready, "Manual cast disabled in read-only");
             Require(!ro.SetLocked(Guid.NewGuid(), true) && !ro.Recover("bak"), "Read-only locks and missing recovery");

@@ -52,7 +52,7 @@ internal static class PackTests
             if (store.Current.Fish.Length != 30 || !store.Pending) throw new Exception("Not idle");
             store.Publish();
             var old = store.Current;
-            var amber = old.At(1).Last();
+            var amber = old.At("creek").Last();
             var extRod = old.Rods.Single(r => r.Id == "example.river:reed");
             var extBait = old.Baits.Single(b => b.Id == "example.river:mayfly");
             if (extRod.Builtin || extRod.MaxDurability != 100 || extRod.RepairPrice != 20 || extRod.Price != 0 ||
@@ -64,7 +64,7 @@ internal static class PackTests
                 BaitResolver.Rate(amber, extBait) != 1.5)
                 throw new Exception("API 1 compatibility defaults");
             SessionTests.Extension(store);
-            if (old.Fish.Length != 31 || old.At(0).Count()!=10 || amber.Name.Text("zh-TW", null) != "琥珀溪哥" ||
+            if (old.Fish.Length != 31 || old.At("lake").Count()!=10 || amber.Name.Text("zh-TW", null) != "琥珀溪哥" ||
                 amber.Name.Text("en", null) != "Amber Dace" || !old.Issues.Any(i=>i.Warning) || amber.BaitRates.ContainsKey("bad.pack:extra"))
                 throw new Exception("Optional target or language fallback");
             Directory.CreateDirectory(Path.Combine(root.FullName,"bad.pack","assets"));

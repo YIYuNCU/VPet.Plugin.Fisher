@@ -34,7 +34,7 @@ internal static class SessionTests
         s.Start(bait,30,true);
         Require(s.Pause==PauseReason.Refused && s.Attempts==0,"All refused");
         s.Stop();
-        s.Site=1;
+        s.SiteId="creek";
         s.Start(bait,0,true);
         for(int i=1;i<=608;i++)
         {

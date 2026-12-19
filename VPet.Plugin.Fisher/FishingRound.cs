@@ -61,7 +61,7 @@ internal sealed class FishingRound
         Target = pick.Fish;
         Grams = FishDifficulty.RollGrams(Target, rng);
         BossEligible = water.BossAllowed;
-        Bands = BandResolver.Resolve(Scene.From(snapshot.SiteDefs[water.Site]), rod, Target, Grams);
+        Bands = BandResolver.Resolve(Scene.From(water.SiteDef ?? snapshot.SiteAt(water.SiteId)), rod, Target, Grams);
         State = Phase.Waiting;
         remaining = pick.Wait(rng);
     }
@@ -115,7 +115,7 @@ internal sealed class FishingRound
             accumulator -= dt;
             elapsed += dt;
             behaviorTime += dt;
-            double scenePull = Scene.From(Snapshot.SiteDefs[Water.Site]).Pull;
+            double scenePull = Scene.From(Water.SiteDef ?? Snapshot.SiteAt(Water.SiteId)).Pull;
             double basePull = FishDifficulty.Pull(Target, Grams) * scenePull;
             double pull;
             if (Target.Behavior == FishBehavior.Legacy)

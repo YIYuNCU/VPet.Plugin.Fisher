@@ -81,9 +81,9 @@ internal static class RulesTests
                     R(fish.BaitRates[bait.Id] == (rule.PreferredBait == bait.Id ? 1.3 : 0), "King explicit rates " + i);
                 }
             }
-            foreach (int site in fish.Sites)
+            foreach (var siteId in fish.Sites)
             {
-                double upper = FishDifficulty.Pull(fish, fish.Max) * Scene.At(site).Pull * (1 + fish.Amplitude);
+                double upper = FishDifficulty.Pull(fish, fish.Max) * Scene.From(content.SiteAt(siteId)).Pull * (1 + fish.Amplitude);
                 R(upper < 32, "Pull upper bound with weight " + i);
             }
         }
@@ -99,21 +99,21 @@ internal static class RulesTests
         R(FishDifficulty.Pull(weighted, weighted.Max) > FishDifficulty.Pull(weighted, weighted.Min) &&
             FishDifficulty.Energy(weighted, weighted.Max) > FishDifficulty.Energy(weighted, weighted.Min) &&
             FishDifficulty.BandFactor(weighted, weighted.Max) < FishDifficulty.BandFactor(weighted, weighted.Min) &&
-            FishDifficulty.AutoPenalty(weighted, 0, weighted.Max) > FishDifficulty.AutoPenalty(weighted, 0, weighted.Min),
+            FishDifficulty.AutoPenalty(weighted, Scene.From(content.SiteAt("lake")), weighted.Max) > FishDifficulty.AutoPenalty(weighted, Scene.From(content.SiteAt("lake")), weighted.Min),
             "Heavier fish harder");
-        var lightBands = BandResolver.Resolve(Scene.At(0), content.Rods[0], weighted, weighted.Min);
-        var heavyBands = BandResolver.Resolve(Scene.At(0), content.Rods[0], weighted, weighted.Max);
+        var lightBands = BandResolver.Resolve(Scene.From(content.SiteAt("lake")), content.Rods[0], weighted, weighted.Min);
+        var heavyBands = BandResolver.Resolve(Scene.From(content.SiteAt("lake")), content.Rods[0], weighted, weighted.Max);
         R(heavyBands.A > lightBands.A && heavyBands.B > lightBands.B &&
             heavyBands.C < lightBands.C && heavyBands.D < lightBands.D, "Heavier fish narrows bands");
         var externalFish = weighted with { Builtin = false, WeightMin = 1, WeightMax = 1, ModernAuto = false };
         R(Near(FishDifficulty.SizeFactor(externalFish, externalFish.Max), 1.0) &&
-            Near(FishDifficulty.AutoPenalty(externalFish, 0, externalFish.Max), 0.0) &&
+            Near(FishDifficulty.AutoPenalty(externalFish, Scene.From(content.SiteAt("lake")), externalFish.Max), 0.0) &&
             FishDifficulty.Energy(externalFish, externalFish.Max) == externalFish.Energy &&
             FishDifficulty.Pull(externalFish, externalFish.Max) == externalFish.PullSpeed, "External API1 fish weight compatibility");
         var modernExternal = weighted with { Builtin = false };
         R(Near(FishDifficulty.SizeFactor(modernExternal, modernExternal.Min), .90) &&
             Near(FishDifficulty.SizeFactor(modernExternal, modernExternal.Max), 1.10) &&
-            FishDifficulty.AutoPenalty(modernExternal, 0, modernExternal.Max) > FishDifficulty.AutoPenalty(modernExternal, 0, modernExternal.Min),
+            FishDifficulty.AutoPenalty(modernExternal, Scene.From(content.SiteAt("lake")), modernExternal.Max) > FishDifficulty.AutoPenalty(modernExternal, Scene.From(content.SiteAt("lake")), modernExternal.Min),
             "External API1.1 weight rules");
 
         // Explicit zero never falls back to default rate and cannot be revived by pity.
@@ -122,18 +122,18 @@ internal static class RulesTests
         var refused = BaitResolver.Filter([zeroFish], zeroBread);
         R(refused.Fit == Fit.Refused && !refused.CanStart && refused.Matches.Length == 0, "Explicit zero");
         R(BaitResolver.Filter([], zeroBread).Fit == Fit.Empty, "Empty candidate pool");
-        R(BaitResolver.Resolve(content, new Waters(0, "missing", 0, false, false)).Fit == Fit.Invalid, "Missing bait");
-        var partial = BaitResolver.Resolve(content, new Waters(0, ContentSnapshot.Nectar, 0, false, false));
+        R(BaitResolver.Resolve(content, new Waters("lake", "missing", 0, false, false)).Fit == Fit.Invalid, "Missing bait");
+        var partial = BaitResolver.Resolve(content, new Waters("lake", ContentSnapshot.Nectar, 0, false, false));
         R(partial.Fit == Fit.Partial && partial.Matches.Length > 0 && partial.Matches.All(m => m.Fish.Rank != 5),
             "Boss excluded outside hard window and partial refusal");
-        var lakeBoss = new Waters(0, ContentSnapshot.Nectar, 2, true, false);
+        var lakeBoss = new Waters("lake", ContentSnapshot.Nectar, 2, true, false);
         R(lakeBoss.BossAllowed && !BaitResolver.Resolve(content, lakeBoss, automatic: true).Matches.Any(m => m.Fish.Rank == 5) &&
             BaitResolver.Resolve(content, lakeBoss).Matches.Any(m => m.Fish.Rank == 5), "Boss manual/auto hard condition");
-        R(!new Waters(0, ContentSnapshot.Nectar, 3, true, false).BossAllowed &&
-            !new Waters(1, ContentSnapshot.Worm, 0, false, false).BossAllowed &&
-            !new Waters(2, ContentSnapshot.Shrimp, 0, true, false).BossAllowed &&
-            !new Waters(2, ContentSnapshot.Shrimp, 0, false, true).BossAllowed &&
-            new Waters(2, ContentSnapshot.Shrimp, 0, true, true).BossAllowed, "Boss windows");
+        R(!new Waters("lake", ContentSnapshot.Nectar, 3, true, false).BossAllowed &&
+            !new Waters("creek", ContentSnapshot.Worm, 0, false, false).BossAllowed &&
+            !new Waters("coast", ContentSnapshot.Shrimp, 0, true, false).BossAllowed &&
+            !new Waters("coast", ContentSnapshot.Shrimp, 0, false, true).BossAllowed &&
+            new Waters("coast", ContentSnapshot.Shrimp, 0, true, true).BossAllowed, "Boss windows");
 
         // Landing boundaries and weights.
         R(Waters.LandingFromPower(0) == Landing.Shallow &&
@@ -143,7 +143,7 @@ internal static class RulesTests
             Waters.LandingFromPower(2.0 / 3) == Landing.Deep &&
             Waters.LandingFromPower(1) == Landing.Deep, "Landing boundaries");
         var continuous = new FishingRound();
-        continuous.Cast(content, new Waters(1, ContentSnapshot.Bread, 0, false, true) { Hour = 12 }, content.Rods[0],
+        continuous.Cast(content, new Waters("creek", ContentSnapshot.Bread, 0, false, true) { Hour = 12 }, content.Rods[0],
             new Pool(Fit.Available, [new Match(content.Fish.First(f => f.SaveId == "10"), 1)]), new Random(19),
             false, Landing.Any, null, true, .90);
         R(Near(continuous.CastPower, .90) && continuous.Landing == Landing.Deep, "Continuous cast power");
@@ -156,7 +156,7 @@ internal static class RulesTests
             TimePref = TimePref.None, TidePref = TidePref.None, WeatherPref = WeatherPref.None, Weight = 1
         };
         R(landA.LandingPref == Landing.Shallow && landB.LandingPref == Landing.Mid, "Landing fixture");
-        var landWater = new Waters(1, ContentSnapshot.Bread, 0, false, true) { Hour = 12 };
+        var landWater = new Waters("creek", ContentSnapshot.Bread, 0, false, true) { Hour = 12 };
         var landPool = new Pool(Fit.Available, [new Match(landA, 1), new Match(landB, 1)], landWater, Landing.Shallow);
         var rng = new Random(17);
         int match = 0, total = 20000;
@@ -169,25 +169,25 @@ internal static class RulesTests
 
         // Environment preference weights are applied per matched dimension, never to kings.
         var dawnFish = content.Fish.First(f => f.SaveId == "00");
-        R(Near(dawnFish.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 0, false, false) { Hour = 6 }), 1.5) &&
-            Near(dawnFish.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 0, false, false) { Hour = 12 }), 1.0),
+        R(Near(dawnFish.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 6 }), 1.5) &&
+            Near(dawnFish.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 12 }), 1.0),
             "Time preference weight");
         var rainFishDef = content.Fish.First(f => f.SaveId == "01");
-        R(Near(rainFishDef.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 2, false, false) { Hour = 12 }), 1.5) &&
-            Near(rainFishDef.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 3, false, false) { Hour = 12 }), 1.5) &&
-            Near(rainFishDef.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 0, false, false) { Hour = 12 }), 1.0),
+        R(Near(rainFishDef.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 2, false, false) { Hour = 12 }), 1.5) &&
+            Near(rainFishDef.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 3, false, false) { Hour = 12 }), 1.5) &&
+            Near(rainFishDef.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 12 }), 1.0),
             "Weather preference weight");
         var multiFish = content.Fish.First(f => f.SaveId == "04");
-        R(Near(multiFish.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 2, false, false) { Hour = 22 }), 2.25),
+        R(Near(multiFish.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 2, false, false) { Hour = 22 }), 2.25),
             "Multiple active preferences multiply");
         var moonFish = content.Fish.First(f => f.SaveId == "25");
-        R(Near(moonFish.ActiveWeight(new Waters(2, ContentSnapshot.Shrimp, 0, false, true) { Hour = 12 }), 1.5) &&
-            Near(moonFish.ActiveWeight(new Waters(2, ContentSnapshot.Shrimp, 0, false, false) { Hour = 12 }), 1.0),
+        R(Near(moonFish.ActiveWeight(new Waters("coast", ContentSnapshot.Shrimp, 0, false, true) { Hour = 12 }), 1.5) &&
+            Near(moonFish.ActiveWeight(new Waters("coast", ContentSnapshot.Shrimp, 0, false, false) { Hour = 12 }), 1.0),
             "Tide preference weight");
         foreach (var king in content.Fish.Where(f => f.Rank == 5))
             R(Near(king.ActiveWeight(new Waters(king.Sites[0], ContentSnapshot.Shrimp, 2, true, true) { Hour = 6 }), 1.0),
                 "King ignores environment weight");
-        R(Near(dawnFish.ActiveWeight(new Waters(0, ContentSnapshot.Bread, 0, false, false) { Hour = 6 }) *
+        R(Near(dawnFish.ActiveWeight(new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 6 }) *
             (dawnFish.LandingPref == Landing.Shallow ? 1.5 : 1.0), 2.25), "Landing and environment multiply");
         R(Near(new Match(dawnFish, 1.3).Wait(new FixedDouble(.5)), 8 / 1.3 * 1.0), "Wait formula");
 
@@ -242,16 +242,16 @@ internal static class RulesTests
         var combat = new Random(71);
         foreach (var fish in content.Fish)
         {
-            int site = fish.Sites[0];
+            string site = fish.Sites[0];
             string bait = fish.PreferredBait;
             Waters water;
             if (fish.Rank == 5)
             {
                 water = site switch
                 {
-                    0 => new Waters(0, bait, 2, true, false) { Hour = 6 },
-                    1 => new Waters(1, bait, 0, true, false) { Hour = 6 },
-                    _ => new Waters(2, bait, 0, true, true) { Hour = 6 }
+                    "lake" => new Waters("lake", bait, 2, true, false) { Hour = 6 },
+                    "creek" => new Waters("creek", bait, 0, true, false) { Hour = 6 },
+                    _ => new Waters("coast", bait, 0, true, true) { Hour = 6 }
                 };
             }
             else water = new Waters(site, bait, 0, false, false) { Hour = 12 };

@@ -43,7 +43,7 @@ internal sealed class FishingSession
     bool manualLost;
     public bool Running { get; private set; }
     public PauseReason Pause { get; private set; }
-    public int Site { get; set; }
+    public string SiteId { get; set; } = ContentSnapshot.Sites[0];
     public int Attempts { get; private set; }
     public int Caught { get; private set; }
     public int Rare { get; private set; }
@@ -73,7 +73,7 @@ internal sealed class FishingSession
     bool SameSave(PetStatus pet) => pet != null && owner != null &&
         ReferenceEquals(pet.Save, owner.Save) && pet.Prefix == owner.Prefix;
 
-    public bool SiteUnlocked(int site) => JournalRules.IsSiteUnlocked(settlement.Journal, site, fixture(), store.Current);
+    public bool SiteUnlocked(string siteId) => JournalRules.IsSiteUnlocked(settlement.Journal, siteId, fixture(), store.Current);
 
     public int BaitUses(string baitId)
     {
@@ -121,7 +121,7 @@ internal sealed class FishingSession
     public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any, double castPower = double.NaN)
     {
         if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
-        if (!SiteUnlocked(water.Site) || !RodUsable(rodDef.Id) || BaitUses(water.Bait) <= 0) return;
+        if (!SiteUnlocked(water.SiteId) || !RodUsable(rodDef.Id) || BaitUses(water.Bait) <= 0) return;
         owner = status?.Invoke();
         var useLanding = landing == Landing.Any ? Landing.Mid : landing;
         Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower);
@@ -325,7 +325,7 @@ internal sealed class FishingSession
         if (tired) return PauseReason.Tired;
         if (settlement.Journal.AutoDeviceDurability is null) return PauseReason.NoDevice;
         if (settlement.Journal.AutoDeviceDurability <= 0) return PauseReason.DeviceBroken;
-        if (!SiteUnlocked(Site)) return PauseReason.Locked;
+        if (!SiteUnlocked(SiteId)) return PauseReason.Locked;
         if (!RodUsable(rod)) return PauseReason.NoRod;
         if (BaitUses(bait) <= 0) return PauseReason.NoBait;
         if (settlement.Full) return PauseReason.Full;
@@ -336,7 +336,7 @@ internal sealed class FishingSession
     {
         var reason = Check();
         if (reason != PauseReason.None) { Suspend(reason); return; }
-        var pool = BaitResolver.Resolve(store.Current, Waters.At(store.Current, Site, bait, DateTime.Now), automatic:true);
+        var pool = BaitResolver.Resolve(store.Current, Waters.At(store.Current, SiteId, bait, DateTime.Now), automatic:true);
         if (!pool.CanStart)
         {
             Suspend(pool.Fit switch { Fit.Empty => PauseReason.Empty, Fit.Refused => PauseReason.Refused, _ => PauseReason.Invalid });
@@ -379,7 +379,7 @@ internal sealed class FishingSession
     double AutoSuccess(FishDef target, int grams)
     {
         if (!target.Builtin && !target.ModernAuto) return Success[target.Rank];
-        return Math.Clamp(Success[target.Rank] - FishDifficulty.AutoPenalty(target, Scene.From(store.Current.SiteAt(Site)), grams), 5, 95);
+        return Math.Clamp(Success[target.Rank] - FishDifficulty.AutoPenalty(target, Scene.From(store.Current.SiteAt(SiteId)), grams), 5, 95);
     }
 
     void Complete(double current)

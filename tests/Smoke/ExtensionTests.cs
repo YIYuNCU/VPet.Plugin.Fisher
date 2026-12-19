@@ -41,6 +41,10 @@ internal static class ExtensionTests
             outdated.Issues.Any(i => i.Path == "$.apiVersion" && i.Reason.Contains("过时")), "Outdated pack blocked");
         var future = ScanWith("1.2", "future.pack");
         R(future.Packs.Single() is { Supported: false, Status: "NeedsUpdate" }, "Future minor blocked");
+        var futureMajor = ScanWith("2.0", "future2.pack");
+        R(futureMajor.Packs.Single() is { Supported: false, Status: "NeedsUpdate" }, "Future major blocked");
+        R(PackLoader.CurrentApiMajor == 1 && PackLoader.CurrentApiMinor == 1 && FisherApi.CodeApiVersion == "1.0",
+            "Current API versions");
         var malformed = ScanWith("1", "bad.pack");
         R(malformed.Packs.Count == 0 && malformed.Issues.Any(i => i.Path == "$.apiVersion"), "Malformed version rejected");
         R(ScanWith("1.1", "good.pack").Packs.Single() is { Supported: true, Status: "Ok", ApiVersion: "1.1" }, "1.1 accepted");
@@ -110,7 +114,7 @@ internal static class ExtensionTests
                 pondFish.WeatherPref == WeatherPref.Rain && pondFish.PriceBase == 20 && pondFish.XpBase == 15 &&
                 Math.Abs(pondFish.WeightMin - .8) < 1e-9 && Math.Abs(pondFish.WeightMax - 1.2) < 1e-9 &&
                 pondFish.ModernAuto, "External fish fields");
-            var pondAt = content.At(3).Select(f => f.SaveId).OrderBy(x => x).ToArray();
+            var pondAt = content.At("extension.pond:pond").Select(f => f.SaveId).OrderBy(x => x).ToArray();
             R(pondAt.SequenceEqual(["extension.pond:pond_fish", "extension.pond:pond_king"]),
                 "Site group filter: " + string.Join(",", pondAt));
             var bait = content.Baits.Single(b => b.Id == "extension.pond:lure");
@@ -118,17 +122,103 @@ internal static class ExtensionTests
             R(bait.UsesPerPortion == 12 && bait.Price == 77 && bait.Purchasable &&
                 rod.MaxDurability == 150 && rod.RepairPrice == 50 && rod.Price == 500 && rod.Purchasable,
                 "External rod/bait economy fields");
-            var water = new Waters(3, ContentSnapshot.Bread, 2, true, true) { Hour = 6, SiteDef = content.SiteAt(3) };
+            var water = new Waters("extension.pond:pond", ContentSnapshot.Bread, 2, true, true) { Hour = 6, SiteDef = content.SiteAt("extension.pond:pond") };
             R(water.BossAllowed && BaitResolver.Resolve(content, water).Matches.Any(m => m.Fish.Rank == 5) &&
                 !BaitResolver.Resolve(content, water, automatic: true).Matches.Any(m => m.Fish.Rank == 5),
                 "External site boss condition");
             var journal = new Journal { Experience = 67 };
             R(JournalRules.SyncUnlocks(journal, false, content) && journal.UnlockedSites.Contains("extension.pond:pond") &&
-                JournalRules.IsSiteUnlocked(journal, 3, false, content) && JournalRules.ValidSiteId("extension.pond:pond"),
+                JournalRules.IsSiteUnlocked(journal, "extension.pond:pond", false, content) && JournalRules.ValidSiteId("extension.pond:pond"),
                 "External site unlock and save id");
+            R(content.SiteIndex("extension.pond:pond") == 3 && content.SiteAt("extension.pond:pond")?.Id == "extension.pond:pond" &&
+                content.SiteAt("extension.pond:missing") == null && !content.At("extension.pond:missing").Any() &&
+                pondFish.Sites.SequenceEqual(["extension.pond:pond"]), "Stable external site lookup");
+            R(JournalRules.SiteLevelRequirement("extension.pond:pond", content) == 2 &&
+                JournalRules.SiteLevelRequirement("lake") == 1 && JournalRules.SiteLevelRequirement("unknown") == 99,
+                "Site level requirement by id");
+            var rawPondWater = Waters.At("extension.pond:pond", ContentSnapshot.Bread, new DateTime(2026, 12, 12, 17, 12, 0));
+            var contentPondWater = Waters.At(content, "extension.pond:pond", ContentSnapshot.Bread, new DateTime(2026, 12, 12, 17, 12, 0));
+            R(rawPondWater.Weather == contentPondWater.Weather && contentPondWater.SiteDef?.Id == "extension.pond:pond" &&
+                Waters.WeatherSlotSeed("extension.pond:pond", 12345) == Waters.WeatherSlotSeed("extension.pond:pond", 12345),
+                "External weather seed by stable id");
         }
         finally { root.Delete(true); }
         Console.WriteLine("PASS API 1.1 sites, fish fields, group filter, rod/bait economy and version gate");
+    }
+
+    static ContentSnapshot SiteOrderSnapshot(bool reverse)
+    {
+        var root = Temp("site-order");
+        try
+        {
+            var dir = root.CreateSubdirectory("order.pack");
+            foreach (var rel in new[] { "assets/fish/f.png", "assets/site/s.png" })
+            {
+                string path = Path.Combine(dir.FullName, rel.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "sample.png"), path);
+            }
+            string sites = reverse
+                ? """
+                  {"id":"b","name":{"zh-Hans":"乙"},"image":"assets/site/s.png","leftYellow":20,"pullFactor":1.05,"unlockLevel":3},
+                  {"id":"a","name":{"zh-Hans":"甲"},"image":"assets/site/s.png","leftYellow":18,"pullFactor":1.0,"unlockLevel":2}
+                  """
+                : """
+                  {"id":"a","name":{"zh-Hans":"甲"},"image":"assets/site/s.png","leftYellow":18,"pullFactor":1.0,"unlockLevel":2},
+                  {"id":"b","name":{"zh-Hans":"乙"},"image":"assets/site/s.png","leftYellow":20,"pullFactor":1.05,"unlockLevel":3}
+                  """;
+            File.WriteAllText(Path.Combine(dir.FullName, "pack.json"), """
+                {"apiVersion":"1.1","id":"order.pack","version":"1.0.0","name":{"zh-Hans":"顺序测试"},
+                 "sites":[__SITES__],
+                 "fish":[{"id":"f","name":{"zh-Hans":"试验鱼"},"image":"assets/fish/f.png","sites":["order.pack:b"],
+                   "rank":"common","weight":1,"grams":[100,500],"energy":50,"reactionSeconds":2,"bandFactor":1,
+                   "pullSpeed":5,"baseWaitSeconds":8,"baitRates":{"core:bread":1.0}}]}
+                """.Replace("__SITES__", sites));
+            var scan = PackLoader.Scan(root.FullName);
+            R(scan.Issues.Count == 0, "Site order fixture: " + string.Join(";", scan.Issues.Select(i => i.Path + ":" + i.Reason)));
+            return new ContentSnapshot(scan);
+        }
+        finally { root.Delete(true); }
+    }
+
+    public static void StableSiteIds()
+    {
+        var local = new DateTime(2026, 12, 12, 17, 12, 0);
+        int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
+        int ExpectedWeather(int seed) => new Random(slot * 3 + seed).Next(100) switch
+        {
+            < 35 => 0, < 60 => 1, < 80 => 2, < 90 => 3, < 97 => 4, _ => 5
+        };
+        R(Waters.At("lake", ContentSnapshot.Bread, local).Weather == ExpectedWeather(0) &&
+            Waters.At("creek", ContentSnapshot.Bread, local).Weather == ExpectedWeather(1) &&
+            Waters.At("coast", ContentSnapshot.Bread, local).Weather == ExpectedWeather(2),
+            "Built-in weather streams preserved");
+
+        var normal = SiteOrderSnapshot(false);
+        var reversed = SiteOrderSnapshot(true);
+        R(normal.SiteIndex("order.pack:b") != reversed.SiteIndex("order.pack:b") &&
+            reversed.SiteIds.IndexOf("order.pack:b") < reversed.SiteIds.IndexOf("order.pack:a"),
+            "Fixture site order differs");
+        foreach (var content in new[] { normal, reversed })
+        {
+            var fish = content.Fish.Single(f => f.Id == "order.pack:f");
+            var site = content.SiteAt("order.pack:b");
+            R(fish.Sites.SequenceEqual(["order.pack:b"]) && site is { LeftYellow: 20, UnlockLevel: 3 } &&
+                Math.Abs(site.PullFactor - 1.05) < 1e-9 &&
+                content.At("order.pack:b").Single().Id == "order.pack:f" && !content.At("order.pack:a").Any(),
+                "Site order does not change fish or map identity");
+            var journal = new Journal { Experience = 500 };
+            R(JournalRules.SyncUnlocks(journal, false, content) &&
+                JournalRules.IsSiteUnlocked(journal, "order.pack:a", false, content) &&
+                JournalRules.IsSiteUnlocked(journal, "order.pack:b", false, content) &&
+                !JournalRules.IsSiteUnlocked(journal, "order.pack:missing", false, content),
+                "Site unlocks by stable id");
+            var water = Waters.At(content, "order.pack:b", ContentSnapshot.Bread, local);
+            R(water.SiteId == "order.pack:b" && water.SiteDef == site &&
+                water.Weather == Waters.At("order.pack:b", ContentSnapshot.Bread, local).Weather,
+                "Weather and water identity ignore list order");
+        }
+        Console.WriteLine("PASS stable site IDs across reorder, weather seeds, unlocks and built-in compatibility");
     }
 
     public static void Validation()

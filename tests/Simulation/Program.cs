@@ -213,14 +213,15 @@ if (outPath != null)
 Console.Write(output);
 Console.WriteLine($"Simulation complete: {main.Count} main groups, {main.Sum(g => g.Trials)} main trials.");
 
-static Waters NeutralWater(int site, string bait) => new(site, bait, 0, false, false) { Hour = 12 };
+static string SiteId(int site) => site switch { 0 => "lake", 1 => "creek", _ => "coast" };
+static Waters NeutralWater(int site, string bait) => new(SiteId(site), bait, 0, false, false) { Hour = 12 };
 static Waters NewWater(int site, string bait, int hour, int weather, bool dawnDusk, bool highTide) =>
-    new(site, bait, weather, dawnDusk, highTide) { Hour = hour };
+    new(SiteId(site), bait, weather, dawnDusk, highTide) { Hour = hour };
 static Waters BossWater(int site, string bait) => site switch
 {
-    0 => new Waters(0, bait, 2, true, false) { Hour = 6 },
-    1 => new Waters(1, bait, 0, true, false) { Hour = 6 },
-    _ => new Waters(2, bait, 0, true, true) { Hour = 6 }
+    0 => new Waters("lake", bait, 2, true, false) { Hour = 6 },
+    1 => new Waters("creek", bait, 0, true, false) { Hour = 6 },
+    _ => new Waters("coast", bait, 0, true, true) { Hour = 6 }
 };
 static string SiteName(int site) => site switch { 0 => "萝莉湖畔", 1 => "枫叶溪谷", _ => "晴空海岸" };
 static string ModeName(bool auto) => auto ? "自动" : "手动";
@@ -236,11 +237,11 @@ static RodDef RodFor(int site, ContentSnapshot content) => content.Rods.First(r 
     0 => ContentSnapshot.WoodRod, 1 => ContentSnapshot.FiberRod, _ => ContentSnapshot.CarbonRod
 }));
 
-static double AutoRate(FishDef fish, int site, int grams)
+static double AutoRate(FishDef fish, Scene scene, int grams)
 {
     double[] success = { 95, 90, 80, 65, 45 };
     if (!fish.Builtin) return success[Math.Min(fish.Rank, 4)] / 100.0;
-    return Math.Clamp(success[Math.Min(fish.Rank, 4)] - FishDifficulty.AutoPenalty(fish, site, grams), 5, 95) / 100.0;
+    return Math.Clamp(success[Math.Min(fish.Rank, 4)] - FishDifficulty.AutoPenalty(fish, scene, grams), 5, 95) / 100.0;
 }
 static double ManualRate(FishDef fish, int site, double skillOffset, double sizeFactor)
 {
@@ -310,7 +311,7 @@ static GroupResult Simulate(ContentSnapshot content, int site, string baitId, bo
         double sizeFactor = FishDifficulty.SizeFactor(fish, grams);
         double fight = FishDifficulty.Energy(fish, grams) / 18.0;
         double seconds = wait + (auto ? 0 : fight);
-        double probability = auto ? AutoRate(fish, site, grams) : ManualRate(fish, site, options.SkillOffset, sizeFactor);
+        double probability = auto ? AutoRate(fish, Scene.From(content.SiteDefs[site]), grams) : ManualRate(fish, site, options.SkillOffset, sizeFactor);
         bool success = rng.NextDouble() < probability;
         double price = 0;
         if (success)

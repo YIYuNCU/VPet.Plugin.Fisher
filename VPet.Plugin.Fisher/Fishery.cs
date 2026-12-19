@@ -12,7 +12,7 @@ internal enum WeatherPref { None, Rain, Sun }
 internal record Species(int Index, string Name, int Min, int Max)
 {
     public string Id => Index.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-    public int Site => Index switch { < 10 => 0, < 20 => 1, _ => 2 };
+    public string SiteId => Index switch { < 10 => "lake", < 20 => "creek", _ => "coast" };
     public int Rank => (Index % 10) switch { < 3 => 0, < 5 => 1, < 7 => 2, 7 => 3, 8 => 4, _ => 5 };
     public int Energy => Rank switch { 0 => 50, 1 => 80, 2 => 120, 3 => 180, 4 => 260, _ => 400 };
     public double Reaction => Rank switch { 0 => 2.5, 1 => 2, 2 => 1.6, 3 => 1.3, 4 => 1, _ => .8 };
@@ -109,7 +109,6 @@ internal static class FishDifficulty
     public static double Energy(FishDef fish, int grams) => fish.Energy * SizeFactor(fish, grams);
     public static double BandFactor(FishDef fish, int grams) =>
         fish == null ? 1 : (double)fish.BandFactor / SizeFactor(fish, grams);
-    public static double AutoPenalty(FishDef fish, int site, int grams) => AutoPenalty(fish, Scene.At(site), grams);
     public static double AutoPenalty(FishDef fish, Scene scene, int grams)
     {
         if (fish == null || !fish.ModernAuto) return 0;
@@ -208,21 +207,40 @@ internal static class FishBehaviorMath
     static double Phase(double t, double period) { double u = t / period % 1; return u < 0 ? u + 1 : u; }
 }
 
-internal readonly record struct Waters(int Site, string Bait, int Weather, bool DawnOrDusk, bool HighTide, long Slot = 0)
+internal readonly record struct Waters(string SiteId, string Bait, int Weather, bool DawnOrDusk, bool HighTide, long Slot = 0)
 {
     public int Hour { get; init; } = 12;
     public SiteDef SiteDef { get; init; }
-    public static Waters At(int site, string bait, DateTime local)
+    internal static int WeatherSlotSeed(string siteId, int slot)
+    {
+        // Keep the three launch sites on their original slot*3+index weather streams.
+        int seed = siteId switch { "lake" => 0, "creek" => 1, "coast" => 2, _ => StableSiteSeed(siteId) };
+        return unchecked(slot * 3 + seed);
+    }
+    static int StableSiteSeed(string siteId)
+    {
+        // FNV-1a over the stable site ID; independent of list order, pack folders or process hash randomization.
+        uint hash = 2166136261;
+        foreach (char c in siteId ?? "")
+        {
+            hash ^= c;
+            hash *= 16777619;
+        }
+        int seed = (int)(hash & 0x3fffffff);
+        return seed < 3 ? seed + 3 : seed;
+    }
+    public static Waters At(string siteId, string bait, DateTime local)
     {
         int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
-        int roll = new Random(slot * 3 + site).Next(100);
+        int roll = new Random(WeatherSlotSeed(siteId, slot)).Next(100);
         int weather = roll switch { <35 => 0, <60 => 1, <80 => 2, <90 => 3, <97 => 4, _ => 5 };
-        return new(site,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, slot) { Hour = local.Hour };
+        return new(siteId,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, slot) { Hour = local.Hour };
     }
-    public static Waters At(ContentSnapshot data, int site, string bait, DateTime local)
+    public static Waters At(ContentSnapshot data, string siteId, string bait, DateTime local)
     {
-        var water = At(site, bait, local);
-        return data != null && site >= 0 && site < data.SiteDefs.Length ? water with { SiteDef = data.SiteDefs[site] } : water;
+        var water = At(siteId, bait, local);
+        var site = data?.SiteAt(siteId);
+        return site != null ? water with { SiteDef = site } : water;
     }
 
     public bool BossAllowed
@@ -241,11 +259,12 @@ internal readonly record struct Waters(int Site, string Bait, int Weather, bool 
                 if (!string.IsNullOrEmpty(rule.Bait) && Bait != rule.Bait) return false;
                 return true;
             }
-            return DawnOrDusk && (Site switch
+            return DawnOrDusk && (SiteId switch
             {
-                0 => Weather == 2 && Bait == ContentSnapshot.Nectar,
-                1 => Bait == ContentSnapshot.Worm,
-                _ => HighTide && Bait == ContentSnapshot.Shrimp
+                "lake" => Weather == 2 && Bait == ContentSnapshot.Nectar,
+                "creek" => Bait == ContentSnapshot.Worm,
+                "coast" => HighTide && Bait == ContentSnapshot.Shrimp,
+                _ => false
             });
         }
     }
