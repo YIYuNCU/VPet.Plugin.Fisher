@@ -14,7 +14,7 @@ const landingText=v=>({Shallow:labels&&labels['浅'],Mid:labels&&labels['中'],D
 function landingFromPower(p){return p<1/3?'Shallow':p<2/3?'Mid':'Deep'}
 function updateLandingDom(now){
  const state=game.state,held=game.held;
- const active=state==='Ready'?!!held:['Waiting','Bite','Fighting','NoBite'].includes(state);
+ const active=state==='Ready'&&!!held;
  let code=game.landing||'Shallow';
  if(state==='Ready')code=landingFromPower(held?Math.max(0,Math.min(1,(now-start)/1000)):0);
  const text=landingText(code),el=$('#landing');if(!el)return;

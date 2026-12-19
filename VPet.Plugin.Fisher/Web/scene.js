@@ -308,7 +308,7 @@ function draw(ms){
   cy=ty+tipDir[1]*len;
  }
  line('#264155bd',3,tx,ty,cx,cy,x,y-17);
- const showRing=!pose&&(game.state==='Ready'?game.held:['Waiting','Bite','Fighting','NoBite'].includes(game.state));
+ const showRing=!pose&&game.state==='Ready'&&!!game.held;
  if(showRing){
   pen.save();pen.strokeStyle='rgba(255,255,255,.9)';pen.lineWidth=3.5;pen.setLineDash([12,9]);
   pen.beginPath();pen.ellipse(landingX,landingY+8,42+3*Math.sin(t*4),14,0,0,Math.PI*2);pen.stroke();pen.setLineDash([]);

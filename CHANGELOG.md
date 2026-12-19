@@ -8,6 +8,7 @@
 - 新增 `tests/Smoke/RulesTests.cs`、`EconomyTests.cs`、`tests/Simulation/` 与 [0.7.0 验收记录](docs/0.7.0/RESULTS.md)、[模拟报告](docs/0.7.0/SIMULATION.md)。Release Rebuild 0 警告 0 错误；Smoke 全部通过；3,000,000 次主矩阵与 1000 新档玩家模拟完成（手动 14 组净收益全正，但自动/手动比最高 85.8%、11/14 组超过 40%，列为进入 0.7.1 前必须校准项）；JS 语法、`docs/0.3.2/check.py`、`test_lake.py` 17 项、`Check.exe` 编译通过（本轮未运行真实窗口 UI 测试）。
 - 本地包 `artifacts/build/Fisher-local-WebView2.zip` 112 文件、58,769,075 字节、DLL `0.7.0.0`、SHA-256 `2f50ccbaad6d6718fa82c32f26d27702794c5cf8ea399c7f8b24773883dfb36b`，解包扫描 5/5 DLL 无阻止项（保留文件读写/删除中风险提示）。未推送、未移动旧标签、未打 0.7.0 标签；真实宿主与 DPI/多模组/外部包视觉验收待补。
 - 2026-12-19 按用户要求部署 0.7.0 到 Steam VPet：在 HEAD `3e66106` 重新构建，Release Rebuild 0/0、Smoke 全通过、JS/schema 检查与打包扫描通过；归档 `artifacts/releases/Fisher-0.7.0-3e66106-WebView2.zip` 112 文件、58,769,062 字节、SHA-256 `5d4dac7ef4d5ab159e68830c4c7e1d1caad21189f6d243c2e3e1f43304094b85`，DLL `0.7.0+3e66106`、清单 `ver#700`；原 0.6.0 Steam 模组已备份，目标 112 文件逐项哈希一致，已重启 Steam VPet（PID 37392，Responding=True）。未部署 VPetMain，未对外发行；自动收益校准门槛仍未解决。
+- 2026-12-19 修复抛出竿后落点提示残留：`Web/game.js` 落点文字与 `Web/scene.js` 预测落点圈仅在手动 `Ready` 蓄力阶段显示，抛出后立即隐藏；不改规则/存档/自动逻辑。JS 语法、schema 检查、Release Rebuild 0/0、Smoke 全通过与打包扫描 112 文件通过；归档 `artifacts/releases/Fisher-0.7.0-1da45e6-landingfix-WebView2.zip`（58,769,045 字节，SHA-256 `954dfce158c3625ecfb20b67a15f58255aaddf48a50bfbd1d386d4813c576057`），原 Steam 模组已备份并覆盖部署，重启 Steam VPet（PID 39760，Responding=True）；未运行窗口 UI 测试。
 
 ## 0.6.0 · 内部地基（2026-12-17，内部里程碑，未发布，内部标签 `v0.6.0`）
 
