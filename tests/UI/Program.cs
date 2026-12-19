@@ -249,9 +249,9 @@ class Program
         await JS("menu.close();send('down')");await Task.Delay(500);await JS("send('up')");
         await Wait("game.state==='Waiting'");await Task.Delay(600);await Shot("casting");
         await Wait("game.state==='Bite'");await JS("send('down')");await Wait("game.state==='Fighting'");
+        await JS("window.reel=setInterval(()=>{if(game.state!=='Fighting')clearInterval(window.reel);else if(game.tension>54&&game.held)send('up');else if(game.tension<46&&!game.held)send('down')},25)");
         await Wait("game.edges.join(',')==='30.8,42,58,74' && $('#range').style.getPropertyValue('--d')==='74%'");
         await Shot("fight");
-        await JS("window.reel=setInterval(()=>{if(game.state!=='Fighting')clearInterval(window.reel);else if(game.tension>54&&game.held)send('up');else if(game.tension<46&&!game.held)send('down')},25)");
         await Wait("card.open",900);
         await JS("send('up');send('down');send('up')");
         await Wait($"game.state==='Caught' && game.result.id==='example.river:amber_dace' && info.count==={initial+1} && !info.unsaved && $('#card img').naturalWidth>0");
