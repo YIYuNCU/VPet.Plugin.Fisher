@@ -74,8 +74,9 @@ namespace VPet.Plugin.Fisher
             }
             foreach (var pack in data.Packs)
             {
-                var enabled = new CheckBox { Content = $"{pack.Name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate())} · {pack.Id} {pack.Version}",
-                    IsChecked = pack.Enabled, IsEnabled = !plugin.Store.Pending, Foreground=Foreground, Margin=new Thickness(0,6,0,6) };
+                string apiStatus = pack.Outdated ? " · 过时（禁止打开）" : pack.Status == "NeedsUpdate" ? " · 需要更新 Fisher" : "";
+                var enabled = new CheckBox { Content = $"{pack.Name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate())} · {pack.Id} {pack.Version} · API {pack.ApiVersion}{apiStatus}",
+                    IsChecked = pack.Enabled, IsEnabled = !plugin.Store.Pending && pack.Status == "Ok", Foreground=Foreground, Margin=new Thickness(0,6,0,6) };
                 enabled.Click += (_,_) =>
                 {
                     var ids = plugin.Set.DisabledPacks.Split(',',StringSplitOptions.RemoveEmptyEntries).ToHashSet();

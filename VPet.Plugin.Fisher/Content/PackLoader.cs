@@ -12,9 +12,11 @@ using System.Windows.Media.Imaging;
 
 namespace VPet.Plugin.Fisher;
 
-internal record Pack(string Folder, JsonElement Data, ImmutableDictionary<string, byte[]> Images)
+internal record Pack(string Folder, JsonElement Data, ImmutableDictionary<string, byte[]> Images,
+    int ApiMajor = 1, int ApiMinor = 0, bool Supported = true, string Status = "Ok")
 {
     public string Id => Data.GetProperty("id").GetString();
+    public string ApiVersion => $"{ApiMajor}.{ApiMinor}";
     public IEnumerable<JsonElement> Items(string key) => Data.TryGetProperty(key, out var list) ? list.EnumerateArray() : [];
 }
 
@@ -24,22 +26,55 @@ internal record PackScan(List<Pack> Packs, List<PackIssue> Issues);
 internal static class PackLoader
 {
     const int JsonLimit = 1 << 20, ImageLimit = 128 << 20;
+    public const int CurrentApiMajor = 1, CurrentApiMinor = 1;
     static JsonElement Schema;
-    static readonly string[] Kinds = ["fish", "rods", "baits", "animations"];
-    static JsonElement ReadSchema()
+    internal static readonly string[] Kinds = ["fish", "rods", "baits", "animations", "sites"];
+    static JsonElement ReadSchema(int major, int minor)
     {
         string directory=Path.GetDirectoryName(typeof(PackLoader).Assembly.Location);
-        var schema=Encoding.UTF8.GetString(Read(directory,"pack.schema.json",JsonLimit)).Replace("\r\n","\n");
-        if (Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(schema))) != "5D17D9798414FA38E5064B4F69913E9AD7930BD679971BB4FB3DD895B91D31CE")
+        string file = major == 1 && minor == 0 ? "pack.schema.json" : $"pack.schema.v{major}_{minor}.json";
+        string expected = (major, minor) switch
+        {
+            (1, 0) => "5D17D9798414FA38E5064B4F69913E9AD7930BD679971BB4FB3DD895B91D31CE",
+            (1, 1) => "CD044CFF905F94B6E41C4F55F9625BA58ED248EBF880B017DDD4E61151F73A02",
+            _ => null
+        };
+        if (expected == null) throw new InvalidDataException();
+        var schema=Encoding.UTF8.GetString(Read(directory,file,JsonLimit)).Replace("\r\n","\n");
+        if (Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(schema))) != expected)
             throw new InvalidDataException();
         return JsonSerializer.Deserialize<JsonElement>(schema);
+    }
+    static (int Major, int Minor) ReadVersion(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object) throw new FieldError("$", "请检查 JSON 格式。", "object");
+        bool hasVersion = data.TryGetProperty("apiVersion", out var versionElement);
+        bool hasLegacy = data.TryGetProperty("api", out var apiElement);
+        if (hasVersion)
+        {
+            if (hasLegacy) throw new FieldError("$.api", "不能同时填写 api 和 apiVersion。", "仅保留 apiVersion: b.c");
+            if (versionElement.ValueKind != JsonValueKind.String ||
+                !Regex.IsMatch(versionElement.GetString() ?? "", @"^[0-9]+\.[0-9]+$"))
+                throw new FieldError("$.apiVersion", "API 版本格式无效。", "b.c");
+            var parts = versionElement.GetString()!.Split('.');
+            if (!int.TryParse(parts[0], out int major) || !int.TryParse(parts[1], out int minor) || major < 0 || minor < 0)
+                throw new FieldError("$.apiVersion", "API 版本格式无效。", "b.c");
+            return (major, minor);
+        }
+        if (hasLegacy)
+        {
+            if (apiElement.ValueKind != JsonValueKind.Number || !apiElement.TryGetInt32(out int api) || api != 1)
+                throw new FieldError("$.api", "旧格式仅支持 api: 1。", "apiVersion: b.c");
+            return (1, 0);
+        }
+        throw new FieldError("$.apiVersion", "缺少 API 版本。", "apiVersion: b.c");
     }
 
     public static PackScan Scan(string root)
     {
         var result = new PackScan([], []);
         if (!Directory.Exists(root)) return result;
-        try { Schema=ReadSchema(); }
+        try { _ = ReadSchema(1, 0); _ = ReadSchema(1, 1); }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             result.Issues.Add(new("plugin", "pack.schema.json", "规格文件无效，请重新安装完整插件。"));
@@ -71,6 +106,24 @@ internal static class PackLoader
                     if (!sources.TryGetValue(declared.GetString(), out var folders)) sources[declared.GetString()] = folders = [];
                     folders.Add(folder);
                 }
+                var (apiMajor, apiMinor) = ReadVersion(data);
+                string status = apiMajor < CurrentApiMajor ? "Outdated"
+                    : apiMajor > CurrentApiMajor || (apiMajor == CurrentApiMajor && apiMinor > CurrentApiMinor) ? "NeedsUpdate"
+                    : "Ok";
+                if (status != "Ok")
+                {
+                    field = "$.id";
+                    if (!data.TryGetProperty("id", out var declaredId) || declaredId.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("缺少包 ID。");
+                    string unsupportedId = declaredId.GetString();
+                    if (unsupportedId.StartsWith("core.", StringComparison.Ordinal) || unsupportedId != folder)
+                        throw new InvalidDataException("请使用与目录同名的非保留包 ID。");
+                    string reason = status == "Outdated" ? "扩展包 API 版本过时，已禁止打开。" : "扩展包 API 版本高于当前插件，请更新 Fisher。";
+                    result.Issues.Add(new(folder, "$.apiVersion", reason, $"{apiMajor}.{apiMinor} / 支持 {CurrentApiMajor}.{CurrentApiMinor}"));
+                    result.Packs.Add(new Pack(folder, data, ImmutableDictionary<string, byte[]>.Empty, apiMajor, apiMinor, false, status));
+                    continue;
+                }
+                Schema = ReadSchema(apiMajor, apiMinor);
                 var images = ImmutableDictionary.CreateBuilder<string,byte[]>();
                 int left = ImageLimit;
                 void Image(string file, string jsonPath)
@@ -87,7 +140,7 @@ internal static class PackLoader
                 string id = data.GetProperty("id").GetString();
                 if (id.StartsWith("core.", StringComparison.Ordinal) || id != folder)
                     throw new InvalidDataException("请使用与目录同名的非保留包 ID。");
-                var pack = new Pack(folder, data, images.ToImmutable());
+                var pack = new Pack(folder, data, images.ToImmutable(), apiMajor, apiMinor, true, status);
                 var ids = new HashSet<string>();
                 foreach (var kind in Kinds)
                 {
@@ -195,7 +248,8 @@ internal static class PackLoader
             return;
         }
         string type = rule.TryGetProperty("type", out var declared) ? declared.GetString() : "string";
-        Require(value.ValueKind.ToString().ToLowerInvariant() == (type == "integer" ? "number" : type), type);
+        if (type == "boolean") Require(value.ValueKind is JsonValueKind.True or JsonValueKind.False, "boolean");
+        else Require(value.ValueKind.ToString().ToLowerInvariant() == (type == "integer" ? "number" : type), type);
         switch (type)
         {
             case "object":
@@ -229,6 +283,9 @@ internal static class PackLoader
                 Require(!s.Any(char.IsControl), "control characters");
                 if (rule.TryGetProperty("pattern", out var pattern)) Require(Regex.IsMatch(s, pattern.GetString(), RegexOptions.CultureInvariant), pattern.GetString());
                 if (definition == "png") image(s, path);
+                break;
+            case "boolean":
+                Require(value.ValueKind is JsonValueKind.True or JsonValueKind.False, "boolean");
                 break;
             default:
                 Require(value.TryGetDecimal(out var number) && double.IsFinite(value.GetDouble()), type);

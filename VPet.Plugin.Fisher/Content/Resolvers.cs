@@ -10,6 +10,7 @@ internal readonly record struct Scene(int Left, double Pull)
     {
         0 => new(18, 1.00), 1 => new(14, 1.12), 2 => new(10, 1.25), _ => throw new ArgumentOutOfRangeException(nameof(site))
     };
+    public static Scene From(SiteDef site) => new(site.LeftYellow, site.PullFactor);
 }
 internal readonly record struct Bands(double A, double B, double C, double D)
 {
@@ -97,8 +98,9 @@ internal static class BaitResolver
     public static Pool Resolve(ContentSnapshot snapshot, Waters water, bool automatic = false, Landing landing = Landing.Any)
     {
         var bait = snapshot.Baits.FirstOrDefault(b=>b.Id == water.Bait);
-        if (bait == null || water.Site is <0 or >2) return new(Fit.Invalid, []);
-        return Filter(snapshot.At(water.Site).Where(f=>f.Rank != 5 || (!automatic && water.BossAllowed)), bait, water, landing);
+        if (bait == null || water.Site < 0 || water.Site >= snapshot.SiteDefs.Length) return new(Fit.Invalid, []);
+        var bossId = water.SiteDef?.Boss?.FishId;
+        return Filter(snapshot.At(water.Site).Where(f=>f.Rank != 5 || (!automatic && water.BossAllowed && (bossId == null || f.Id == bossId))), bait, water, landing);
     }
     internal static Pool Filter(IEnumerable<FishDef> candidates, BaitDef bait, Waters? water = null, Landing landing = Landing.Any)
     {

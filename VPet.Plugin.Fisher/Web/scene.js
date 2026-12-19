@@ -231,7 +231,8 @@ function draw(ms){
  }
  const fight=state==='Fighting', waiting=['Bite','Waiting','Fighting','NoBite'].includes(state);
  const bend=fight?tension*.95:0;
- const offset=[-24,-12,-133][info.site];
+ const siteLayout=info.siteLayouts&&info.siteLayouts[info.site];
+ const offset=siteLayout?.petOffset??([-24,-12,-133][info.site]??0);
  let tx,ty,waterBaseX;
  const autoActive=typeof autoState!=='undefined'&&autoState.running;
  let choice=null;
@@ -244,7 +245,7 @@ function draw(ms){
  }
  const petImg=choice&&choice.frame&&choice.frame.img;
  if(petImg&&petImg.complete&&petImg.naturalWidth>0){
-  const [px,py]=(petPage.places&&petPage.places[info.site])||petPlaces[info.site]||petPlaces[0];
+  const [px,py]=(siteLayout&&siteLayout.petPlace)||(petPage.places&&petPage.places[info.site])||petPlaces[info.site]||petPlaces[0];
   const h=1024*petScale,fw=petImg.naturalWidth||1536,fh=petImg.naturalHeight||1024;
   const w=h*fw/fh;
   const feet=choice.frame.feet||petFeet;

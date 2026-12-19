@@ -63,7 +63,7 @@ internal sealed class SettlementService
             var updated = ModStorage.Update(j =>
             {
                 j.AutoDeviceDurability ??= ContentSnapshot.AutoDeviceMax;
-                JournalRules.SyncUnlocks(j, true);
+                JournalRules.SyncUnlocks(j, true, content?.Invoke());
                 return true;
             }, content?.Invoke(), Journal.SaveId);
             Journal = updated.Journal;
@@ -220,7 +220,7 @@ internal sealed class SettlementService
                 };
             }
             j.Experience += target.XpBase;
-            JournalRules.SyncUnlocks(j, Fixture);
+            JournalRules.SyncUnlocks(j, Fixture, content?.Invoke());
             if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
             AddTransaction(j, "catch", round.ToString(), 0, target.XpBase, target.SaveId);
             committed = fish;
@@ -363,7 +363,7 @@ internal sealed class SettlementService
                     };
                 }
                 j.Experience += target.XpBase;
-                JournalRules.SyncUnlocks(j, Fixture);
+                JournalRules.SyncUnlocks(j, Fixture, content?.Invoke());
                 AddTransaction(j, "auto_catch", roundKey, 0, target.XpBase, target.SaveId);
                 caught = item;
             }
@@ -428,7 +428,7 @@ internal sealed class SettlementService
         bool ok = Change(j =>
         {
             var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == id);
-            if (def == null || !def.Builtin || def.Price <= 0) throw new TradeRejectedException("钓竿无效");
+            if (def == null || !def.Purchasable || def.Price <= 0) throw new TradeRejectedException("钓竿无效");
             if (j.Rods.Any(r => r.Id == id)) throw new TradeRejectedException("已拥有该钓竿");
             if (j.Coins < def.Price) throw new TradeRejectedException("渔币不足");
             cost = def.Price;
@@ -448,7 +448,7 @@ internal sealed class SettlementService
         {
             var data = content?.Invoke();
             var def = data?.Baits.FirstOrDefault(b => b.Id == id);
-            if (def == null || def.Price <= 0) throw new TradeRejectedException("鱼饵无效");
+            if (def == null || !def.Purchasable || def.Price <= 0) throw new TradeRejectedException("鱼饵无效");
             if (j.Coins < def.Price) throw new TradeRejectedException("渔币不足");
             cost = def.Price;
             j.Coins -= cost;
@@ -460,20 +460,22 @@ internal sealed class SettlementService
         return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public TradeResult ClaimBread()
+    public TradeResult ClaimBread() => ClaimFreeBait(ContentSnapshot.Bread);
+
+    public TradeResult ClaimFreeBait(string id)
     {
         string error = "";
         long amount = 0;
         bool ok = Change(j =>
         {
-            var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == ContentSnapshot.Bread);
-            int uses = j.BaitUses.TryGetValue(ContentSnapshot.Bread, out var u) ? u : 0;
+            var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == id);
+            int uses = j.BaitUses.TryGetValue(id, out var u) ? u : 0;
             if (!(def?.FreeRefill ?? false)) throw new TradeRejectedException("鱼饵无效");
-            if (uses > 0) throw new TradeRejectedException("面包屑还有剩余");
+            if (uses > 0) throw new TradeRejectedException(id == ContentSnapshot.Bread ? "面包屑还有剩余" : "鱼饵还有剩余");
             if (j.ActiveRound != null) throw new TradeRejectedException("正在钓鱼");
             amount = def.UsesPerPortion;
-            j.BaitUses[ContentSnapshot.Bread] = def.UsesPerPortion;
-            AddTransaction(j, "claim_bread", "", 0, 0, "");
+            j.BaitUses[id] = def.UsesPerPortion;
+            AddTransaction(j, id == ContentSnapshot.Bread ? "claim_bread" : "claim_bait", "", 0, 0, "");
             return true;
         }, false, code => error = code);
         return new(ok, ok ? amount : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
@@ -517,6 +519,160 @@ internal sealed class SettlementService
             return true;
         }, false, code => error = code);
         return new(ok, cost, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult AddFish(Guid id, FishDef def, int grams, bool shiny, FishOrigin origin, bool? locked)
+    {
+        if (id == Guid.Empty || def == null) return new(false, 0, "参数无效");
+        if (grams < def.Min || grams > def.Max) return new(false, 0, "克重超出范围");
+        string error = "";
+        long price = 0;
+        bool ok = Change(j =>
+        {
+            var existing = j.Inventory.FirstOrDefault(f => f.Id == id);
+            if (existing != null)
+            {
+                if (existing.SpeciesId != def.SaveId || existing.Grams != grams)
+                    throw new TradeRejectedException("鱼篓记录 ID 冲突");
+                price = existing.PriceAtCatch;
+                return true;
+            }
+            if (j.Full) throw new JournalFullException();
+            var prior = j.Entry(def.SaveId);
+            bool first = prior == null;
+            bool record = first || grams > prior.MaxGrams;
+            var caughtAt = DateTimeOffset.Now;
+            price = Economy.Price(def, grams, shiny, origin);
+            var fish = new FishInstance(id, def.SaveId, grams, caughtAt, shiny, origin, FishLocation.FishBag, false, price);
+            fish = fish with { Locked = locked ?? JournalRules.DefaultLocked(def.Rank, fish, first, record) };
+            j.Inventory.Add(fish);
+            var index = j.Codex.FindIndex(c => c.SpeciesId == fish.SpeciesId);
+            if (index < 0) j.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt, fish.Shiny ? 1 : 0));
+            else
+            {
+                var entry = j.Codex[index];
+                j.Codex[index] = entry with
+                {
+                    Count = entry.Count + 1,
+                    MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
+                    FirstCaughtAt = fish.CaughtAt < entry.FirstCaughtAt ? fish.CaughtAt : entry.FirstCaughtAt,
+                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
+                };
+            }
+            AddTransaction(j, "ext_add_fish", id.ToString(), 0, 0, fish.SpeciesId);
+            return true;
+        }, false, code => error = code);
+        return new(ok, ok ? price : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult RemoveFish(Guid id, bool allowLocked = false)
+    {
+        string error = "";
+        bool ok = Change(j =>
+        {
+            int index = j.Inventory.FindIndex(f => f.Id == id);
+            if (index < 0) throw new TradeRejectedException("鱼没有找到");
+            var fish = j.Inventory[index];
+            if (fish.Locked && !allowLocked) throw new TradeRejectedException("锁定的鱼不能移除");
+            j.Inventory.RemoveAt(index);
+            AddTransaction(j, "ext_remove_fish", id.ToString(), 0, 0, fish.SpeciesId);
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult GrantRod(string rodId, int? durability = null)
+    {
+        string error = "";
+        bool ok = Change(j =>
+        {
+            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == rodId);
+            if (def == null) throw new TradeRejectedException("钓竿无效");
+            if (j.Rods.Any(r => r.Id == rodId)) throw new TradeRejectedException("已拥有该钓竿");
+            int value = durability ?? def.MaxDurability;
+            if (value < 0 || value > def.MaxDurability) throw new TradeRejectedException("耐久超出范围");
+            j.Rods.Add(new RodState(rodId, value));
+            AddTransaction(j, "ext_grant_rod", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult RevokeRod(string rodId)
+    {
+        string error = "";
+        bool ok = Change(j =>
+        {
+            int index = j.Rods.FindIndex(r => r.Id == rodId);
+            if (index < 0) throw new TradeRejectedException("未拥有该钓竿");
+            j.Rods.RemoveAt(index);
+            AddTransaction(j, "ext_revoke_rod", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult SetRodDurability(string rodId, int durability)
+    {
+        string error = "";
+        bool ok = Change(j =>
+        {
+            int index = j.Rods.FindIndex(r => r.Id == rodId);
+            if (index < 0) throw new TradeRejectedException("未拥有该钓竿");
+            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == rodId);
+            if (durability < 0 || durability > (def?.MaxDurability ?? 1_000_000))
+                throw new TradeRejectedException("耐久超出范围");
+            j.Rods[index] = new RodState(rodId, durability);
+            AddTransaction(j, "ext_set_rod_durability", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult SetBaitUses(string baitId, int uses)
+    {
+        if (uses < 0 || uses > 1_000_000_000) return new(false, 0, "余量超出范围");
+        string error = "";
+        bool ok = Change(j =>
+        {
+            var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == baitId);
+            if (def == null) throw new TradeRejectedException("鱼饵无效");
+            if (uses == 0) j.BaitUses.Remove(baitId); else j.BaitUses[baitId] = uses;
+            AddTransaction(j, "ext_set_bait_uses", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult AddBaitUses(string baitId, int delta)
+    {
+        if (delta == 0) return SetBaitUses(baitId, Journal?.BaitUses.TryGetValue(baitId, out var cur) == true ? cur : 0);
+        string error = "";
+        bool ok = Change(j =>
+        {
+            var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == baitId);
+            if (def == null) throw new TradeRejectedException("鱼饵无效");
+            long current = j.BaitUses.TryGetValue(baitId, out var uses) ? uses : 0;
+            long next = current + delta;
+            if (next < 0 || next > 1_000_000_000) throw new TradeRejectedException("余量超出范围");
+            if (next == 0) j.BaitUses.Remove(baitId); else j.BaitUses[baitId] = (int)next;
+            AddTransaction(j, "ext_add_bait_uses", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult SetDeviceDurability(int? durability)
+    {
+        if (durability is < 0 or > 1_000_000) return new(false, 0, "耐久超出范围");
+        string error = "";
+        bool ok = Change(j =>
+        {
+            j.AutoDeviceDurability = durability;
+            AddTransaction(j, "ext_set_device_durability", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
     public bool Recover(string source)

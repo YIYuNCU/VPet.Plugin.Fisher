@@ -1,0 +1,196 @@
+using System;
+using System.IO;
+using System.Linq;
+using VPet.Plugin.Fisher;
+using VPet_Simulator.Windows.Interface;
+
+internal static class ExtensionTests
+{
+    static void R(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+    static DirectoryInfo Temp(string name) => Directory.CreateTempSubdirectory("fisher-" + name + "-");
+
+    static PackScan ScanWith(string apiVersion, string folderName)
+    {
+        var root = Temp("version");
+        try
+        {
+            var folder = root.CreateSubdirectory(folderName);
+            var assetDir = Directory.CreateDirectory(Path.Combine(folder.FullName, "assets", "fish"));
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "sample.png"), Path.Combine(assetDir.FullName, "f.png"));
+            string json = """
+                {"apiVersion":"__API__","id":"__ID__","version":"1.0.0",
+                 "name":{"zh-Hans":"版本测试"},"fish":[
+                  {"id":"f","name":{"zh-Hans":"测试鱼"},"image":"assets/fish/f.png","sites":["lake"],
+                   "rank":"common","weight":1,"grams":[100,500],"energy":50,"reactionSeconds":2,
+                   "bandFactor":1,"pullSpeed":5,"baseWaitSeconds":8,"baitRates":{}}]}
+                """.Replace("__API__", apiVersion).Replace("__ID__", folderName);
+            File.WriteAllText(Path.Combine(folder.FullName, "pack.json"), json);
+            return PackLoader.Scan(root.FullName);
+        }
+        finally { root.Delete(true); }
+    }
+
+    public static void Packs()
+    {
+        var outdated = ScanWith("0.9", "old.pack");
+        R(outdated.Packs.Single().Status == "Outdated", "Outdated version parse");
+        R(outdated.Packs.Single() is { Supported: false, Status: "Outdated" } &&
+            outdated.Issues.Any(i => i.Path == "$.apiVersion" && i.Reason.Contains("过时")), "Outdated pack blocked");
+        var future = ScanWith("1.2", "future.pack");
+        R(future.Packs.Single() is { Supported: false, Status: "NeedsUpdate" }, "Future minor blocked");
+        var malformed = ScanWith("1", "bad.pack");
+        R(malformed.Packs.Count == 0 && malformed.Issues.Any(i => i.Path == "$.apiVersion"), "Malformed version rejected");
+        R(ScanWith("1.1", "good.pack").Packs.Single() is { Supported: true, Status: "Ok", ApiVersion: "1.1" }, "1.1 accepted");
+
+        var root = Temp("api11");
+        try
+        {
+            var packDir = root.CreateSubdirectory("extension.pond");
+            foreach (var rel in new[] { "assets/fish/pond.png", "assets/fish/king.png", "assets/fish/other.png", "assets/site/pond.png", "assets/rod/reed.png", "assets/bait/lure.png" })
+            {
+                string path = Path.Combine(packDir.FullName, rel.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "sample.png"), path);
+            }
+            File.WriteAllText(Path.Combine(packDir.FullName, "pack.json"), """
+                {
+                  "apiVersion": "1.1",
+                  "id": "extension.pond",
+                  "version": "1.2.0",
+                  "name": { "zh-Hans": "扩展池塘" },
+                  "sites": [{
+                    "id": "pond", "name": { "zh-Hans": "测试池塘" }, "image": "assets/site/pond.png",
+                    "leftYellow": 20, "pullFactor": 1.05, "unlockLevel": 2,
+                    "allowedGroups": ["pond_a"], "petPlace": [300, 700], "petOffset": -20, "showTide": true,
+                    "boss": { "fishId": "extension.pond:pond_king", "time": "dawn_dusk", "weather": "rain", "tide": "high", "bait": "core:bread" }
+                  }],
+                  "fish": [
+                    { "id": "pond_fish", "name": { "zh-Hans": "池鱼" }, "image": "assets/fish/pond.png",
+                      "sites": ["extension.pond:pond"], "rank": "common", "group": "pond_a",
+                      "weight": 1, "grams": [100, 1000], "energy": 50, "reactionSeconds": 2.5,
+                      "bandFactor": 1.0, "pullSpeed": 5, "baseWaitSeconds": 8, "baitRates": { "core:bread": 1.0 },
+                      "behavior": "gentle", "period": 4.0, "amplitude": 0.1, "wear": 2, "star": 2,
+                      "landingPref": "shallow", "timePref": "dawn", "weatherPref": "rain",
+                      "preferredBait": "core:bread", "priceBase": 20, "xpBase": 15,
+                      "weightDifficulty": { "min": 0.8, "max": 1.2 }
+                    },
+                    { "id": "pond_king", "name": { "zh-Hans": "池王" }, "image": "assets/fish/king.png",
+                      "sites": ["extension.pond:pond"], "rank": "king", "group": "pond_a",
+                      "weight": 1, "grams": [1000, 3000], "energy": 100, "reactionSeconds": 1.0,
+                      "bandFactor": 0.8, "pullSpeed": 8, "baseWaitSeconds": 8, "baitRates": { "core:bread": 1.0 },
+                      "behavior": "king", "period": 3.0, "amplitude": 0.4, "wear": 3, "star": 5
+                    },
+                    { "id": "pond_other", "name": { "zh-Hans": "别组鱼" }, "image": "assets/fish/other.png",
+                      "sites": ["extension.pond:pond"], "rank": "common", "group": "pond_b",
+                      "weight": 1, "grams": [100, 500], "energy": 50, "reactionSeconds": 2,
+                      "bandFactor": 1.0, "pullSpeed": 4, "baseWaitSeconds": 8, "baitRates": { "core:bread": 1.0 }
+                    }
+                  ],
+                  "rods": [{ "id": "reed", "name": { "zh-Hans": "扩展竿" }, "icon": "assets/rod/reed.png",
+                    "yellowRight": 18, "maxDurability": 150, "repairPrice": 50, "price": 500, "purchasable": true }],
+                  "baits": [{ "id": "lure", "name": { "zh-Hans": "扩展饵" }, "icon": "assets/bait/lure.png",
+                    "defaultRate": 0, "fishRates": { "extension.pond:pond_fish": 1.5 },
+                    "usesPerPortion": 12, "price": 77, "purchasable": true, "freeRefill": false }]
+                }
+                """);
+            var scan = PackLoader.Scan(root.FullName);
+            R(scan.Issues.Count == 0, "API 1.1 pack invalid: " + string.Join(";", scan.Issues.Select(i => i.Path + ":" + i.Reason)));
+            var content = new ContentSnapshot(scan);
+            R(content.SiteDefs.Length == 4 && content.SiteIds[3] == "extension.pond:pond" &&
+                content.SiteDefs[3].LeftYellow == 20 && Math.Abs(content.SiteDefs[3].PullFactor - 1.05) < 1e-9 &&
+                content.SiteDefs[3].AllowedGroups.SequenceEqual(["pond_a"]) && content.SiteDefs[3].ShowTide,
+                "External site");
+            R(content.OpenImage(content.SiteDefs[3].Image) != null, "External site image resource");
+            var pondFish = content.Fish.Single(f => f.Id == "extension.pond:pond_fish");
+            R(pondFish.Group == "pond_a" && pondFish.Behavior == FishBehavior.Gentle && pondFish.Wear == 2 &&
+                pondFish.Star == 2 && pondFish.LandingPref == Landing.Shallow && pondFish.TimePref == TimePref.Dawn &&
+                pondFish.WeatherPref == WeatherPref.Rain && pondFish.PriceBase == 20 && pondFish.XpBase == 15 &&
+                Math.Abs(pondFish.WeightMin - .8) < 1e-9 && Math.Abs(pondFish.WeightMax - 1.2) < 1e-9 &&
+                pondFish.ModernAuto, "External fish fields");
+            var pondAt = content.At(3).Select(f => f.SaveId).OrderBy(x => x).ToArray();
+            R(pondAt.SequenceEqual(["extension.pond:pond_fish", "extension.pond:pond_king"]),
+                "Site group filter: " + string.Join(",", pondAt));
+            var bait = content.Baits.Single(b => b.Id == "extension.pond:lure");
+            var rod = content.Rods.Single(r => r.Id == "extension.pond:reed");
+            R(bait.UsesPerPortion == 12 && bait.Price == 77 && bait.Purchasable &&
+                rod.MaxDurability == 150 && rod.RepairPrice == 50 && rod.Price == 500 && rod.Purchasable,
+                "External rod/bait economy fields");
+            var water = new Waters(3, ContentSnapshot.Bread, 2, true, true) { Hour = 6, SiteDef = content.SiteAt(3) };
+            R(water.BossAllowed && BaitResolver.Resolve(content, water).Matches.Any(m => m.Fish.Rank == 5) &&
+                !BaitResolver.Resolve(content, water, automatic: true).Matches.Any(m => m.Fish.Rank == 5),
+                "External site boss condition");
+            var journal = new Journal { Experience = 67 };
+            R(JournalRules.SyncUnlocks(journal, false, content) && journal.UnlockedSites.Contains("extension.pond:pond") &&
+                JournalRules.IsSiteUnlocked(journal, 3, false, content) && JournalRules.ValidSiteId("extension.pond:pond"),
+                "External site unlock and save id");
+        }
+        finally { root.Delete(true); }
+        Console.WriteLine("PASS API 1.1 sites, fish fields, group filter, rod/bait economy and version gate");
+    }
+
+    public static void CodeApi()
+    {
+        var root = Temp("codeapi");
+        try
+        {
+            ExtensionValue.Current = root.CreateSubdirectory("store");
+            ModStorage.Save(new Journal
+            {
+                Coins = 1000,
+                Rods = [new(ContentSnapshot.Bamboo, 60)],
+                AutoDeviceDurability = 120,
+                BaitUses = new() { [ContentSnapshot.Bread] = 30, [ContentSnapshot.Worm] = 10 }
+            });
+            var store = new ContentStore();
+            var pet = new PetStatus(new object(), "");
+            var session = new FishingSession(store, () => pet, new Random(1), () => 0, () => false);
+            bool writes = false;
+            var api = new FisherExtensionApi(session, store, () => true, () => writes, action => action());
+            FisherApi.Register(api);
+            R(FisherApi.TryGet(out var current) && ReferenceEquals(current, api) && api.ApiVersion == "1.0" &&
+                api.Info.CanWrite == false, "Code API registration and version");
+            R(api.GetContent().Fish.Count == 30 && api.GetContent().Sites.Count == 3, "Code API content read");
+            var state = api.GetState();
+            R(state.Rods.Any(r => r.Id == ContentSnapshot.Bamboo && r.Owned && r.Durability == 60) &&
+                state.Baits.Any(b => b.Id == ContentSnapshot.Bread && b.Uses == 30) && state.Coins == 1000,
+                "Code API state read");
+            var fishId = Guid.NewGuid();
+            var denied = api.AddFish(new ExtensionAddFishRequest(fishId, "01", 500));
+            R(!denied.Ok && denied.Error.Contains("配置"), "Write disabled by default");
+            writes = true;
+            var added = api.AddFish(new ExtensionAddFishRequest(fishId, "01", 500, true, FishOrigin.Manual));
+            R(added.Ok && added.FishId == fishId && added.Amount > 0, "Code API add fish");
+            var afterAdd = api.GetState();
+            R(afterAdd.Inventory.Any(f => f.Id == fishId && f.SpeciesId == "01" && f.Locked) &&
+                afterAdd.Codex.Single(c => c.SpeciesId == "01").Count == 1, "Code API add fish/codex");
+            R(api.AddFish(new ExtensionAddFishRequest(fishId, "01", 500, true, FishOrigin.Manual)).Ok &&
+                api.GetState().Inventory.Count(f => f.Id == fishId) == 1, "Code API add fish idempotent");
+            R(!api.AddFish(new ExtensionAddFishRequest(Guid.NewGuid(), "01", 999999)).Ok, "Code API gram validation");
+            R(!api.RemoveFish(fishId).Ok && api.RemoveFish(fishId, true).Ok &&
+                !api.GetState().Inventory.Any(f => f.Id == fishId) && api.GetState().Codex.Any(c => c.SpeciesId == "01"),
+                "Code API remove fish and preserve codex");
+            R(api.SetFishLocked(Guid.NewGuid(), true).Ok == false, "Code API missing fish rejected");
+            R(api.GrantRod(ContentSnapshot.WoodRod, 50).Ok && !api.GrantRod(ContentSnapshot.WoodRod).Ok &&
+                api.SetRodDurability(ContentSnapshot.WoodRod, 25).Ok &&
+                api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Durability == 25, "Code API rod grant/durability");
+            var repair = api.RepairRod(ContentSnapshot.WoodRod);
+            R(repair.Ok && repair.Amount == 15 &&
+                api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Durability == 100, "Code API rod repair");
+            R(api.RevokeRod(ContentSnapshot.WoodRod).Ok && !api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Owned,
+                "Code API rod revoke");
+            R(api.SetBaitUses(ContentSnapshot.Worm, 5).Ok && api.AddBaitUses(ContentSnapshot.Worm, -2).Ok &&
+                api.GetState().Baits.Single(b => b.Id == ContentSnapshot.Worm).Uses == 3 &&
+                !api.SetBaitUses(ContentSnapshot.Worm, -1).Ok, "Code API bait uses");
+            R(api.SetDeviceDurability(30).Ok && api.GetState().AutoDeviceDurability == 30 &&
+                api.SetDeviceDurability(null).Ok && api.GetState().AutoDeviceDurability == null, "Code API device durability");
+            api.Dispose();
+            FisherApi.Unregister(api);
+            R(!api.IsAvailable && !FisherApi.TryGet(out _), "Code API disposal");
+        }
+        finally { root.Delete(true); }
+        Console.WriteLine("PASS public code extension API read/write, validation, idempotency and write gate");
+    }
+}

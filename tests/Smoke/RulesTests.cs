@@ -105,11 +105,16 @@ internal static class RulesTests
         var heavyBands = BandResolver.Resolve(Scene.At(0), content.Rods[0], weighted, weighted.Max);
         R(heavyBands.A > lightBands.A && heavyBands.B > lightBands.B &&
             heavyBands.C < lightBands.C && heavyBands.D < lightBands.D, "Heavier fish narrows bands");
-        var externalFish = weighted with { Builtin = false };
+        var externalFish = weighted with { Builtin = false, WeightMin = 1, WeightMax = 1, ModernAuto = false };
         R(Near(FishDifficulty.SizeFactor(externalFish, externalFish.Max), 1.0) &&
             Near(FishDifficulty.AutoPenalty(externalFish, 0, externalFish.Max), 0.0) &&
             FishDifficulty.Energy(externalFish, externalFish.Max) == externalFish.Energy &&
-            FishDifficulty.Pull(externalFish, externalFish.Max) == externalFish.PullSpeed, "External fish weight compatibility");
+            FishDifficulty.Pull(externalFish, externalFish.Max) == externalFish.PullSpeed, "External API1 fish weight compatibility");
+        var modernExternal = weighted with { Builtin = false };
+        R(Near(FishDifficulty.SizeFactor(modernExternal, modernExternal.Min), .90) &&
+            Near(FishDifficulty.SizeFactor(modernExternal, modernExternal.Max), 1.10) &&
+            FishDifficulty.AutoPenalty(modernExternal, 0, modernExternal.Max) > FishDifficulty.AutoPenalty(modernExternal, 0, modernExternal.Min),
+            "External API1.1 weight rules");
 
         // Explicit zero never falls back to default rate and cannot be revived by pity.
         var zeroFish = content.Fish.First(f => f.SaveId == "01") with { BaitRates = ImmutableDictionary<string,double>.Empty };

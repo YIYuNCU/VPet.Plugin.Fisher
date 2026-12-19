@@ -29,5 +29,12 @@ namespace VPet.Plugin.Fisher
             get => GetBool("Enabled");
             set => SetBool("Enabled", value);
         }
+
+        // Code extensions are read-only by default; writes require explicit plugin configuration.
+        public bool AllowExtensionWrites
+        {
+            get => GetBool("AllowExtensionWrites");
+            set => SetBool("AllowExtensionWrites", value);
+        }
     }
 }

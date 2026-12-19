@@ -2,6 +2,7 @@
   <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>Exe</OutputType><RollForward>Major</RollForward></PropertyGroup>
   <ItemGroup>
     <None Include="../../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../docs/0.3.2/example/pack.json" Link="pack.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../VPet.Plugin.Fisher/Art/Fish/00.png" Link="sample.png" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../VPet.Plugin.Fisher/Content/*.cs" Link="Content/%(Filename)%(Extension)" />
@@ -12,6 +13,7 @@
     <Compile Include="../../VPet.Plugin.Fisher/ModStorage.cs" Link="ModStorage.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/FishingSession.cs" Link="FishingSession.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/SettlementService.cs" Link="SettlementService.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/ExtensionApi.cs" Link="ExtensionApi.cs"/>
     <None Include="../../VPet.Plugin.Fisher/Fish.psv" Link="Fish.psv" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

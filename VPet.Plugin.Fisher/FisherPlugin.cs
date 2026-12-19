@@ -18,6 +18,8 @@ public class FisherPlugin : MainPlugin
     private MenuItem stop;
     private FishingSession session;
     private DesktopActionPlayer desktop;
+    private FisherExtensionApi extensionApi;
+    private bool ended;
 
     // The referenced interface predates PetActivity. Main.State is also the host's source for it.
     PetStatus ReadPet()
@@ -83,6 +85,11 @@ public class FisherPlugin : MainPlugin
         session.Changed += UpdateMenu;
         session.Changed += () => desktop?.OnSession(session);
         session.RareCaught += NotifyRare;
+        ended = false;
+        extensionApi?.Dispose();
+        extensionApi = new FisherExtensionApi(session, Store, () => !ended && Set.Enabled,
+            () => Set.AllowExtensionWrites, action => MW.Dispatcher.Invoke(action));
+        FisherApi.Register(extensionApi);
         Refresh();
     }
 
@@ -138,6 +145,13 @@ public class FisherPlugin : MainPlugin
 
     public override void EndGame() => MW.Dispatcher.Invoke(() =>
     {
+        ended = true;
+        if (extensionApi != null)
+        {
+            FisherApi.Unregister(extensionApi);
+            extensionApi.Dispose();
+            extensionApi = null;
+        }
         session?.Stop();
         if (session != null)
         {

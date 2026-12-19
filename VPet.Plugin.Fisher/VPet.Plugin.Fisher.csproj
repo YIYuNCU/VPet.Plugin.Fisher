@@ -11,6 +11,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Check" />
     <Content Include="../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <Content Include="Web\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Web\Pet\**\*" Link="Web\Pet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -35,7 +36,7 @@
     </PropertyGroup>
     <Message Text="Copying plugin to $(PluginDir)" Importance="high" />
     <MakeDir Directories="$(PluginDir)" />
-    <Copy SourceFiles="$(TargetDir)pack.schema.json" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)pack.schema.json;$(TargetDir)pack.schema.v1_1.json" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(PluginDll)" OverWriteReadOnlyFiles="true" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFiles="$(PluginPdb)" OverWriteReadOnlyFiles="true" Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" />
     <ItemGroup>

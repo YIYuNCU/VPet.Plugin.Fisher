@@ -29,6 +29,8 @@ internal sealed class FishingSession
     string rod = ContentSnapshot.Bamboo;
     public FishingRound Manual { get; private set; } = new();
     public Journal Journal => settlement.Journal;
+    internal SettlementService Settlement => settlement;
+    internal void NotifyChanged() => Changed?.Invoke();
     public bool Unsaved => settlement.Error || manualLost;
     public bool ReadOnly => settlement.ReadOnly;
     public string JournalIssue => settlement.Issue;
@@ -71,7 +73,7 @@ internal sealed class FishingSession
     bool SameSave(PetStatus pet) => pet != null && owner != null &&
         ReferenceEquals(pet.Save, owner.Save) && pet.Prefix == owner.Prefix;
 
-    public bool SiteUnlocked(int site) => JournalRules.IsSiteUnlocked(settlement.Journal, site, fixture());
+    public bool SiteUnlocked(int site) => JournalRules.IsSiteUnlocked(settlement.Journal, site, fixture(), store.Current);
 
     public int BaitUses(string baitId)
     {
@@ -94,7 +96,7 @@ internal sealed class FishingSession
     {
         var def = store.Current.Rods.FirstOrDefault(r => r.Id == rodId);
         if (def == null) return false;
-        if (def.Builtin) return settlement.Journal.Rods.Any(r => r.Id == rodId && r.Durability > 0);
+        if (def.Builtin || def.Purchasable) return settlement.Journal.Rods.Any(r => r.Id == rodId && r.Durability > 0);
         return RodDurability(rodId) > 0;
     }
 
@@ -102,7 +104,7 @@ internal sealed class FishingSession
     {
         var def = store.Current.Rods.FirstOrDefault(r => r.Id == rodId);
         if (def == null) return false;
-        return def.Builtin ? settlement.Journal.Rods.Any(r => r.Id == rodId) : true;
+        return def.Builtin || def.Purchasable ? settlement.Journal.Rods.Any(r => r.Id == rodId) : true;
     }
 
     public (int Min, int Max) AutoRoundsPreview(string rodId, string baitId)
@@ -194,10 +196,12 @@ internal sealed class FishingSession
         return result;
     }
 
-    public TradeResult ClaimBread()
+    public TradeResult ClaimBread() => ClaimFreeBait(ContentSnapshot.Bread);
+
+    public TradeResult ClaimFreeBait(string baitId)
     {
         if ((Running && Pause == PauseReason.None) || Manual.Active) return new TradeResult(false, 0, "正在钓鱼");
-        var result = settlement.ClaimBread();
+        var result = settlement.ClaimFreeBait(baitId);
         Changed?.Invoke();
         return result;
     }
@@ -332,7 +336,7 @@ internal sealed class FishingSession
     {
         var reason = Check();
         if (reason != PauseReason.None) { Suspend(reason); return; }
-        var pool = BaitResolver.Resolve(store.Current, Waters.At(Site,bait,DateTime.Now), automatic:true);
+        var pool = BaitResolver.Resolve(store.Current, Waters.At(store.Current, Site, bait, DateTime.Now), automatic:true);
         if (!pool.CanStart)
         {
             Suspend(pool.Fit switch { Fit.Empty => PauseReason.Empty, Fit.Refused => PauseReason.Refused, _ => PauseReason.Invalid });
@@ -374,8 +378,8 @@ internal sealed class FishingSession
 
     double AutoSuccess(FishDef target, int grams)
     {
-        if (!target.Builtin) return Success[target.Rank];
-        return Math.Clamp(Success[target.Rank] - FishDifficulty.AutoPenalty(target, Site, grams), 5, 95);
+        if (!target.Builtin && !target.ModernAuto) return Success[target.Rank];
+        return Math.Clamp(Success[target.Rank] - FishDifficulty.AutoPenalty(target, Scene.From(store.Current.SiteAt(Site)), grams), 5, 95);
     }
 
     void Complete(double current)

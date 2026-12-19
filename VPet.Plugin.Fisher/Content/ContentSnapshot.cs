@@ -24,6 +24,7 @@ internal record FishDef(string Id, LocalName Name, string Image, ImmutableArray<
 {
     public string SaveId => Id.StartsWith("core:", StringComparison.Ordinal) ? Id[5..] : Id;
     public bool Builtin { get; init; }
+    public string Group { get; init; } = "default";
     public FishBehavior Behavior { get; init; } = FishBehavior.Legacy;
     public double Period { get; init; } = 2;
     public double Amplitude { get; init; } = .25;
@@ -36,6 +37,9 @@ internal record FishDef(string Id, LocalName Name, string Image, ImmutableArray<
     public WeatherPref WeatherPref { get; init; } = WeatherPref.None;
     public int PriceBase { get; init; } = 8;
     public int XpBase { get; init; } = 5;
+    public double WeightMin { get; init; } = 1;
+    public double WeightMax { get; init; } = 1;
+    public bool ModernAuto { get; init; }
     public double ActiveWeight(Waters water)
     {
         // Kings use their hard encounter conditions and never receive landing/environment weights.
@@ -70,6 +74,8 @@ internal record RodDef(string Id, LocalName Name, string Icon, int YellowRight)
     public int MaxDurability { get; init; } = 100;
     public int RepairPrice { get; init; } = 20;
     public int Price { get; init; } = 0;
+    public bool Purchasable { get; init; }
+    public int MaxWear { get; init; } = 3;
 }
 internal record BaitDef(string Id, LocalName Name, string Icon, double DefaultRate, ImmutableDictionary<string,double> FishRates)
 {
@@ -77,17 +83,29 @@ internal record BaitDef(string Id, LocalName Name, string Icon, double DefaultRa
     public int UsesPerPortion { get; init; } = 20;
     public int Price { get; init; } = 40;
     public bool FreeRefill { get; init; }
+    public bool Purchasable { get; init; } = true;
+}
+internal record BossRule(string FishId, bool DawnDusk, WeatherPref Weather, int? ExactWeather, TidePref Tide, string Bait);
+internal record SiteDef(string Id, LocalName Name, string Image, int LeftYellow, double PullFactor,
+    int UnlockLevel, string RequiresChapter, ImmutableArray<string> AllowedGroups,
+    int PetPlaceX, int PetPlaceY, int PetOffset, bool ShowTide, BossRule Boss)
+{
+    public bool Builtin { get; init; }
 }
 internal record AnimationDef(string Id, string PetId, JsonElement Actions, ImmutableDictionary<string,string> Resources);
-internal record PackInfo(string Id, LocalName Name, string Version, bool Enabled);
+internal record PackInfo(string Id, LocalName Name, string Version, bool Enabled,
+    string ApiVersion = "1.0", string Status = "Ok", bool Outdated = false);
 
 internal sealed class ContentSnapshot
 {
     public const string Bamboo = "core:bamboo", Bread = "core:bread", Worm = "core:worm", Nectar = "core:nectar", Corn = "core:corn", Shrimp = "core:shrimp";
     public const string WoodRod = "core:lightwood", FiberRod = "core:fiberglass", CarbonRod = "core:carbon", SeaRod = "core:seabreeze";
     public const int AutoDeviceMax = 120, AutoDeviceRepair = 120;
+    // Built-in site IDs retained for old saves and compatibility tests.
     public static readonly ImmutableArray<string> Sites = ["lake", "creek", "coast"];
-    static readonly string[] Ranks = ["common", "fine", "rare", "epic", "legendary"];
+    static readonly string[] Ranks = ["common", "fine", "rare", "epic", "legendary", "king"];
+    public readonly ImmutableArray<SiteDef> SiteDefs;
+    public readonly ImmutableArray<string> SiteIds;
     public readonly ImmutableArray<FishDef> Fish;
     public readonly ImmutableArray<RodDef> Rods;
     public readonly ImmutableArray<BaitDef> Baits;
@@ -97,24 +115,42 @@ internal sealed class ContentSnapshot
     readonly ImmutableDictionary<string, byte[]> images;
     public readonly string Version = Guid.NewGuid().ToString("N");
     public Stream OpenImage(string key) => images.TryGetValue(key, out var bytes) ? new MemoryStream(bytes, false) : null;
-    public IEnumerable<FishDef> At(int site) => Fish.Where(f => f.Sites.Contains(site));
+    public IEnumerable<FishDef> At(int site)
+    {
+        if (site < 0 || site >= SiteDefs.Length) return [];
+        var allowed = SiteDefs[site].AllowedGroups;
+        return Fish.Where(f => f.Sites.Contains(site) &&
+            (allowed.Length == 0 || allowed.Contains(f.Group, StringComparer.Ordinal)));
+    }
+    public SiteDef SiteAt(int site) => site >= 0 && site < SiteDefs.Length ? SiteDefs[site] : SiteDefs[0];
 
     public ContentSnapshot(PackScan scan, IReadOnlySet<string> disabled = null)
     {
         var issues = scan.Issues.ToList();
         var fish = new List<FishDef>();
         var rods = new List<RodDef>{
-            new(Bamboo, new("青竹竿"), null, 15){Builtin = true, MaxDurability = 60, RepairPrice = 0, Price = 0},
-            new(WoodRod, new("轻木竿"), null, 17){Builtin = true, MaxDurability=100, RepairPrice=20, Price=200},
-            new(FiberRod, new("玻纤竿"), null, 19){Builtin = true, MaxDurability=160, RepairPrice=60, Price=800},
-            new(CarbonRod, new("碳素竿"), null, 21){Builtin = true, MaxDurability=240, RepairPrice=150, Price=2500},
-            new(SeaRod, new("海风竿"), null, 23){Builtin = true, MaxDurability=360, RepairPrice=300, Price=6000}
+            new(Bamboo, new("青竹竿"), null, 15){Builtin = true, MaxDurability = 60, RepairPrice = 0, Price = 0, Purchasable = false},
+            new(WoodRod, new("轻木竿"), null, 17){Builtin = true, MaxDurability=100, RepairPrice=20, Price=200, Purchasable = true},
+            new(FiberRod, new("玻纤竿"), null, 19){Builtin = true, MaxDurability=160, RepairPrice=60, Price=800, Purchasable = true},
+            new(CarbonRod, new("碳素竿"), null, 21){Builtin = true, MaxDurability=240, RepairPrice=150, Price=2500, Purchasable = true},
+            new(SeaRod, new("海风竿"), null, 23){Builtin = true, MaxDurability=360, RepairPrice=300, Price=6000, Purchasable = true}
         };
         var baits = new List<BaitDef>();
         var animations = new List<AnimationDef>();
         var assets = ImmutableDictionary.CreateBuilder<string,byte[]>();
         var empty = ImmutableDictionary<string,double>.Empty;
         var builtinBaitIds = new[]{Bread,Worm,Nectar,Corn,Shrimp};
+        var sites = new List<SiteDef>
+        {
+            new("lake", new("萝莉湖畔"), "Lake.png", 18, 1.0, 1, null, [], 258, 658, -24, false,
+                new BossRule("core:09", true, WeatherPref.None, 2, TidePref.None, Nectar)){ Builtin = true },
+            new("creek", new("枫叶溪谷"), "Creek.png", 14, 1.12, 5, "chapter", [], 268, 662, -12, false,
+                new BossRule("core:19", true, WeatherPref.None, null, TidePref.None, Worm)){ Builtin = true },
+            new("coast", new("晴空海岸"), "CoastPainted.png", 10, 1.25, 10, "chapter", [], 270, 552, -133, true,
+                new BossRule("core:29", true, WeatherPref.None, null, TidePref.High, Shrimp)){ Builtin = true }
+        };
+        var siteIndexById = new Dictionary<string,int>(StringComparer.Ordinal);
+        for (int i = 0; i < sites.Count; i++) siteIndexById[sites[i].Id] = i;
         foreach (var f in Species.All)
         {
             var rule = BuiltinRules.Rule(f.Index);
@@ -129,21 +165,29 @@ internal sealed class ContentSnapshot
             fish.Add(new("core:"+f.Id, new(f.Name), $"Fish/{f.Id}.png", [f.Site], f.Rank, 1, f.Min, f.Max, rule.Energy,
                 rule.Reaction, (decimal)rule.BandFactor, rule.Pull, 8+f.Rank, rates.ToImmutable())
             {
-                Builtin = true, Behavior = rule.Behavior, Period = rule.Period, Amplitude = rule.Amplitude,
+                Builtin = true, Group = "default", Behavior = rule.Behavior, Period = rule.Period, Amplitude = rule.Amplitude,
                 Wear = rule.Wear, Star = rule.Star, PreferredBait = rule.PreferredBait, LandingPref = rule.LandingPref,
                 TimePref = rule.TimePref, TidePref = rule.TidePref, WeatherPref = rule.WeatherPref,
-                PriceBase = BuiltinRules.PriceBase[f.Rank], XpBase = BuiltinRules.XpBase[f.Rank]
+                PriceBase = BuiltinRules.PriceBase[f.Rank], XpBase = BuiltinRules.XpBase[f.Rank],
+                WeightMin = FishDifficulty.MinSizeFactor, WeightMax = FishDifficulty.MinSizeFactor + FishDifficulty.SizeSpan,
+                ModernAuto = true
             });
         }
-        baits.Add(new(Bread, new("面包屑"), null, 1, empty){Builtin = true, UsesPerPortion = 30, Price = 0, FreeRefill = true});
-        baits.Add(new(Worm, new("蚯蚓"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 40});
-        baits.Add(new(Nectar, new("花蜜团"), null, 1, empty){Builtin = true, UsesPerPortion = 10, Price = 150});
-        baits.Add(new(Corn, new("玉米"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 80});
-        baits.Add(new(Shrimp, new("小虾"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 100});
-        var active = scan.Packs.Where(p => disabled?.Contains(p.Id) != true).ToList();
+        baits.Add(new(Bread, new("面包屑"), null, 1, empty){Builtin = true, UsesPerPortion = 30, Price = 0, FreeRefill = true, Purchasable = false});
+        baits.Add(new(Worm, new("蚯蚓"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 40, Purchasable = true});
+        baits.Add(new(Nectar, new("花蜜团"), null, 1, empty){Builtin = true, UsesPerPortion = 10, Price = 150, Purchasable = true});
+        baits.Add(new(Corn, new("玉米"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 80, Purchasable = true});
+        baits.Add(new(Shrimp, new("小虾"), null, 1, empty){Builtin = true, UsesPerPortion = 20, Price = 100, Purchasable = true});
+        var active = scan.Packs.Where(p => p.Supported && disabled?.Contains(p.Id) != true).ToList();
         static string Get(JsonElement el, string key) => el.GetProperty(key).GetString();
         static LocalName Name(JsonElement el) => new(null, el.GetProperty("name"));
-        Packs = scan.Packs.Select(p => new PackInfo(p.Id, Name(p.Data), Get(p.Data,"version"), active.Contains(p))).ToImmutableArray();
+        static LocalName SafeName(JsonElement data) =>
+            data.ValueKind == JsonValueKind.Object && data.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.Object && n.TryGetProperty("zh-Hans", out _)
+                ? new(null, n) : new("扩展信息无效");
+        static string SafeGet(JsonElement data, string key) =>
+            data.ValueKind == JsonValueKind.Object && data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : "";
+        Packs = scan.Packs.Select(p => new PackInfo(p.Id, SafeName(p.Data), SafeGet(p.Data, "version"), active.Contains(p),
+            p.ApiVersion, p.Status, p.Status == "Outdated")).ToImmutableArray();
         // Register both sides before checking references; optional targets may be installed later.
         var fishIds = fish.Select(f=>f.Id).ToHashSet();
         var baitIds = baits.Select(b=>b.Id).ToHashSet();
@@ -180,6 +224,31 @@ internal sealed class ContentSnapshot
         }
         static ImmutableDictionary<string,double> Rates(JsonElement item,string property,HashSet<string> targets) =>
             item.GetProperty(property).EnumerateObject().Where(pair=>targets.Contains(pair.Name)).ToImmutableDictionary(pair=>pair.Name,pair=>pair.Value.GetDouble());
+        static FishBehavior BehaviorOf(JsonElement item) => !item.TryGetProperty("behavior", out var v) ? FishBehavior.Legacy : v.GetString() switch
+        {
+            "legacy" => FishBehavior.Legacy, "gentle" => FishBehavior.Gentle, "drift" => FishBehavior.Drift,
+            "sprint" => FishBehavior.Sprint, "stop_go" => FishBehavior.StopGo, "endurance" => FishBehavior.Endurance,
+            "cunning" => FishBehavior.Cunning, "king" => FishBehavior.King, _ => FishBehavior.Legacy
+        };
+        static Landing LandingOf(JsonElement item) => !item.TryGetProperty("landingPref", out var v) ? Landing.Any : v.GetString() switch
+        {
+            "shallow" => Landing.Shallow, "mid" => Landing.Mid, "deep" => Landing.Deep, _ => Landing.Any
+        };
+        static TimePref TimeOf(JsonElement item) => !item.TryGetProperty("timePref", out var v) ? TimePref.None : v.GetString() switch
+        {
+            "dawn" => TimePref.Dawn, "day" => TimePref.Day, "afternoon" => TimePref.Afternoon, "dusk" => TimePref.Dusk,
+            "night" => TimePref.Night, "dawn_dusk" => TimePref.DawnDusk, _ => TimePref.None
+        };
+        static TidePref TideOf(JsonElement item) => !item.TryGetProperty("tidePref", out var v) ? TidePref.None : v.GetString() switch
+        {
+            "high" => TidePref.High, "low" => TidePref.Low, _ => TidePref.None
+        };
+        static WeatherPref WeatherOf(JsonElement item) => !item.TryGetProperty("weatherPref", out var v) ? WeatherPref.None : v.GetString() switch
+        {
+            "rain" => WeatherPref.Rain, "sun" => WeatherPref.Sun, _ => WeatherPref.None
+        };
+        // First pass: allocate pack resources and register site definitions before resolving fish sites.
+        var resourcesByPack = new Dictionary<Pack, ImmutableDictionary<string,string>>();
         foreach (var pack in active)
         {
             Check(pack,false);
@@ -190,26 +259,109 @@ internal sealed class ContentSnapshot
                 resources.Add(file,key);
                 assets.Add(key,bytes);
             }
+            var map = resources.ToImmutable();
+            resourcesByPack[pack] = map;
+            foreach (var item in pack.Items("sites"))
+            {
+                string siteId = pack.Id + ":" + Get(item, "id");
+                var groups = item.TryGetProperty("allowedGroups", out var ga)
+                    ? ga.EnumerateArray().Select(x => x.GetString()).ToImmutableArray() : ImmutableArray<string>.Empty;
+                BossRule boss = null;
+                if (item.TryGetProperty("boss", out var bossEl) && bossEl.TryGetProperty("fishId", out var bossFish) && bossFish.ValueKind == JsonValueKind.String)
+                {
+                    var weather = !bossEl.TryGetProperty("weather", out var bw) ? "any" : bw.GetString();
+                    var tide = !bossEl.TryGetProperty("tide", out var bt) ? "any" : bt.GetString();
+                    boss = new BossRule(bossFish.GetString(),
+                        bossEl.TryGetProperty("time", out var bt2) && bt2.ValueKind == JsonValueKind.String && bt2.GetString() == "dawn_dusk",
+                        weather == "rain" ? WeatherPref.Rain : weather == "sun" ? WeatherPref.Sun : WeatherPref.None, null,
+                        tide == "high" ? TidePref.High : tide == "low" ? TidePref.Low : TidePref.None,
+                        bossEl.TryGetProperty("bait", out var bb) && bb.ValueKind == JsonValueKind.String ? bb.GetString() : null);
+                }
+                int petX = item.TryGetProperty("petPlace", out var pp) && pp.GetArrayLength() == 2 ? (int)Math.Round(pp[0].GetDouble()) : 260;
+                int petY = item.TryGetProperty("petPlace", out pp) && pp.GetArrayLength() == 2 ? (int)Math.Round(pp[1].GetDouble()) : 650;
+                var site = new SiteDef(siteId, Name(item), map[Get(item, "image")],
+                    (int)item.GetProperty("leftYellow").GetDecimal(), item.GetProperty("pullFactor").GetDouble(),
+                    item.TryGetProperty("unlockLevel", out var ul) ? (int)ul.GetDecimal() : 1,
+                    item.TryGetProperty("requiresChapter", out var rc) && rc.ValueKind == JsonValueKind.String ? rc.GetString() : null,
+                    groups, petX, petY, item.TryGetProperty("petOffset", out var po) ? (int)Math.Round(po.GetDouble()) : 0,
+                    item.TryGetProperty("showTide", out var st) && st.ValueKind == JsonValueKind.True, boss);
+                siteIndexById[siteId] = sites.Count;
+                sites.Add(site);
+            }
+        }
+        // Second pass: parse fish, rods, baits and animations against the complete site registry.
+        foreach (var pack in active)
+        {
+            var map = resourcesByPack[pack];
             string Id(JsonElement item) => pack.Id+":"+Get(item,"id");
             foreach (var item in pack.Items("fish"))
             {
                 var g = item.GetProperty("grams");
-                var sites = item.GetProperty("sites").EnumerateArray().Select(s=>Sites.IndexOf(s.GetString())).ToImmutableArray();
+                var siteRefs = item.GetProperty("sites").EnumerateArray().Select(s => s.GetString()).ToArray();
+                var resolved = new List<int>();
+                foreach (var siteRef in siteRefs)
+                    if (siteIndexById.TryGetValue(siteRef, out int idx)) resolved.Add(idx);
+                    else issues.Add(new(pack.Id, $"$.fish[{pack.Items("fish").ToList().IndexOf(item)}].sites",
+                        "引用的场地未安装，已忽略该鱼。", siteRef, true));
+                if (resolved.Count == 0) continue;
                 double Number(string key) => item.GetProperty(key).GetDouble();
-                int rank = Array.IndexOf(Ranks,Get(item,"rank"));
-                fish.Add(new(Id(item), Name(item), resources[Get(item,"image")], sites, rank,
+                int rank = Array.IndexOf(Ranks, Get(item, "rank"));
+                bool modern = pack.ApiMajor > 1 || (pack.ApiMajor == 1 && pack.ApiMinor >= 1);
+                double weightMin = 1, weightMax = 1;
+                if (modern)
+                {
+                    weightMin = FishDifficulty.MinSizeFactor;
+                    weightMax = FishDifficulty.MinSizeFactor + FishDifficulty.SizeSpan;
+                    if (item.TryGetProperty("weightDifficulty", out var wd))
+                    {
+                        if (wd.TryGetProperty("min", out var wmin)) weightMin = wmin.GetDouble();
+                        if (wd.TryGetProperty("max", out var wmax)) weightMax = wmax.GetDouble();
+                        if (weightMin > weightMax) throw new InvalidDataException("重量难度最小值不能大于最大值。");
+                    }
+                }
+                fish.Add(new(Id(item), Name(item), map[Get(item,"image")], resolved.ToImmutableArray(), rank,
                     Number("weight"), (int)g[0].GetDecimal(), (int)g[1].GetDecimal(), (int)Number("energy"), Number("reactionSeconds"),
                     item.GetProperty("bandFactor").GetDecimal(), Number("pullSpeed"), Number("baseWaitSeconds"), Rates(item,"baitRates",baitIds))
                 {
-                    Builtin = false, Behavior = FishBehavior.Legacy, Period = 2, Amplitude = .25, Wear = 1,
-                    PriceBase = BuiltinRules.PriceBase[rank], XpBase = BuiltinRules.XpBase[rank]
+                    Builtin = false, Group = item.TryGetProperty("group", out var gr) ? gr.GetString() : "default",
+                    Behavior = BehaviorOf(item),
+                    Period = item.TryGetProperty("period", out var pe) ? pe.GetDouble() : 2,
+                    Amplitude = item.TryGetProperty("amplitude", out var am) ? am.GetDouble() : .25,
+                    Wear = item.TryGetProperty("wear", out var we) ? (int)we.GetDecimal() : 1,
+                    Star = item.TryGetProperty("star", out var sta) ? (int)sta.GetDecimal() : 1,
+                    PreferredBait = item.TryGetProperty("preferredBait", out var pb) && pb.ValueKind == JsonValueKind.String ? pb.GetString() : null,
+                    LandingPref = LandingOf(item), TimePref = TimeOf(item), TidePref = TideOf(item), WeatherPref = WeatherOf(item),
+                    PriceBase = item.TryGetProperty("priceBase", out var pbase) ? (int)pbase.GetDecimal() : BuiltinRules.PriceBase[rank],
+                    XpBase = item.TryGetProperty("xpBase", out var xpbase) ? (int)xpbase.GetDecimal() : BuiltinRules.XpBase[rank],
+                    WeightMin = weightMin, WeightMax = weightMax, ModernAuto = modern
                 });
+                if (rank == 5 && item.TryGetProperty("behavior", out var kingBehavior) && kingBehavior.GetString() != "king")
+                    issues.Add(new(pack.Id, $"$.fish[{pack.Items("fish").ToList().IndexOf(item)}].behavior", "鱼王必须使用 king 行为。", "", true));
             }
             foreach (var item in pack.Items("rods"))
-                rods.Add(new(Id(item), Name(item), resources[Get(item,"icon")], (int)item.GetProperty("yellowRight").GetDecimal()));
+            {
+                int price = item.TryGetProperty("price", out var pr) ? (int)pr.GetDecimal() : 0;
+                bool purchasable = item.TryGetProperty("purchasable", out var pu) ? pu.ValueKind == JsonValueKind.True : price > 0;
+                rods.Add(new(Id(item), Name(item), map[Get(item,"icon")], (int)item.GetProperty("yellowRight").GetDecimal())
+                {
+                    Builtin = false,
+                    MaxDurability = item.TryGetProperty("maxDurability", out var md) ? (int)md.GetDecimal() : 100,
+                    RepairPrice = item.TryGetProperty("repairPrice", out var rp) ? (int)rp.GetDecimal() : 20,
+                    Price = price, Purchasable = purchasable
+                });
+            }
             foreach (var item in pack.Items("baits"))
-                baits.Add(new(Id(item), Name(item), resources[Get(item,"icon")], item.GetProperty("defaultRate").GetDouble(), Rates(item,"fishRates",fishIds)));
-            var map = resources.ToImmutable();
+            {
+                int price = item.TryGetProperty("price", out var pr) ? (int)pr.GetDecimal() : 40;
+                bool free = item.TryGetProperty("freeRefill", out var fr) && fr.ValueKind == JsonValueKind.True;
+                bool purchasable = item.TryGetProperty("purchasable", out var pu) ? pu.ValueKind == JsonValueKind.True : price > 0;
+                baits.Add(new(Id(item), Name(item), map[Get(item,"icon")], item.GetProperty("defaultRate").GetDouble(), Rates(item,"fishRates",fishIds))
+                {
+                    Builtin = false,
+                    UsesPerPortion = item.TryGetProperty("usesPerPortion", out var up) ? (int)up.GetDecimal() : 20,
+                    Price = price, FreeRefill = free, Purchasable = purchasable
+                });
+            }
             int index=0;
             foreach (var item in pack.Items("animations"))
             {
@@ -221,6 +373,8 @@ internal sealed class ContentSnapshot
                 index++;
             }
         }
+        SiteDefs = [..sites];
+        SiteIds = [..sites.Select(s => s.Id)];
         Fish = [..fish]; Rods = [..rods]; Baits = [..baits]; Animations = [..animations]; Issues = [..issues]; images = assets.ToImmutable();
     }
 }

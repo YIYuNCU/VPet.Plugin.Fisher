@@ -57,7 +57,7 @@ internal static class ModStorage
             journal.Coins < 0 || journal.Experience < 0)
             throw new InvalidDataException();
         if (journal.UnlockedSites.Count == 0 || journal.UnlockedSites.Distinct().Count() != journal.UnlockedSites.Count ||
-            journal.UnlockedSites.Any(s => s is not ("lake" or "creek" or "coast")))
+            journal.UnlockedSites.Any(s => !JournalRules.ValidSiteId(s)))
             throw new InvalidDataException();
         var rodIds = new HashSet<string>();
         foreach (var rod in journal.Rods)

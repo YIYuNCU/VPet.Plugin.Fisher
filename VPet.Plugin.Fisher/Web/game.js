@@ -6,7 +6,7 @@ const act=$('#act'), card=$('#card'), menu=$('#menu');
 const refusal=$('#refusal');
 const setup=$('#setup'),bagDialog=$('#bagDialog'),sellDialog=$('#sellDialog'),shopDialog=$('#shopDialog'),tradeDialog=$('#tradeDialog');
 let autoState={running:false},bagSort='time',sellSelection=new Set(),pendingTrade=null;
-const scenes=['Lake.png','Creek.png','CoastPainted.png'];
+let scenes=[];
 let game={state:'Ready'}, info={}, config, labels, photo, start=0, cast=-1000, ptr=null, loading=false;
 const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
 const fmt=(key,...args)=>{let s=labels&&labels[key]!=null?labels[key]:key;args.forEach((a,i)=>{s=s.split('{'+i+'}').join(String(a))});return s};
@@ -28,8 +28,9 @@ function paintBand(element,edges){
 function loadScene(site){
  const image=new Image();
  loading=true;act.disabled=true;
+ const source=scenes[site]||config?.siteImages?.[site]||'Lake.png';
  image.onload=()=>{if(info.site!==site)return;photo=image;loading=false;updateButton();};
- image.onerror=()=>send('error');image.src=scenes[site];
+ image.onerror=()=>send('error');image.src=resource(source);
 }
 function releasePointer(){
  const id=ptr;ptr=null;
@@ -56,7 +57,7 @@ $('#change').onclick=()=>{send('cancel');refusal.close();showMenu('bait')};
 $('#setup .close').onclick=()=>setup.close();
 $('#auto').onclick=()=>{
  if(!config)return;
- $('#water').textContent=[config.sites[info.site],$('#bait strong').textContent].join(' · ');
+ $('#water').textContent=[config.siteNames?.[info.site]??config.sites?.[info.site],$('#bait strong').textContent].join(' · ');
  setup.showModal();renderAuto(autoState);
 };
 $('#begin').onclick=()=>{
@@ -80,9 +81,10 @@ function updateButton(){
 function showMenu(kind){
  if(!config||game.state!=='Ready'||game.held||autoState.running)return;
  menu.className=kind;
- $('#menu strong').textContent=kind==='book'?`${config.sites[info.site]} · ${labels['图鉴']} ${info.unique}/${info.total}`:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
+ const names=config.siteNames||config.sites||[];
+ $('#menu strong').textContent=kind==='book'?`${names[info.site]} · ${labels['图鉴']} ${info.unique}/${info.total}`:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
  const list=$('.items');list.replaceChildren();
- const data=kind==='book'?[...info.cards,...info.missing]:(kind==='site'?config.sites.map((name,index)=>({name,index})):info[kind+'s']||[]);
+ const data=kind==='book'?[...info.cards,...info.missing]:(kind==='site'?names.map((name,index)=>({name,index})):info[kind+'s']||[]);
  data.forEach((item,index)=>{
   const row=document.createElement(kind==='book'||kind==='site'?'button':'button');
   if(kind==='book'){
@@ -93,8 +95,8 @@ function showMenu(kind){
    if(item.image)row.append(image);else row.title=item.id;
    row.append(item.count?item.name:labels['未发现'],details);
   }else if(kind==='site'){
-   const i=item.index;const image=new Image();image.src=scenes[i];row.append(image);
-   const name=document.createElement('strong');name.textContent=config.sites[i];row.append(name);
+   const i=item.index;const image=new Image();image.src=resource(scenes[i]);row.append(image);
+   const name=document.createElement('strong');name.textContent=names[i];row.append(name);
    const locked=info.siteUnlocked&&info.siteUnlocked[i]===false;
    if(locked){
     row.disabled=true;row.classList.add('locked');
@@ -282,7 +284,7 @@ function renderShop(){
   if(b.freeRefill){
    const btn=document.createElement('button');btn.textContent=b.claimable?labels['免费领取']:labels['余量未用尽'];
    btn.disabled=!b.claimable||!trade;
-   btn.onclick=()=>openTrade('claimbread',`${labels['确认领取']} · ${b.name} · ${fmt('新增 {0} 次',b.maxUses)}`,labels['确认领取']);
+   btn.onclick=()=>openTrade(`claimbait ${b.id}`,`${labels['确认领取']} · ${b.name} · ${fmt('新增 {0} 次',b.maxUses)}`,labels['确认领取']);
    row.append(btn);
   }else{
    const btn=document.createElement('button');btn.textContent=`${labels['购买']} (${b.price})`;
@@ -340,7 +342,7 @@ host.addEventListener('message',({data:packet})=>{
   return;
  }
  if(d.type==='init'){
-  config=d;labels=d.labels;
+  config=d;labels=d.labels;scenes=d.siteImages||scenes;
   const duration=[...document.querySelectorAll('input[name=length]')].find(el=>el.value===d.duration);
   if(duration)duration.checked=true;
   $('#rare').checked=d.rareNotice;
@@ -350,9 +352,12 @@ host.addEventListener('message',({data:packet})=>{
  }
  if(d.type==='info'){
   if(menu.open&&info.version!==d.version)menu.close();
+  if(d.siteImages)scenes=d.siteImages;
+  if(d.siteNames)config.siteNames=d.siteNames;
+  if(d.siteLayouts)config.siteLayouts=d.siteLayouts;
   const change=info.site!==d.site;info=d;
   if(change)loadScene(d.site);
-  $('#site strong').textContent=config.sites[d.site];
+  $('#site strong').textContent=(config.siteNames||config.sites)[d.site];
   for(const kind of ['rod','bait']){
    const current=d[kind+'s'].find(x=>x.id===d[kind]),button=$('#'+kind),image=button.querySelector('img');
    button.querySelector('strong').textContent=current?.name||labels['请选择鱼饵'];

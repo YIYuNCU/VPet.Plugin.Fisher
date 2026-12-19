@@ -98,10 +98,10 @@ internal static class FishDifficulty
     public const double SizeSpan = 0.20;
     public static double SizeFactor(FishDef fish, int grams)
     {
-        if (fish == null || !fish.Builtin) return 1;
+        if (fish == null) return 1;
         int span = fish.Max - fish.Min;
         double t = span <= 0 ? .5 : Math.Clamp((grams - fish.Min) / (double)span, 0, 1);
-        return MinSizeFactor + SizeSpan * t;
+        return fish.WeightMin + (fish.WeightMax - fish.WeightMin) * t;
     }
     public static int RollGrams(FishDef fish, Random rng) =>
         Math.Clamp(rng.Next(fish.Min, fish.Max + 1), fish.Min, fish.Max);
@@ -109,10 +109,10 @@ internal static class FishDifficulty
     public static double Energy(FishDef fish, int grams) => fish.Energy * SizeFactor(fish, grams);
     public static double BandFactor(FishDef fish, int grams) =>
         fish == null ? 1 : (double)fish.BandFactor / SizeFactor(fish, grams);
-    public static double AutoPenalty(FishDef fish, int site, int grams)
+    public static double AutoPenalty(FishDef fish, int site, int grams) => AutoPenalty(fish, Scene.At(site), grams);
+    public static double AutoPenalty(FishDef fish, Scene scene, int grams)
     {
-        if (fish == null || !fish.Builtin) return 0;
-        var scene = Scene.At(site);
+        if (fish == null || !fish.ModernAuto) return 0;
         return Math.Max(0,
             (18 - scene.Left) / 2.0 +
             (Pull(fish, grams) * scene.Pull - 5) / 2.0 +
@@ -211,6 +211,7 @@ internal static class FishBehaviorMath
 internal readonly record struct Waters(int Site, string Bait, int Weather, bool DawnOrDusk, bool HighTide, long Slot = 0)
 {
     public int Hour { get; init; } = 12;
+    public SiteDef SiteDef { get; init; }
     public static Waters At(int site, string bait, DateTime local)
     {
         int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
@@ -218,13 +219,36 @@ internal readonly record struct Waters(int Site, string Bait, int Weather, bool 
         int weather = roll switch { <35 => 0, <60 => 1, <80 => 2, <90 => 3, <97 => 4, _ => 5 };
         return new(site,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, slot) { Hour = local.Hour };
     }
-
-    public bool BossAllowed => DawnOrDusk && (Site switch
+    public static Waters At(ContentSnapshot data, int site, string bait, DateTime local)
     {
-        0 => Weather == 2 && Bait == ContentSnapshot.Nectar,
-        1 => Bait == ContentSnapshot.Worm,
-        _ => HighTide && Bait == ContentSnapshot.Shrimp
-    });
+        var water = At(site, bait, local);
+        return data != null && site >= 0 && site < data.SiteDefs.Length ? water with { SiteDef = data.SiteDefs[site] } : water;
+    }
+
+    public bool BossAllowed
+    {
+        get
+        {
+            if (SiteDef != null)
+            {
+                if (SiteDef.Boss is not { } rule) return false;
+                if (rule.DawnDusk && !DawnOrDusk) return false;
+                if (rule.ExactWeather is int exact && Weather != exact) return false;
+                if (rule.Weather == WeatherPref.Rain && Weather is not (2 or 3)) return false;
+                if (rule.Weather == WeatherPref.Sun && Weather != 0) return false;
+                if (rule.Tide == TidePref.High && !HighTide) return false;
+                if (rule.Tide == TidePref.Low && HighTide) return false;
+                if (!string.IsNullOrEmpty(rule.Bait) && Bait != rule.Bait) return false;
+                return true;
+            }
+            return DawnOrDusk && (Site switch
+            {
+                0 => Weather == 2 && Bait == ContentSnapshot.Nectar,
+                1 => Bait == ContentSnapshot.Worm,
+                _ => HighTide && Bait == ContentSnapshot.Shrimp
+            });
+        }
+    }
 
     public static Landing LandingFromPower(double power)
     {

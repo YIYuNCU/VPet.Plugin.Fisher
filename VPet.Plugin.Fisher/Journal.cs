@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace VPet.Plugin.Fisher;
 
@@ -103,18 +104,43 @@ internal static class JournalRules
         return left;
     }
     public static string SiteId(int site) => site is >= 0 and <= 2 ? ContentSnapshot.Sites[site] : "";
+    public static string SiteId(int site, ContentSnapshot data) => data != null && site >= 0 && site < data.SiteIds.Length ? data.SiteIds[site] : "";
     public static int SiteLevelRequirement(int site) => site switch { 0 => 1, 1 => 5, 2 => 10, _ => 99 };
-    public static bool SyncUnlocks(Journal journal, bool chapterFixture)
+    public static int SiteLevelRequirement(int site, ContentSnapshot data) =>
+        data != null && site >= 0 && site < data.SiteDefs.Length ? data.SiteDefs[site].UnlockLevel : SiteLevelRequirement(site);
+    public static bool ValidSiteId(string id)
+    {
+        if (id is "lake" or "creek" or "coast") return true;
+        if (string.IsNullOrEmpty(id) || id.Length > 129) return false;
+        return Regex.IsMatch(id, @"\A[a-z][a-z0-9_-]{0,30}(\.[a-z][a-z0-9_-]{0,30})+:[a-z][a-z0-9_-]{0,47}\z");
+    }
+    public static bool SyncUnlocks(Journal journal, bool chapterFixture, ContentSnapshot data = null)
     {
         bool changed = false;
         int level = Level(journal.Experience);
+        if (data != null && data.SiteDefs.Length > 0)
+        {
+            foreach (var site in data.SiteDefs)
+            {
+                if (level < site.UnlockLevel) continue;
+                if (site.RequiresChapter != null && !chapterFixture) continue;
+                if (!journal.UnlockedSites.Contains(site.Id)) { journal.UnlockedSites.Add(site.Id); changed = true; }
+            }
+            return changed;
+        }
         if (level >= 1 && !journal.UnlockedSites.Contains("lake")) { journal.UnlockedSites.Add("lake"); changed = true; }
         if (level >= 5 && chapterFixture && !journal.UnlockedSites.Contains("creek")) { journal.UnlockedSites.Add("creek"); changed = true; }
         if (level >= 10 && chapterFixture && !journal.UnlockedSites.Contains("coast")) { journal.UnlockedSites.Add("coast"); changed = true; }
         return changed;
     }
-    public static bool IsSiteUnlocked(Journal journal, int site, bool chapterFixture)
+    public static bool IsSiteUnlocked(Journal journal, int site, bool chapterFixture, ContentSnapshot data = null)
     {
+        if (data != null && site >= 0 && site < data.SiteDefs.Length)
+        {
+            var def = data.SiteDefs[site];
+            if (journal.UnlockedSites.Contains(def.Id)) return true;
+            return Level(journal.Experience) >= def.UnlockLevel && (def.RequiresChapter == null || chapterFixture);
+        }
         var id = site switch { 0 => "lake", 1 => "creek", 2 => "coast", _ => "" };
         if (string.IsNullOrEmpty(id)) return false;
         if (journal.UnlockedSites.Contains(id)) return true;
