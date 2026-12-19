@@ -463,7 +463,7 @@ public partial class FishingWindow : Window
         if (pool.Fit==Fit.Refused && !force) confirmation=water;
         else
         {
-            session.Cast(water,Rod,pool,force,castLanding);
+            session.Cast(water,Rod,pool,force,castLanding,power);
             if (round.Active) Emit("cast");
         }
         if (Idle) store.Publish();
@@ -657,7 +657,8 @@ public partial class FishingWindow : Window
     void Send()
     {
         Emit(ActionKey);
-        Post(new {type="state",state=round.State.ToString(),held,power,reason,result,tension=round.Tension,
+        double statePower = round.State == Phase.Ready ? (held ? Math.Clamp(Now-castStart, 0, 1) : 0) : round.CastPower;
+        Post(new {type="state",state=round.State.ToString(),held,power,castPower=statePower,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
         guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
         hp=round.Target==null?1:round.Stamina/round.MaxStamina,test=round.TestingBait,

@@ -118,13 +118,13 @@ internal sealed class FishingSession
         return (min, max);
     }
 
-    public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any)
+    public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any, double castPower = double.NaN)
     {
         if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
         if (!SiteUnlocked(water.Site) || !RodUsable(rodDef.Id) || BaitUses(water.Bait) <= 0) return;
         owner = status?.Invoke();
         var useLanding = landing == Landing.Any ? Landing.Mid : landing;
-        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true);
+        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower);
         if (Manual.State == Phase.Waiting &&
             !settlement.BeginManualRound(Manual.Id, rodDef.Id, water.Bait, Manual.BossEligible))
         {

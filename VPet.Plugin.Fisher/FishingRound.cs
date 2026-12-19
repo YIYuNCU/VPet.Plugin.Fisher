@@ -22,6 +22,7 @@ internal sealed class FishingRound
     public double Stamina { get; private set; }
     public int CatchCount { get; private set; }
     public Landing Landing { get; private set; } = Landing.Any;
+    public double CastPower { get; private set; } = .5;
     public bool BossEligible { get; private set; }
     public string Warning { get; private set; }
     private double remaining, slack, overload, elapsed, behaviorTime, accumulator;
@@ -37,12 +38,15 @@ internal sealed class FishingRound
     public bool TestingBait => State == Phase.Waiting && remaining is > .5 and < 1.1;
 
     public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false,
-        Landing landing = Landing.Any, PityState pity = null, bool manual = false)
+        Landing landing = Landing.Any, PityState pity = null, bool manual = false, double castPower = double.NaN)
     {
         if (State != Phase.Ready || !(pool.CanStart || (confirmed && pool.Fit == Fit.Refused))) return;
         Snapshot = snapshot;
         Water = water;
-        Landing = landing;
+        CastPower = double.IsNaN(castPower)
+            ? (landing == Landing.Shallow ? 1.0 / 6 : landing == Landing.Deep ? 5.0 / 6 : .5)
+            : Math.Clamp(castPower, 0, 1);
+        Landing = double.IsNaN(castPower) ? landing : Waters.LandingFromPower(CastPower);
         Warning = null;
         if (!pool.CanStart)
         {
@@ -52,7 +56,7 @@ internal sealed class FishingRound
         }
         // The cast landing and frozen water snapshot drive weighting even when the caller
         // built the pool only from the current site/bait.
-        var weighted = pool with { Water = water, Landing = landing };
+        var weighted = pool with { Water = water, Landing = Landing };
         var pick = weighted.Choose(rng, pity, manual);
         Target = pick.Fish;
         Grams = FishDifficulty.RollGrams(Target, rng);

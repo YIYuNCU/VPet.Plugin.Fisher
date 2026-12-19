@@ -142,6 +142,11 @@ internal static class RulesTests
             Waters.LandingFromPower(2.0 / 3 - 1e-9) == Landing.Mid &&
             Waters.LandingFromPower(2.0 / 3) == Landing.Deep &&
             Waters.LandingFromPower(1) == Landing.Deep, "Landing boundaries");
+        var continuous = new FishingRound();
+        continuous.Cast(content, new Waters(1, ContentSnapshot.Bread, 0, false, true) { Hour = 12 }, content.Rods[0],
+            new Pool(Fit.Available, [new Match(content.Fish.First(f => f.SaveId == "10"), 1)]), new Random(19),
+            false, Landing.Any, null, true, .90);
+        R(Near(continuous.CastPower, .90) && continuous.Landing == Landing.Deep, "Continuous cast power");
         var landA = content.Fish.First(f => f.SaveId == "10") with
         {
             TimePref = TimePref.None, TidePref = TidePref.None, WeatherPref = WeatherPref.None, Weight = 1

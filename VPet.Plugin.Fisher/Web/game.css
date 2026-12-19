@@ -50,8 +50,10 @@ aside{top:18%}@media(max-width:820px){body.auto #gear{display:none}#session{widt
 
 
 #coins{color:var(--accent)}#shop strong{min-width:1.5em;text-align:right}
-#landing{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:4;padding:7px 14px;gap:8px;font-size:14px;background:color-mix(in srgb,var(--paper) 92%,transparent)}
-#landing strong{font-size:17px;color:var(--accent)}
+#charge{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:4;padding:7px 14px;gap:10px;font-size:14px;background:color-mix(in srgb,var(--paper) 92%,transparent)}
+#charge strong{font-size:15px;color:var(--ink);min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+#chargeTrack{width:210px;height:14px;border-radius:8px;background:linear-gradient(90deg,#c9f6ff,#7fdfe8 35%,#3aa7d9 65%,#154b8f);border:1.5px solid white;box-shadow:inset 0 1px 3px #0b344455;overflow:hidden}
+#chargeFill{display:block;height:100%;width:0;border-radius:6px 0 0 6px;background:#7fdfe8;transition:width .04s linear}
 #warning{position:absolute;left:69%;top:37%;transform:translateX(-50%);z-index:5;flex-direction:column;gap:3px;padding:8px 13px;background:#7a302de8;color:white;text-align:center;border:1.5px solid white}
 #warning svg{width:38px;height:20px;stroke:white;stroke-width:2.4;fill:none;stroke-linecap:round}
 #warning strong{color:white;font-size:15px}
@@ -71,4 +73,4 @@ button:disabled{opacity:.48}#sellBar button:disabled{opacity:.45}
 .shopItem img{width:36px;height:36px;object-fit:contain;flex:none}.shopItem .shopMeta{flex:1;min-width:150px}.shopItem .shopMeta strong{display:block;font-size:14px}.shopItem .shopMeta small{font-size:12px;margin-top:2px}
 .shopItem .strip{width:96px;max-width:30vw;flex:none}.shopItem .warn{color:#a5402e;font-weight:600}
 .shopItem button{padding:8px 11px;border-radius:8px;background:var(--accent);color:var(--text);font-size:13px;white-space:nowrap}.shopItem button:disabled{opacity:.45}
-@media(max-width:760px){#shopDialog{width:96vw}#shopBody{max-height:62vh;padding:8px}#sellBar{justify-content:flex-start}#landing{bottom:22%}}
+@media(max-width:760px){#shopDialog{width:96vw}#shopBody{max-height:62vh;padding:8px}#sellBar{justify-content:flex-start}#charge{bottom:22%;gap:6px}#chargeTrack{width:150px}}

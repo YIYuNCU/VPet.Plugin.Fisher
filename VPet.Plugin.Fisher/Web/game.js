@@ -10,15 +10,21 @@ let scenes=[];
 let game={state:'Ready'}, info={}, config, labels, photo, start=0, cast=-1000, ptr=null, loading=false;
 const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
 const fmt=(key,...args)=>{let s=labels&&labels[key]!=null?labels[key]:key;args.forEach((a,i)=>{s=s.split('{'+i+'}').join(String(a))});return s};
-const landingText=v=>({Shallow:labels&&labels['浅'],Mid:labels&&labels['中'],Deep:labels&&labels['深']}[v]||'');
-function landingFromPower(p){return p<1/3?'Shallow':p<2/3?'Mid':'Deep'}
-function updateLandingDom(now){
- const state=game.state,held=game.held;
- const active=state==='Ready'&&!!held;
- let code=game.landing||'Shallow';
- if(state==='Ready')code=landingFromPower(held?Math.max(0,Math.min(1,(now-start)/1000)):0);
- const text=landingText(code),el=$('#landing');if(!el)return;
- el.hidden=!active||!text;if(text)el.querySelector('strong').textContent=text;
+function chargeColor(p){
+ const hue=188+42*p;
+ const light=68-24*p;
+ return `hsl(${hue} 82% ${light}%)`;
+}
+function updateChargeDom(now){
+ const el=$('#charge');if(!el)return;
+ const charging=game.state==='Ready'&&!!game.held;
+ el.hidden=!charging;
+ if(!charging)return;
+ const p=Math.max(0,Math.min(1,(now-start)/1000));
+ const fill=$('#chargeFill');
+ fill.style.width=(p*100).toFixed(1)+'%';
+ fill.style.background=chargeColor(p);
+ $('#chargeValue').textContent=Math.round(p*100)+'%';
 }
 function canTrade(){return !!info&&!info.readOnly&&((autoState.running&&!!autoState.reason)||(!autoState.running&&game.state==='Ready'&&!game.held&&!game.confirm))}
 function paintBand(element,edges){
@@ -390,7 +396,7 @@ host.addEventListener('message',({data:packet})=>{
  const {state,held,reason,result,test,tension,hp}=game;
  if(state==='Ready'&&held&&!old.held)start=performance.now();
  if(['NoBite','Waiting'].includes(state)&&old.state==='Ready')cast=performance.now();
- updateLandingDom(performance.now());
+ updateChargeDom(performance.now());
  $('#gauge').hidden=state!=='Fighting';$('progress').value=Math.max(0,hp);$('i').style.left=tension+'%';
  if(d.edges)paintBand($('#range'),d.edges);
  let warningText='';

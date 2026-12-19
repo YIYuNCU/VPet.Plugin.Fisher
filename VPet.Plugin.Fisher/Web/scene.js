@@ -204,7 +204,7 @@ function draw(ms){
  lastFrame=ms;
  if(!photo||loading)return;
  const t=ms/1000,{state,held,tension,test,power,lift=0}=pose||game;
- if(typeof updateLandingDom==='function')updateLandingDom(ms);
+ if(typeof updateChargeDom==='function')updateChargeDom(ms);
  // Keep both the pier and the landing area visible even at extreme aspect ratios.
  const scale=Math.max(canvas.width/1536,canvas.height/1024);
  const sx=Math.min(scale,canvas.width/1110),sy=Math.min(scale,canvas.height/860);
@@ -290,12 +290,15 @@ function draw(ms){
  const u=pose?pose.u:waiting?Math.max(0,Math.min(1,(ms-cast)/420)):0;
  // Keep the float anchored to the water surface regardless of the current rod-tip
  // sprite frame; only its small tug/bob motion follows tension and state.
- const landingCode=pose?'Mid':(game.state==='Ready'?landingFromPower(held?Math.max(0,Math.min(1,(ms-start)/1000)):0):(game.landing||'Shallow'));
- const maxLandingX=768+canvas.width/sx*.44;
- const zoneX={Shallow:waterBaseX+120,Mid:waterBaseX+300,Deep:waterBaseX+500};
- const zoneY={Shallow:704,Mid:642,Deep:576};
- const landingX=Math.min(maxLandingX,zoneX[landingCode]||zoneX.Mid);
- const landingY=zoneY[landingCode]||zoneY.Mid;
+ const castPower=pose?.5:(game.state==='Ready'
+  ?(held?Math.max(0,Math.min(1,(ms-start)/1000)):0)
+  :Math.max(0,Math.min(1,typeof game.castPower==='number'?game.castPower:.5)));
+ // Nearest cast clears the wooden pier deck and pillars; distance grows continuously with charge.
+ const landingMinX=waterBaseX+260;
+ const landingMaxX=Math.min(768+canvas.width/sx*.44,waterBaseX+560);
+ const landingSpan=Math.max(0,landingMaxX-landingMinX);
+ const landingX=landingMinX+landingSpan*castPower;
+ const landingY=704-128*castPower;
  const x=Math.min(768+canvas.width/sx*.44,tx+(landingX-tx)*u+(fight?Math.sin(t*3)*20:0));
  const arc=state==='Reel'?65:150;
  const bob=fight?bend*.12+Math.sin(t*3)*3:test?Math.sin(t*30)*10:Math.sin(t*3)*4;
@@ -332,6 +335,5 @@ function draw(ms){
   pen.globalAlpha=Math.min(1,(1-p)*5);pen.scale(size,size);
   pen.drawImage(fish,-fish.naturalWidth/2,-fish.naturalHeight/2);pen.restore();
  }
- if(state==='Ready'&&held){const lt=(typeof landingText==='function'?landingText(landingCode):'');if(lt)$('#hint').textContent=(labels['落点']||'')+' '+lt;}
 }
 resize();nextFrame=requestAnimationFrame(draw);send('ready');
