@@ -14,6 +14,7 @@
 - 鱼篓 60 格、超容量保留只限制新增、排序/锁定与默认保护、图鉴历史分离；满篓禁止手动新抛竿并暂停自动，不开放出售或货币。设置页显示只读原因、恢复入口与迁移摘要；四语同步。工程/清单 `0.6.0`/`ver#600`，API 1 与打包白名单不变。
 - 自动化：Release Rebuild 0 警告 0 错误；Smoke 6 项与 `JournalTests` 全部通过；两份 JS 语法、`docs/0.3.2/check.py`、打包解包与扫描 5/5 DLL 通过（仍有文件读写/删除中风险）。验收包 `Fisher-0.6.0-e686de6-WebView2.zip`（8,899,046 字节，DLL `0.6.0.0`，ProductVersion `0.6.0+e686de6`，SHA-256 `22a85c7d059bd865baccf2b23e5ed2982f30d557eab3bbb68233c9f7d9c8c915`）。[验证与未验证项](docs/0.6.0/RESULTS.md)。
 - 隔离 UI：`--interaction-only`、默认完整两轮重开、`--auto` 两次、`--hold-browser-peers` 复测（普通前台聚焦，20 次关闭残留 0）均通过；真实 VPet 宿主验收（0.5.0/0.6.0）待项目负责人执行。
+- 2026-12-19 按任务要求从 `v0.6.0` 标签（`84146b2`）干净重建并部署到 Steam VPet：Release Rebuild 0/0、Smoke/存档/桌面测试、JS 与 schema 检查、打包扫描通过；包 `artifacts/releases/Fisher-0.6.0-84146b2-WebView2.zip` 112 文件 SHA-256 `d88c3f6e5fd65b77411a694b6532de91a0295002d13f9f3707a94d68e7cddfe7`，目标 112 文件逐项哈希一致，DLL `0.6.0+84146b2`；原 Steam 模组已备份，旧 PID 9544 已停止并重启 Steam VPet（PID 37492，Responding=True）。当前 0.7.0 工作区未改动、未部署。
 
 ## 0.5.0 · 自动钓鱼开发版验收（2026-12-17，内部标签 `v0.5.0`）
 
