@@ -130,9 +130,14 @@
                                 ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
                         <TextBlock Grid.Row="4" Text="{ll:Str 音效音量}" VerticalAlignment="Center" Margin="10,0" />
                         <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0">
-                            <Slider x:Name="SlSoundVolume" Minimum="0" Maximum="100" Width="200" IsSnapToTickEnabled="True" TickFrequency="5"
+                            <Slider x:Name="SlSoundVolume" Minimum="0" Maximum="100" Width="190" IsSnapToTickEnabled="True"
+                                    TickFrequency="1" SmallChange="1" LargeChange="10"
                                     VerticalAlignment="Center" ValueChanged="SoundVolume_Changed" />
-                            <TextBlock x:Name="LbSoundVolume" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="42" />
+                            <TextBlock x:Name="LbSoundVolume" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="44" />
+                            <Button x:Name="BtnTestSound" Content="{ll:Str 试听}" Click="TestSound_Click"
+                                    Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                                    BorderThickness="1.5" pu:ButtonHelper.CornerRadius="4" />
                         </StackPanel>
                     </Grid>
                 </StackPanel>

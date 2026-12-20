@@ -5,8 +5,9 @@
 - 版本与配置：工程版本升级至 `0.7.2`、清单 `ver#702`、DLL `0.7.2.0`；存档维持 `Version=2, Revision=3`（新增模式、自定义时间与音效配置写入 `Setting.cs`，零存档迁移风险）。
 - 五种钓鱼模式与时间范围：新增 `FishingMode.cs`，默认剧情模式（5–13s、脱钩基础值 0、试探 ≤1、允许自动钓鱼），补充简单（6–18s、基础值 8、试探 ≤5、允许自动钓鱼）、困难（10–30s、基础值 16、试探 ≤10、手动渔币 ×1.10 / 经验 ×1.15、禁止自动钓鱼）、噩梦（15–45s、基础值 26、试探不限、手动渔币 ×1.25 / 经验 ×1.30、禁止自动钓鱼）与自定义模式（可调候鱼区间 2–120s 与脱钩基础值 0–40、×1.00 倍率、禁止自动钓鱼）。
 - 脱钩与试探解耦：新增 `UnhookMath`（综合模式基础值、绿/黄/红张力区、鱼种品质与行为、鱼重相对分位与绝对体型、竿类型 `YellowRight` 抗脱钩系数与阈值 100 判定；剧情模式恒为 0）与 `NibblePlanner`（彻底解耦鱼试探与最终咬钩，允许 0 次试探直咬，与鱼种行为/鱼饵/环境偏好嵌合）；保留提竿时机联动（前 40% 精准刺鱼获 1.5s 50% 抗脱钩缓冲，后 20% 浅钩附加初始脱钩值）。
-- 音效与界面：新增 `Web/Audio/fish_surface.mp3`（1.05s DSP 合成单声破水声）与 `Web/Audio/fish_caught.mp3`（Freesound #456965 CC0 1.0 铝板琴收获音，2.40s）；更新 CSP（`media-src 'self'`）、`winSetting` 新增「模式与音效」页、主界面新增顶栏模式按钮/弹窗与遛鱼脱钩风险条，四语 `.lps` 同步补齐 33 键至 529 键 100% 对齐。
-- 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项（含新增 `ModeTests.cs`）、`Simulation`/`Check`/`Scan` 编译、JS 语法、`check.py`、`test_lake.py`、`Check.exe --interaction-only`/`--auto`/`--story-only` 全部通过；`tools/package.py` 产出 **129 文件** ZIP（SHA-256 `9f3fe9128c298b00f0eb7e27e391a7db1fd29fbe114ede2441f33fb0e4f31c87`），扫描 5/5 DLL 无阻止项。详见 [0.7.2 设计与验收记录](docs/0.7.2/RESULTS.md)。
+- 音效与界面：新增 `Web/Audio/fish_surface.mp3`（1.05s DSP 合成单声破水声）与 `Web/Audio/fish_caught.mp3`（Freesound #456965 CC0 1.0 铝板琴收获音，2.40s）；更新 CSP（`media-src 'self'`）、`winSetting` 新增「模式与音效」页（支持 0–100% 步长 1% 音量调节与实时「试听」）、主界面新增顶栏模式按钮/弹窗与遛鱼脱钩风险条，四语 `.lps` 同步至 530 键 100% 对齐。
+- 文案与性能基准：润色 `StoryCatalog.cs` 122 条剧情与三阶段图鉴文案并同步四语 `.lps`、优化 `info.lps` 四语简介、产出四语 Steam 商店介绍 [docs/0.7.2/STEAM_STORE.md](docs/0.7.2/STEAM_STORE.md)，并完成 0.7.2 内存 / 相对单核 CPU / GPU 实测与瓶颈分析 [docs/0.7.2/PERF_REPORT.md](docs/0.7.2/PERF_REPORT.md)。
+- 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项（含新增 `ModeTests.cs`）、`Simulation`/`Check`/`Scan` 编译、JS 语法、`check.py`、`test_lake.py`、`Check.exe --interaction-only`/`--auto`/`--story-only` 全部通过；`tools/package.py` 产出 **129 文件** ZIP（SHA-256 `0ba502665f3dcf807d988e33b407e35c909dff02da74d7027c7631827651d453`），扫描 5/5 DLL 无阻止项。详见 [0.7.2 设计与验收记录](docs/0.7.2/RESULTS.md)。
 
 ## 0.7.1 · 远游渔记（2026-12-20，本地实现并部署到 Steam VPet 内部试玩构建，未上架商店、未对外发布、未打标签）
 

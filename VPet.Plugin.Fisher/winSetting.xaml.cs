@@ -1,7 +1,9 @@
 using System.Windows;
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows.Controls;
+using System.Windows.Media;
 using LinePutScript.Localization.WPF;
 using Panuon.WPF.UI;
 
@@ -10,6 +12,7 @@ namespace VPet.Plugin.Fisher
     public partial class winSetting : Window
     {
         private readonly FisherPlugin plugin;
+        private MediaPlayer previewPlayer;
         private bool loadingSettings;
         public winSetting(FisherPlugin p)
         {
@@ -23,6 +26,7 @@ namespace VPet.Plugin.Fisher
             plugin.Store.Changed += Render;
             Closed += (_, _) =>
             {
+                StopPreviewSound();
                 plugin.Store.Changed -= Render;
                 if (!loadingSettings) SaveSettings();
             };
@@ -100,6 +104,7 @@ namespace VPet.Plugin.Fisher
             LbCustomWaitMax.Text = cfg.CustomWaitMax + "s";
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
             SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
+            BtnTestSound.IsEnabled = plugin.Set.SoundEnabled && plugin.Set.SoundVolume > 0;
             string nibbles = profile.MaxNibbles == int.MaxValue ? "不限".Translate() : profile.MaxNibbles.ToString();
             string autoText = profile.AllowsAutoFishing ? "允许自动钓鱼".Translate() : "禁止自动钓鱼".Translate();
             string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
@@ -110,7 +115,7 @@ namespace VPet.Plugin.Fisher
 
         void SaveSettings()
         {
-            if (loadingSettings) return;
+            if (loadingSettings || plugin == null) return;
             plugin.Set.ShowChargePercent = CbShowChargePercent.IsChecked == true;
             plugin.Set.ChargeColorHint = CbChargeColorHint.IsChecked == true;
             plugin.Set.ShowOperationHints = CbShowOperationHints.IsChecked == true;
@@ -142,6 +147,30 @@ namespace VPet.Plugin.Fisher
         private void FishingMode_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
         private void CustomUnhook_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
         private void SoundVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => SaveSettings();
+        private void TestSound_Click(object sender, RoutedEventArgs e)
+        {
+            if (plugin == null || !plugin.Set.SoundEnabled || plugin.Set.SoundVolume <= 0) return;
+            try
+            {
+                string dir = Path.GetDirectoryName(typeof(winSetting).Assembly.Location) ?? "";
+                string audioPath = Path.Combine(dir, "Web", "Audio", "fish_caught.mp3");
+                if (!File.Exists(audioPath))
+                    audioPath = Path.Combine(dir, "Web", "Audio", "fish_surface.mp3");
+                if (!File.Exists(audioPath)) return;
+                StopPreviewSound();
+                previewPlayer = new MediaPlayer();
+                previewPlayer.Volume = Math.Clamp(plugin.Set.SoundVolume / 100.0, 0, 1);
+                previewPlayer.Open(new Uri(audioPath, UriKind.Absolute));
+                previewPlayer.Play();
+            }
+            catch { }
+        }
+        void StopPreviewSound()
+        {
+            if (previewPlayer == null) return;
+            try { previewPlayer.Stop(); previewPlayer.Close(); } catch { }
+            previewPlayer = null;
+        }
         private void CustomParam_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (loadingSettings) return;
