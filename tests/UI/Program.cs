@@ -15,10 +15,18 @@ class Program
     static FishingWindow window;
     static bool retained;
     static WebView2 Browser => (WebView2)window.FindName("Browser");
+    static FishingWindow NewTestWindow()
+    {
+        var store = new ContentStore();
+        store.Refresh(FisherPlugin.PacksRoot, null, true);
+        return new FishingWindow(store, new Setting { TestFixture = true });
+    }
     static Task<string> JS(string script) => Browser.ExecuteScriptAsync(script);
     static async Task Wait(string condition, int limit=480)
     {
         for(int i=0;i<limit;i++){
+            if(Browser.CoreWebView2!=null &&
+                await JS("(()=>{const d=document.querySelector('#storyDialog');if(d&&d.open){const b=d.querySelector('#storySkipBtn');if(b)b.click();return true}return false})()") == "true"){ await Task.Delay(50); continue; }
             if(Browser.CoreWebView2!=null && await JS("(()=>{try{return !!("+condition+")}catch{return false}})()") == "true")return;
             await Task.Delay(50);
         }
@@ -74,7 +82,7 @@ class Program
             if (peers != null) peers.AddRange(ChildPeers());
             refs.Add(new WeakReference(window));
             window.Close();
-            window=new FishingWindow();window.Show();
+            window=NewTestWindow();window.Show();
             if(n<20 && n%5==1) { await Task.Delay(25); continue; }
             await Wait("photo && !loading && config && info.cards.length===10 && petReady && lastFrame>0");
             await Task.Delay(300);
@@ -133,10 +141,10 @@ class Program
         window.Close();
         ModStorage.Update(j => { j.Experience = 5000; return true; });
         var store = new ContentStore();
-        var set = new Setting();
+        var set = new Setting { TestFixture = true };
         var pet = new PetStatus(new object(), "");
         double clock = 0;
-        var session = new FishingSession(store, () => pet, new AutoRandom(), () => clock);
+        var session = new FishingSession(store, () => pet, new AutoRandom(), () => clock, () => set.TestFixture);
         void Advance(int count) { for (int i=0;i<count;i++) { clock++; session.Pulse(); } }
         void Open()
         {
@@ -222,7 +230,7 @@ class Program
         window.Close();
         ModStorage.Update(j => { j.Experience = 5000; return true; });
         Sample(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory);
-        window=new FishingWindow();window.Show();
+        window=NewTestWindow();window.Show();
         await Wait("photo && !loading && info.total===31");
         await Wait("petMode==='external' && petReady");
         await JS("$('#rod').click();$('.items').children[5].click()");
@@ -270,11 +278,11 @@ class Program
         window.Close();
         string manifest=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.BaseDirectory,"ModData","Fisher","Packs","example.river","pack.json");
         File.Move(manifest,manifest+".off");
-        window=new FishingWindow();window.Show();
+        window=NewTestWindow();window.Show();
         await Wait($"photo && info.total===30 && info.missing[0].best==={grams} && info.missing[0].count===1");
         window.Close();
         File.Move(manifest+".off",manifest);
-        window=new FishingWindow();window.Show();
+        window=NewTestWindow();window.Show();
         await Wait($"info.count==={initial+1} && photo && info.missing.length===0");
         await JS("send('site creek')");
         await Wait($"!loading && info.cards[10].best==={grams} && info.cards[10].count===1");
@@ -290,7 +298,7 @@ class Program
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("pack://application:,,,/VPet-Simulator.Core;component/Display/Theme.xaml")});
         app.Dispatcher.InvokeAsync(async ()=>{
-            window=new FishingWindow();window.Show();
+            window=NewTestWindow();window.Show();
             try{await Run();app.Shutdown(0);}
             catch(Exception e){Console.WriteLine(e);try{if(Browser.CoreWebView2!=null)Console.WriteLine(await JS("[info.rod,info.bait,info.fit,game.state,$('#rod img').src]"));}catch{}app.Shutdown(1);}
         });

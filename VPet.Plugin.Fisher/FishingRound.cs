@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace VPet.Plugin.Fisher;
 
@@ -24,6 +25,7 @@ internal sealed class FishingRound
     public Landing Landing { get; private set; } = Landing.Any;
     public double CastPower { get; private set; } = .5;
     public bool BossEligible { get; private set; }
+    public bool ForcedPity { get; private set; }
     public string Warning { get; private set; }
     private double remaining, slack, overload, elapsed, behaviorTime, accumulator;
     private int bossPhase;
@@ -40,6 +42,7 @@ internal sealed class FishingRound
     public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false,
         Landing landing = Landing.Any, PityState pity = null, bool manual = false, double castPower = double.NaN)
     {
+        ForcedPity = false;
         if (State != Phase.Ready || !(pool.CanStart || (confirmed && pool.Fit == Fit.Refused))) return;
         Snapshot = snapshot;
         Water = water;
@@ -57,6 +60,10 @@ internal sealed class FishingRound
         // The cast landing and frozen water snapshot drive weighting even when the caller
         // built the pool only from the current site/bait.
         var weighted = pool with { Water = water, Landing = Landing };
+        ForcedPity = pity != null && manual && weighted.Matches != null &&
+            ((pity.Boss >= 300 && weighted.Matches.Any(m => m.Fish.Rank == 5)) ||
+             (pity.Legendary >= 100 && weighted.Matches.Any(m => m.Fish.Rank >= 4)) ||
+             (pity.Epic >= 30 && weighted.Matches.Any(m => m.Fish.Rank >= 3)));
         var pick = weighted.Choose(rng, pity, manual);
         Target = pick.Fish;
         Grams = FishDifficulty.RollGrams(Target, rng);

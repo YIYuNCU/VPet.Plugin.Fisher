@@ -32,7 +32,7 @@ namespace VPet.Plugin.Fisher
 
         public bool TestFixture
         {
-            get => GetString("TestFixture", "1") != "0";
+            get => GetString("TestFixture", "0") == "1";
             set => SetString("TestFixture", value ? "1" : "0");
         }
 

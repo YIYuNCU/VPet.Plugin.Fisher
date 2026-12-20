@@ -26,12 +26,14 @@ internal static class ModStorage
     const string RollingBackupName = "journal.json.bak";
     const string V1BackupName = "journal.v1.backup.json";
     const string Rev1BackupName = "journal.v2r1.backup.json";
+    internal const string Rev2BackupName = "journal.v2r2.backup.json";
 
     static string Folder => ExtensionValue.GetMODStorage("Fisher");
     static string JournalPath(string folder) => Path.Combine(folder, FileName);
     static string AutoBackupPath(string folder) => Path.Combine(folder, RollingBackupName);
     static string V1BackupPath(string folder) => Path.Combine(folder, V1BackupName);
     static string Rev1BackupPath(string folder) => Path.Combine(folder, Rev1BackupName);
+    internal static string Rev2BackupPath(string folder) => Path.Combine(folder, Rev2BackupName);
     static string TempPath(string folder) => Path.Combine(folder, FileName + ".tmp");
 
     static bool JsonError(Exception e) =>
@@ -48,14 +50,56 @@ internal static class ModStorage
             Regex.IsMatch(id, @"\A[a-z][a-z0-9_-]{0,30}(\.[a-z][a-z0-9_-]{0,30})+:[a-z][a-z0-9_-]{0,47}\z");
     }
 
+    static void ValidateStory(StoryState story)
+    {
+        const int Limit = 100_000;
+        if (story == null || story.CompletedChapters == null || story.SeenEvents == null ||
+            story.ClaimedRewards == null || story.Collectibles == null || story.SiteProgress == null ||
+            story.PendingNotices == null)
+            throw new InvalidDataException();
+        if (story.CompletedChapters.Count > Limit || story.SeenEvents.Count > Limit ||
+            story.ClaimedRewards.Count > Limit || story.Collectibles.Count > Limit ||
+            story.SiteProgress.Count > Limit || story.PendingNotices.Count > Limit)
+            throw new InvalidDataException();
+        static void ValidateIds(HashSet<string> ids)
+        {
+            foreach (var id in ids)
+                if (string.IsNullOrWhiteSpace(id)) throw new InvalidDataException();
+        }
+        ValidateIds(story.CompletedChapters);
+        ValidateIds(story.SeenEvents);
+        ValidateIds(story.ClaimedRewards);
+        ValidateIds(story.Collectibles);
+        foreach (var pair in story.SiteProgress)
+        {
+            if (!JournalRules.ValidSiteId(pair.Key) || pair.Value == null) throw new InvalidDataException();
+            var progress = pair.Value;
+            if (progress.CaughtSpecies == null || progress.CaughtSpecies.Count > Limit ||
+                progress.ManualCatches < 0 || progress.ManualCatches > 1_000_000_000 ||
+                progress.ManualRareCatches < 0 || progress.ManualRareCatches > 1_000_000_000 ||
+                progress.HighTideCatches < 0 || progress.HighTideCatches > 1_000_000_000 ||
+                progress.LowTideCatches < 0 || progress.LowTideCatches > 1_000_000_000 ||
+                progress.SoldFishCount < 0 || progress.SoldFishCount > 1_000_000_000)
+                throw new InvalidDataException();
+            foreach (var speciesId in progress.CaughtSpecies)
+                if (string.IsNullOrWhiteSpace(speciesId))
+                    throw new InvalidDataException();
+        }
+        foreach (var notice in story.PendingNotices)
+            if (notice == null || string.IsNullOrWhiteSpace(notice.Id) || string.IsNullOrWhiteSpace(notice.Kind) ||
+                notice.At == default)
+                throw new InvalidDataException();
+    }
+
     static void Validate(Journal journal)
     {
         if (journal is not { Version: Journal.CurrentVersion, Revision: Journal.CurrentRevision } ||
             journal.SaveId == Guid.Empty || journal.Sequence < 0 || journal.UpdatedAt == default ||
             journal.Inventory == null || journal.Codex == null || journal.UnlockedSites == null ||
             journal.Rods == null || journal.BaitUses == null || journal.Pity == null || journal.Transactions == null ||
-            journal.Coins < 0 || journal.Experience < 0)
+            journal.Story == null || journal.Coins < 0 || journal.Experience < 0)
             throw new InvalidDataException();
+        ValidateStory(journal.Story);
         if (journal.UnlockedSites.Count == 0 || journal.UnlockedSites.Distinct().Count() != journal.UnlockedSites.Count ||
             journal.UnlockedSites.Any(s => !JournalRules.ValidSiteId(s)))
             throw new InvalidDataException();
@@ -90,7 +134,9 @@ internal static class ModStorage
         {
             if (fish == null || fish.Id == Guid.Empty || !ValidSpecies(fish.SpeciesId) || fish.Grams <= 0 ||
                 fish.CaughtAt == default || !Enum.IsDefined(fish.Origin) || !Enum.IsDefined(fish.Location) ||
-                fish.PriceAtCatch < 0 || !ids.Add(fish.Id))
+                fish.PriceAtCatch < 0 ||
+                (!string.IsNullOrEmpty(fish.CaughtSiteId) && !JournalRules.ValidSiteId(fish.CaughtSiteId)) ||
+                !ids.Add(fish.Id))
                 throw new InvalidDataException();
         }
         var species = new HashSet<string>();
@@ -98,8 +144,15 @@ internal static class ModStorage
         foreach (var entry in journal.Codex)
         {
             if (entry == null || !ValidSpecies(entry.SpeciesId) || !species.Add(entry.SpeciesId) ||
-                entry.Count <= 0 || entry.MaxGrams <= 0 || entry.FirstCaughtAt == default ||
-                entry.ShinyCount < 0 || entry.ShinyCount > entry.Count)
+                entry.Count < 0 || entry.ShinyCount < 0 || !entry.Encountered ||
+                (entry.RecordAt is { } recordAt && recordAt == default))
+                throw new InvalidDataException();
+            if (entry.Count == 0)
+            {
+                if (entry.MaxGrams != 0 || entry.ShinyCount != 0 || entry.FirstCaughtAt != default || entry.RecordAt != null)
+                    throw new InvalidDataException();
+            }
+            else if (entry.MaxGrams <= 0 || entry.FirstCaughtAt == default || entry.ShinyCount > entry.Count)
                 throw new InvalidDataException();
             codex[entry.SpeciesId] = entry;
         }
@@ -130,6 +183,11 @@ internal static class ModStorage
 
     static Journal ParseV2(byte[] bytes)
     {
+        using (var document = JsonDocument.Parse(bytes))
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("Story", out _))
+                throw new InvalidDataException();
+        }
         var journal = JsonSerializer.Deserialize<Journal>(bytes, Json);
         if (journal == null) throw new InvalidDataException();
         Validate(journal);
@@ -206,8 +264,11 @@ internal static class ModStorage
         {
             var def = snapshot?.Fish.FirstOrDefault(x => x.SaveId == f.SpeciesId);
             long price = f.Origin == FishOrigin.Legacy ? 0 : Economy.Price(def, f.Grams, f.Shiny, f.Origin);
-            return new FishInstance(f.Id, f.SpeciesId, f.Grams, f.CaughtAt, f.Shiny, f.Origin, f.Location, f.Locked, price);
+            return new FishInstance(f.Id, f.SpeciesId, f.Grams, f.CaughtAt, f.Shiny, f.Origin, f.Location, f.Locked,
+                price, "");
         }).ToList();
+        var codex = old.Codex.Select(c => new CodexEntry(c.SpeciesId, c.Count, c.MaxGrams, c.FirstCaughtAt,
+            c.ShinyCount, true, c.Count > 0 ? c.FirstCaughtAt : null)).ToList();
         return new Journal
         {
             Version = Journal.CurrentVersion,
@@ -216,7 +277,7 @@ internal static class ModStorage
             Sequence = old.Sequence,
             UpdatedAt = old.UpdatedAt,
             Inventory = inventory,
-            Codex = old.Codex.ToList(),
+            Codex = codex,
             Coins = 0,
             Experience = 0,
             UnlockedSites = ["lake"],
@@ -224,7 +285,151 @@ internal static class ModStorage
             AutoDeviceDurability = null,
             BaitUses = new() { [ContentSnapshot.Bread] = 30 },
             Pity = new(),
-            Transactions = []
+            Transactions = [],
+            Story = new()
+        };
+    }
+
+    // Exact 0.7.0 revision-2 schema. Converted to revision 3 after an independent backup.
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    sealed class JournalV2R2
+    {
+        public int Version { get; set; }
+        public int Revision { get; set; }
+        public Guid SaveId { get; set; }
+        public long Sequence { get; set; }
+        public DateTimeOffset UpdatedAt { get; set; }
+        public List<FishV2R2> Inventory { get; set; }
+        public List<CodexV2R2> Codex { get; set; }
+        public long Coins { get; set; }
+        public long Experience { get; set; }
+        public List<string> UnlockedSites { get; set; }
+        public List<RodState> Rods { get; set; }
+        public int? AutoDeviceDurability { get; set; }
+        public Dictionary<string, int> BaitUses { get; set; }
+        public PityState Pity { get; set; }
+        public RoundStage ActiveRound { get; set; }
+        public List<TransactionRecord> Transactions { get; set; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    sealed class FishV2R2
+    {
+        public Guid Id { get; set; }
+        public string SpeciesId { get; set; }
+        public int Grams { get; set; }
+        public DateTimeOffset CaughtAt { get; set; }
+        public bool Shiny { get; set; }
+        public FishOrigin Origin { get; set; }
+        public FishLocation Location { get; set; }
+        public bool Locked { get; set; }
+        public long PriceAtCatch { get; set; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    sealed class CodexV2R2
+    {
+        public string SpeciesId { get; set; }
+        public int Count { get; set; }
+        public int MaxGrams { get; set; }
+        public DateTimeOffset FirstCaughtAt { get; set; }
+        public int ShinyCount { get; set; }
+    }
+
+    static void ValidateV2R2(JournalV2R2 journal)
+    {
+        if (journal == null || journal.Version != 2 || journal.Revision != 2 || journal.SaveId == Guid.Empty ||
+            journal.Sequence < 0 || journal.UpdatedAt == default || journal.Inventory == null || journal.Codex == null ||
+            journal.UnlockedSites == null || journal.Rods == null || journal.BaitUses == null ||
+            journal.Pity == null || journal.Transactions == null || journal.Coins < 0 || journal.Experience < 0)
+            throw new InvalidDataException();
+        if (journal.UnlockedSites.Count == 0 || journal.UnlockedSites.Distinct().Count() != journal.UnlockedSites.Count ||
+            journal.UnlockedSites.Any(s => !JournalRules.ValidSiteId(s)))
+            throw new InvalidDataException();
+        var rodIds = new HashSet<string>();
+        foreach (var rod in journal.Rods)
+        {
+            if (rod == null || string.IsNullOrWhiteSpace(rod.Id) || !rodIds.Add(rod.Id) ||
+                rod.Durability < 0 || rod.Durability > 1_000_000)
+                throw new InvalidDataException();
+        }
+        foreach (var pair in journal.BaitUses)
+        {
+            if (string.IsNullOrWhiteSpace(pair.Key) || pair.Value < 0 || pair.Value > 1_000_000_000)
+                throw new InvalidDataException();
+        }
+        if (journal.AutoDeviceDurability is < 0 or > 1_000_000) throw new InvalidDataException();
+        if (journal.Pity is not { } pity || pity.Rare < 0 || pity.Epic < 0 || pity.Legendary < 0 || pity.Boss < 0 ||
+            pity.Rare > 10_000_000 || pity.Epic > 10_000_000 || pity.Legendary > 10_000_000 || pity.Boss > 10_000_000)
+            throw new InvalidDataException();
+        if (journal.ActiveRound is { } active &&
+            (active.RoundId == Guid.Empty || string.IsNullOrWhiteSpace(active.RodId) ||
+             string.IsNullOrWhiteSpace(active.BaitId) || active.WearApplied < 0 || active.StartedAt == default))
+            throw new InvalidDataException();
+        if (journal.Transactions.Count > 4096) throw new InvalidDataException();
+        foreach (var tr in journal.Transactions)
+        {
+            if (tr == null || tr.Id == Guid.Empty || string.IsNullOrWhiteSpace(tr.Kind) || tr.At == default)
+                throw new InvalidDataException();
+        }
+        var ids = new HashSet<Guid>();
+        foreach (var fish in journal.Inventory)
+        {
+            if (fish == null || fish.Id == Guid.Empty || !ValidSpecies(fish.SpeciesId) || fish.Grams <= 0 ||
+                fish.CaughtAt == default || !Enum.IsDefined(fish.Origin) || !Enum.IsDefined(fish.Location) ||
+                fish.PriceAtCatch < 0 || !ids.Add(fish.Id))
+                throw new InvalidDataException();
+        }
+        var species = new HashSet<string>();
+        var codex = new Dictionary<string, CodexV2R2>();
+        foreach (var entry in journal.Codex)
+        {
+            if (entry == null || !ValidSpecies(entry.SpeciesId) || !species.Add(entry.SpeciesId) ||
+                entry.Count <= 0 || entry.MaxGrams <= 0 || entry.FirstCaughtAt == default ||
+                entry.ShinyCount < 0 || entry.ShinyCount > entry.Count)
+                throw new InvalidDataException();
+            codex[entry.SpeciesId] = entry;
+        }
+        foreach (var group in journal.Inventory.GroupBy(f => f.SpeciesId))
+        {
+            if (!codex.TryGetValue(group.Key, out var entry) || entry.Count < group.Count() ||
+                entry.MaxGrams < group.Max(f => f.Grams) || entry.ShinyCount < group.Count(f => f.Shiny))
+                throw new InvalidDataException();
+        }
+    }
+
+    static JournalV2R2 ParseV2R2(byte[] bytes)
+    {
+        var journal = JsonSerializer.Deserialize<JournalV2R2>(bytes, Json);
+        ValidateV2R2(journal);
+        return journal;
+    }
+
+    static Journal ConvertV2R2(JournalV2R2 old)
+    {
+        var inventory = old.Inventory.Select(f => new FishInstance(f.Id, f.SpeciesId, f.Grams, f.CaughtAt, f.Shiny,
+            f.Origin, f.Location, f.Locked, f.PriceAtCatch, "")).ToList();
+        var codex = old.Codex.Select(c => new CodexEntry(c.SpeciesId, c.Count, c.MaxGrams, c.FirstCaughtAt,
+            c.ShinyCount, true, c.Count > 0 ? c.FirstCaughtAt : null)).ToList();
+        return new Journal
+        {
+            Version = Journal.CurrentVersion,
+            Revision = Journal.CurrentRevision,
+            SaveId = old.SaveId,
+            Sequence = old.Sequence,
+            UpdatedAt = old.UpdatedAt,
+            Inventory = inventory,
+            Codex = codex,
+            Coins = old.Coins,
+            Experience = old.Experience,
+            UnlockedSites = old.UnlockedSites.ToList(),
+            Rods = old.Rods.Select(r => new RodState(r.Id, r.Durability)).ToList(),
+            AutoDeviceDurability = old.AutoDeviceDurability,
+            BaitUses = new Dictionary<string, int>(old.BaitUses),
+            Pity = new PityState(old.Pity.Rare, old.Pity.Epic, old.Pity.Legendary, old.Pity.Boss),
+            ActiveRound = old.ActiveRound,
+            Transactions = old.Transactions.ToList(),
+            Story = new()
         };
     }
 
@@ -253,15 +458,16 @@ internal static class ModStorage
 
     static JournalOpen Failed(string reason, string folder)
     {
-        bool rolling = false, v1 = false, rev = false;
+        bool rolling = false, v1 = false, rev = false, rev2 = false;
         try
         {
             rolling = File.Exists(AutoBackupPath(folder));
             v1 = File.Exists(V1BackupPath(folder));
             rev = File.Exists(Rev1BackupPath(folder));
+            rev2 = File.Exists(Rev2BackupPath(folder));
         }
         catch { }
-        return JournalOpen.Failed(reason, rolling, v1, rev);
+        return JournalOpen.Failed(reason, rolling, v1, rev, rev2);
     }
 
     internal static JournalOpen Open(ContentSnapshot snapshot = null)
@@ -282,39 +488,42 @@ internal static class ModStorage
             bool rolling = File.Exists(AutoBackupPath(folder));
             bool v1 = File.Exists(V1BackupPath(folder));
             bool rev = File.Exists(Rev1BackupPath(folder));
+            bool rev2 = File.Exists(Rev2BackupPath(folder));
             if (!File.Exists(file))
-                return new(new Journal(), false, "", null, rolling, v1, rev);
+                return new(new Journal(), false, "", null, rolling, v1, rev, rev2);
 
             var bytes = File.ReadAllBytes(file);
             (int version, int? revision) header;
             try { header = ReadHeader(bytes); }
             catch (Exception e) when (JsonError(e))
             {
-                return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev);
+                return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev, rev2);
             }
             if (header.version == 1)
-                return MigrateUnlocked(folder, bytes, snapshot, rolling, v1, rev);
+                return MigrateUnlocked(folder, bytes, snapshot, rolling, v1, rev, rev2);
             if (header.version == 2)
             {
                 if (header.revision is > Journal.CurrentRevision)
-                    return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev);
+                    return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev, rev2);
                 if (header.revision == 1)
-                    return MigrateRevisionUnlocked(folder, bytes, snapshot, rolling, v1, rev);
+                    return MigrateRevisionUnlocked(folder, bytes, snapshot, rolling, v1, rev, rev2);
+                if (header.revision == 2)
+                    return MigrateV2R2Unlocked(folder, bytes, rolling, v1, rev, rev2);
                 if (header.revision != Journal.CurrentRevision)
-                    return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev);
+                    return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev, rev2);
                 try
                 {
                     var journal = ParseV2(bytes);
-                    return new(journal, false, "", null, rolling, v1, rev);
+                    return new(journal, false, "", null, rolling, v1, rev, rev2);
                 }
                 catch (Exception e) when (JsonError(e))
                 {
-                    return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev);
+                    return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev, rev2);
                 }
             }
             if (header.version > Journal.CurrentVersion)
-                return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev);
-            return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev, rev2);
+            return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev, rev2);
         }
         catch (Exception e) when (JsonError(e))
         {
@@ -341,7 +550,7 @@ internal static class ModStorage
     }
 
     static JournalOpen MigrateRevisionUnlocked(string folder, byte[] originalBytes, ContentSnapshot snapshot,
-        bool rolling, bool v1, bool rev)
+        bool rolling, bool v1, bool rev, bool rev2)
     {
         Journal journal;
         try
@@ -351,17 +560,17 @@ internal static class ModStorage
         }
         catch (Exception e) when (JsonError(e))
         {
-            return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev);
+            return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev, rev2);
         }
         var backupPath = Rev1BackupPath(folder);
         try
         {
             if (!WriteIndependentBackup(backupPath, originalBytes))
-                return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
         }
         catch (Exception e) when (JsonError(e))
         {
-            return JournalOpen.Failed(JournalMessages.RevisionBackupFailed, rolling, v1, rev);
+            return JournalOpen.Failed(JournalMessages.RevisionBackupFailed, rolling, v1, rev, rev2);
         }
         try { WriteAtomic(folder, journal); }
         catch (Exception e) when (JsonError(e))
@@ -373,10 +582,48 @@ internal static class ModStorage
                     File.WriteAllBytes(file, originalBytes);
             }
             catch { }
-            return JournalOpen.Failed(JournalMessages.RevisionMigrationFailed, rolling, v1, rev);
+            return JournalOpen.Failed(JournalMessages.RevisionMigrationFailed, rolling, v1, rev, rev2);
         }
         return new JournalOpen(journal, false, "", null, File.Exists(AutoBackupPath(folder)),
-            File.Exists(V1BackupPath(folder)), File.Exists(Rev1BackupPath(folder)));
+            File.Exists(V1BackupPath(folder)), File.Exists(Rev1BackupPath(folder)), File.Exists(Rev2BackupPath(folder)));
+    }
+
+    static JournalOpen MigrateV2R2Unlocked(string folder, byte[] originalBytes, bool rolling, bool v1, bool rev,
+        bool rev2)
+    {
+        Journal journal;
+        try
+        {
+            journal = ConvertV2R2(ParseV2R2(originalBytes));
+        }
+        catch (Exception e) when (JsonError(e))
+        {
+            return JournalOpen.Failed(ReasonKey(e), rolling, v1, rev, rev2);
+        }
+        var backupPath = Rev2BackupPath(folder);
+        try
+        {
+            if (!WriteIndependentBackup(backupPath, originalBytes))
+                return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
+        }
+        catch (Exception e) when (JsonError(e))
+        {
+            return JournalOpen.Failed(JournalMessages.RevisionBackupFailed, rolling, v1, rev, rev2);
+        }
+        try { WriteAtomic(folder, journal); }
+        catch (Exception e) when (JsonError(e))
+        {
+            try
+            {
+                var file = JournalPath(folder);
+                if (File.Exists(file) && !File.ReadAllBytes(file).AsSpan().SequenceEqual(originalBytes))
+                    File.WriteAllBytes(file, originalBytes);
+            }
+            catch { }
+            return JournalOpen.Failed(JournalMessages.RevisionMigrationFailed, rolling, v1, rev, rev2);
+        }
+        return new JournalOpen(journal, false, "", null, File.Exists(AutoBackupPath(folder)),
+            File.Exists(V1BackupPath(folder)), File.Exists(Rev1BackupPath(folder)), File.Exists(Rev2BackupPath(folder)));
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -493,19 +740,19 @@ internal static class ModStorage
     }
 
     static JournalOpen MigrateUnlocked(string folder, byte[] originalBytes, ContentSnapshot snapshot,
-        bool rolling, bool v1, bool rev)
+        bool rolling, bool v1, bool rev, bool rev2)
     {
         if (!BuildV1(originalBytes, snapshot, out var journal, out var report, out var reason))
-            return JournalOpen.Failed(reason, rolling, v1, rev);
+            return JournalOpen.Failed(reason, rolling, v1, rev, rev2);
         var backupPath = V1BackupPath(folder);
         try
         {
             if (!WriteIndependentBackup(backupPath, originalBytes))
-                return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
         }
         catch (Exception e) when (JsonError(e))
         {
-            return JournalOpen.Failed(JournalMessages.BackupFailed, rolling, v1, rev);
+            return JournalOpen.Failed(JournalMessages.BackupFailed, rolling, v1, rev, rev2);
         }
         try { WriteAtomic(folder, journal); }
         catch (Exception e) when (JsonError(e))
@@ -517,10 +764,10 @@ internal static class ModStorage
                     File.WriteAllBytes(file, originalBytes);
             }
             catch { }
-            return JournalOpen.Failed(JournalMessages.MigrationFailed, rolling, v1, rev);
+            return JournalOpen.Failed(JournalMessages.MigrationFailed, rolling, v1, rev, rev2);
         }
         return new JournalOpen(journal, false, "", report, File.Exists(AutoBackupPath(folder)),
-            File.Exists(V1BackupPath(folder)), File.Exists(Rev1BackupPath(folder)));
+            File.Exists(V1BackupPath(folder)), File.Exists(Rev1BackupPath(folder)), File.Exists(Rev2BackupPath(folder)));
     }
 
     public static Journal Load(ContentSnapshot snapshot = null)
@@ -577,7 +824,9 @@ internal static class ModStorage
             var existing = journal.Inventory.Find(c => c.Id == fish.Id);
             if (existing != null) return journal;
             if (fish == null || fish.Id == Guid.Empty || !ValidSpecies(fish.SpeciesId) || fish.Grams <= 0 ||
-                fish.CaughtAt == default || !Enum.IsDefined(fish.Origin) || !Enum.IsDefined(fish.Location))
+                fish.CaughtAt == default || !Enum.IsDefined(fish.Origin) || !Enum.IsDefined(fish.Location) ||
+                fish.PriceAtCatch < 0 ||
+                (!string.IsNullOrEmpty(fish.CaughtSiteId) && !JournalRules.ValidSiteId(fish.CaughtSiteId)))
                 throw new InvalidDataException();
             if (fish.Location == FishLocation.FishBag && journal.Full) throw new JournalFullException();
 
@@ -586,18 +835,30 @@ internal static class ModStorage
             if (index < 0)
             {
                 journal.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt,
-                    fish.Shiny ? 1 : 0));
+                    fish.Shiny ? 1 : 0, true, fish.CaughtAt));
             }
             else
             {
                 var entry = journal.Codex[index];
-                journal.Codex[index] = entry with
+                if (entry.Count == 0)
                 {
-                    Count = entry.Count + 1,
-                    MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
-                    FirstCaughtAt = fish.CaughtAt < entry.FirstCaughtAt ? fish.CaughtAt : entry.FirstCaughtAt,
-                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
-                };
+                    journal.Codex[index] = new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt,
+                        fish.Shiny ? 1 : 0, true, fish.CaughtAt);
+                }
+                else
+                {
+                    bool record = fish.Grams > entry.MaxGrams;
+                    journal.Codex[index] = entry with
+                    {
+                        Count = entry.Count + 1,
+                        MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
+                        FirstCaughtAt = entry.FirstCaughtAt == default || fish.CaughtAt < entry.FirstCaughtAt
+                            ? fish.CaughtAt : entry.FirstCaughtAt,
+                        ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0),
+                        Encountered = true,
+                        RecordAt = record ? fish.CaughtAt : entry.RecordAt
+                    };
+                }
             }
             journal.Sequence++;
             journal.UpdatedAt = DateTimeOffset.Now;
@@ -635,12 +896,13 @@ internal static class ModStorage
             string folder;
             try { folder = Folder; Directory.CreateDirectory(folder); }
             catch (Exception e) when (JsonError(e)) { return JournalOpen.Failed(JournalMessages.RecoveryFailed, false, false); }
-            bool rolling = false, v1 = false, rev = false;
+            bool rolling = false, v1 = false, rev = false, rev2 = false;
             try
             {
                 rolling = File.Exists(AutoBackupPath(folder));
                 v1 = File.Exists(V1BackupPath(folder));
                 rev = File.Exists(Rev1BackupPath(folder));
+                rev2 = File.Exists(Rev2BackupPath(folder));
             }
             catch (Exception e) when (JsonError(e)) { return JournalOpen.Failed(JournalMessages.RecoveryFailed, false, false); }
             string sourcePath = source switch
@@ -648,10 +910,11 @@ internal static class ModStorage
                 "bak" => AutoBackupPath(folder),
                 "v1" => V1BackupPath(folder),
                 "rev" => Rev1BackupPath(folder),
+                "rev2" => Rev2BackupPath(folder),
                 _ => null
             };
             if (sourcePath == null || !File.Exists(sourcePath))
-                return JournalOpen.Failed(JournalMessages.NoBackup, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.NoBackup, rolling, v1, rev, rev2);
 
             byte[] candidate;
             try
@@ -661,33 +924,40 @@ internal static class ModStorage
                 if (header.version == 1)
                 {
                     if (!BuildV1(candidate, snapshot, out _, out _, out var reason))
-                        return JournalOpen.Failed(reason, rolling, v1, rev);
+                        return JournalOpen.Failed(reason, rolling, v1, rev, rev2);
                     if (File.Exists(V1BackupPath(folder)) &&
                         !File.ReadAllBytes(V1BackupPath(folder)).AsSpan().SequenceEqual(candidate))
-                        return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev);
+                        return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
                 }
                 else if (header.version == 2)
                 {
                     if (header.revision is > Journal.CurrentRevision)
-                        return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev);
+                        return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev, rev2);
                     if (header.revision == 1)
                     {
                         ParseV2R1(candidate);
                         if (File.Exists(Rev1BackupPath(folder)) &&
                             !File.ReadAllBytes(Rev1BackupPath(folder)).AsSpan().SequenceEqual(candidate))
-                            return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev);
+                            return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
+                    }
+                    else if (header.revision == 2)
+                    {
+                        ParseV2R2(candidate);
+                        if (File.Exists(Rev2BackupPath(folder)) &&
+                            !File.ReadAllBytes(Rev2BackupPath(folder)).AsSpan().SequenceEqual(candidate))
+                            return JournalOpen.Failed(JournalMessages.BackupConflict, rolling, v1, rev, rev2);
                     }
                     else if (header.revision == Journal.CurrentRevision) ParseV2(candidate);
-                    else return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev);
+                    else return JournalOpen.Failed(JournalMessages.ValidationFailed, rolling, v1, rev, rev2);
                 }
                 else if (header.version > Journal.CurrentVersion)
-                    return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev);
+                    return JournalOpen.Failed(JournalMessages.Future, rolling, v1, rev, rev2);
                 else
-                    return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev);
+                    return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev, rev2);
             }
             catch (Exception e) when (JsonError(e))
             {
-                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev, rev2);
             }
 
             var file = JournalPath(folder);
@@ -695,7 +965,7 @@ internal static class ModStorage
             try { if (File.Exists(file)) original = File.ReadAllBytes(file); }
             catch (Exception e) when (JsonError(e))
             {
-                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev, rev2);
             }
             if (original != null)
             {
@@ -712,7 +982,7 @@ internal static class ModStorage
                 }
                 catch (Exception e) when (JsonError(e))
                 {
-                    return JournalOpen.Failed(JournalMessages.CorruptCopyFailed, rolling, v1, rev);
+                    return JournalOpen.Failed(JournalMessages.CorruptCopyFailed, rolling, v1, rev, rev2);
                 }
             }
             var restoreTemp = Path.Combine(folder, "journal.restore.tmp");
@@ -725,7 +995,7 @@ internal static class ModStorage
             catch (Exception e) when (JsonError(e))
             {
                 try { if (File.Exists(restoreTemp)) File.Delete(restoreTemp); } catch { }
-                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev, rev2);
             }
 
             var opened = OpenUnlocked(snapshot);
@@ -741,7 +1011,7 @@ internal static class ModStorage
                     else if (File.Exists(file)) File.Delete(file);
                 }
                 catch { }
-                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev);
+                return JournalOpen.Failed(JournalMessages.RecoveryFailed, rolling, v1, rev, rev2);
             }
             return opened;
         }

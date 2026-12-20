@@ -20,8 +20,9 @@ internal sealed class SettlementService
     public bool HasRollingBackup { get; private set; }
     public bool HasV1Backup { get; private set; }
     public bool HasRevisionBackup { get; private set; }
+    public bool HasRev2Backup { get; private set; }
     public bool LastRecord { get; private set; }
-    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup;
+    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup;
     public bool Full => Journal.Full;
     public bool Fixture => fixture?.Invoke() ?? false;
 
@@ -40,6 +41,7 @@ internal sealed class SettlementService
         HasRollingBackup = opened.HasRollingBackup;
         HasV1Backup = opened.HasV1Backup;
         HasRevisionBackup = opened.HasRevisionBackup;
+        HasRev2Backup = opened.HasRev2Backup;
         if (opened.ReadOnly)
         {
             ReadOnly = true;
@@ -94,6 +96,29 @@ internal sealed class SettlementService
             Issue = JournalMessages.ValidationFailed;
             return false;
         }
+    }
+
+    public string NextStoryEvent() => StoryEngine.NextEvent(Journal);
+
+    public bool MarkEventSeen(string eventId, bool skipped)
+    {
+        if (string.IsNullOrWhiteSpace(eventId) || ReadOnly) return false;
+        bool pending = Journal?.Story?.PendingNotices?.Any(n => n != null && n.Id == eventId) == true;
+        if (!pending && Journal?.Story?.SeenEvents?.Contains(eventId) == true) return true;
+        bool current = NextStoryEvent() == eventId;
+        if (!pending && !current) return false;
+        return Change(j =>
+        {
+            if (string.IsNullOrWhiteSpace(eventId)) return false;
+            j.Story ??= new();
+            j.Story.SeenEvents ??= [];
+            j.Story.PendingNotices ??= [];
+            j.Story.SeenEvents.Add(eventId);
+            j.Story.PendingNotices.RemoveAll(n => n != null && n.Id == eventId);
+            StoryEngine.Evaluate(j, content?.Invoke(), DateTimeOffset.Now);
+            JournalRules.SyncUnlocks(j, Fixture, content?.Invoke());
+            return true;
+        }, false);
     }
 
     T Change<T>(Func<Journal, T> change, T failure, Action<string> rejected = null, long? expectedSequence = null)
@@ -180,7 +205,8 @@ internal sealed class SettlementService
     }
 
     // The round ID is also the persisted catch ID. Only publish after atomic replacement succeeds.
-    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin, int? grams = null)
+    public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin, int? grams = null,
+        string siteId = null, bool? highTide = null, bool forcedPity = false)
     {
         LastRecord = false;
         var already = Journal?.Inventory?.FirstOrDefault(c => c.Id == round);
@@ -196,31 +222,24 @@ internal sealed class SettlementService
                 ? Math.Clamp(grams.Value, target.Min, target.Max)
                 : FishDifficulty.RollGrams(target, rng);
             bool shiny = rng.Next(200) == 0;
-            bool first = prior == null;
+            bool first = prior == null || prior.Count == 0;
             record = first || caughtGrams > prior.MaxGrams;
             var caughtAt = DateTimeOffset.Now;
             long price = Economy.Price(target, caughtGrams, shiny, origin);
             var fish = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, origin,
-                FishLocation.FishBag, false, price);
+                FishLocation.FishBag, false, price, siteId ?? "");
             fish = fish with { Locked = JournalRules.DefaultLocked(target.Rank, fish, first, record) };
             if (j.Full) throw new JournalFullException();
             j.Inventory.Add(fish);
-            var index = j.Codex.FindIndex(c => c.SpeciesId == fish.SpeciesId);
-            if (index < 0)
-                j.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt, fish.Shiny ? 1 : 0));
-            else
-            {
-                var entry = j.Codex[index];
-                j.Codex[index] = entry with
-                {
-                    Count = entry.Count + 1,
-                    MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
-                    FirstCaughtAt = fish.CaughtAt < entry.FirstCaughtAt ? fish.CaughtAt : entry.FirstCaughtAt,
-                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
-                };
-            }
+            StoryEngine.RecordCatch(j, target, caughtGrams, shiny, caughtAt, siteId ?? "",
+                origin == FishOrigin.Manual, first, record, highTide);
             j.Experience += target.XpBase;
-            JournalRules.SyncUnlocks(j, Fixture, content?.Invoke());
+            if (origin == FishOrigin.Manual && !string.IsNullOrWhiteSpace(siteId) &&
+                target.Rank < 5 && !forcedPity)
+                StoryEngine.TryClaimKeepsake(j, siteId, rng, caughtAt);
+            var data = content?.Invoke();
+            StoryEngine.Evaluate(j, data, caughtAt);
+            JournalRules.SyncUnlocks(j, Fixture, data);
             if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
             AddTransaction(j, "catch", round.ToString(), 0, target.XpBase, target.SaveId);
             committed = fish;
@@ -255,7 +274,7 @@ internal sealed class SettlementService
         }, false);
     }
 
-    public bool OnManualBite(Guid roundId, FishDef target)
+    public bool OnManualBite(Guid roundId, FishDef target, string siteId = null)
     {
         if (Journal?.ActiveRound == null || Journal.ActiveRound.RoundId != roundId || Journal.ActiveRound.PityApplied)
             return true;
@@ -274,6 +293,8 @@ internal sealed class SettlementService
                 PityApplied = true
             };
             j.Pity = AdvancePity(j.Pity, target, j.ActiveRound.BossEligible);
+            if (!string.IsNullOrWhiteSpace(siteId))
+                StoryEngine.RecordEncounter(j, siteId, target, DateTimeOffset.Now);
             return true;
         }, false);
     }
@@ -304,7 +325,7 @@ internal sealed class SettlementService
     }
 
     public bool CompleteAuto(Guid round, FishDef target, string rodId, string baitId, Random rng, bool success,
-        out FishInstance fish, int? grams = null)
+        out FishInstance fish, int? grams = null, string siteId = null, bool highTide = false)
     {
         FishInstance caught = null;
         bool duplicate = false;
@@ -340,30 +361,19 @@ internal sealed class SettlementService
                     ? Math.Clamp(grams.Value, target.Min, target.Max)
                     : FishDifficulty.RollGrams(target, rng);
                 bool shiny = rng.Next(200) == 0;
-                bool first = prior == null;
+                bool first = prior == null || prior.Count == 0;
                 bool record = first || caughtGrams > prior.MaxGrams;
                 var caughtAt = DateTimeOffset.Now;
                 long price = Economy.Price(target, caughtGrams, shiny, FishOrigin.Automatic);
                 var item = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, FishOrigin.Automatic,
-                    FishLocation.FishBag, false, price);
+                    FishLocation.FishBag, false, price, siteId ?? "");
                 item = item with { Locked = JournalRules.DefaultLocked(target.Rank, item, first, record) };
                 j.Inventory.Add(item);
-                var index = j.Codex.FindIndex(c => c.SpeciesId == item.SpeciesId);
-                if (index < 0)
-                    j.Codex.Add(new CodexEntry(item.SpeciesId, 1, item.Grams, item.CaughtAt, item.Shiny ? 1 : 0));
-                else
-                {
-                    var entry = j.Codex[index];
-                    j.Codex[index] = entry with
-                    {
-                        Count = entry.Count + 1,
-                        MaxGrams = Math.Max(entry.MaxGrams, item.Grams),
-                        FirstCaughtAt = item.CaughtAt < entry.FirstCaughtAt ? item.CaughtAt : entry.FirstCaughtAt,
-                        ShinyCount = entry.ShinyCount + (item.Shiny ? 1 : 0)
-                    };
-                }
+                StoryEngine.RecordCatch(j, target, caughtGrams, shiny, caughtAt, siteId ?? "",
+                    false, first, record, highTide);
                 j.Experience += target.XpBase;
-                JournalRules.SyncUnlocks(j, Fixture, content?.Invoke());
+                StoryEngine.Evaluate(j, data, caughtAt);
+                JournalRules.SyncUnlocks(j, Fixture, data);
                 AddTransaction(j, "auto_catch", roundKey, 0, target.XpBase, target.SaveId);
                 caught = item;
             }
@@ -414,6 +424,10 @@ internal sealed class SettlementService
             j.Coins += amount;
             var remove = ids.ToHashSet();
             j.Inventory.RemoveAll(f => remove.Contains(f.Id));
+            StoryEngine.RecordSale(j, selected);
+            var data = content?.Invoke();
+            StoryEngine.Evaluate(j, data, DateTimeOffset.Now);
+            JournalRules.SyncUnlocks(j, Fixture, data);
             AddTransaction(j, "sell", "", amount, 0, "");
             return true;
         }, false, code => error = code);
@@ -546,7 +560,7 @@ internal sealed class SettlementService
             }
             if (j.Full) throw new JournalFullException();
             var prior = j.Entry(def.SaveId);
-            bool first = prior == null;
+            bool first = prior == null || prior.Count == 0;
             bool record = first || grams > prior.MaxGrams;
             var caughtAt = DateTimeOffset.Now;
             price = Economy.Price(def, grams, shiny, origin);
@@ -554,16 +568,23 @@ internal sealed class SettlementService
             fish = fish with { Locked = locked ?? JournalRules.DefaultLocked(def.Rank, fish, first, record) };
             j.Inventory.Add(fish);
             var index = j.Codex.FindIndex(c => c.SpeciesId == fish.SpeciesId);
-            if (index < 0) j.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt, fish.Shiny ? 1 : 0));
+            if (index < 0)
+                j.Codex.Add(new CodexEntry(fish.SpeciesId, 1, fish.Grams, fish.CaughtAt,
+                    fish.Shiny ? 1 : 0, true, (first || record) ? fish.CaughtAt : (DateTimeOffset?)null));
             else
             {
                 var entry = j.Codex[index];
+                int priorCount = entry.Count;
                 j.Codex[index] = entry with
                 {
-                    Count = entry.Count + 1,
+                    Count = priorCount + 1,
                     MaxGrams = Math.Max(entry.MaxGrams, fish.Grams),
-                    FirstCaughtAt = fish.CaughtAt < entry.FirstCaughtAt ? fish.CaughtAt : entry.FirstCaughtAt,
-                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0)
+                    FirstCaughtAt = priorCount == 0 || entry.FirstCaughtAt == default ||
+                        fish.CaughtAt < entry.FirstCaughtAt
+                        ? fish.CaughtAt : entry.FirstCaughtAt,
+                    ShinyCount = entry.ShinyCount + (fish.Shiny ? 1 : 0),
+                    Encountered = true,
+                    RecordAt = (first || record) ? fish.CaughtAt : entry.RecordAt
                 };
             }
             AddTransaction(j, "ext_add_fish", requestId?.ToString() ?? id.ToString(), 0, 0, fish.SpeciesId);

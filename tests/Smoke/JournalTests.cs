@@ -67,7 +67,10 @@ internal static class JournalTests
                 opened.Journal.Rods.Single() == new RodState(ContentSnapshot.Bamboo, 60) &&
                 opened.Journal.AutoDeviceDurability == null &&
                 opened.Journal.BaitUses[ContentSnapshot.Bread] == 30 &&
-                opened.Journal.Pity == new PityState() && opened.Journal.Transactions.Count == 0, "v2 header");
+                opened.Journal.Pity == new PityState() && opened.Journal.Transactions.Count == 0 &&
+                opened.Journal.Story is { CompletedChapters.Count: 0, SeenEvents.Count: 0, ClaimedRewards.Count: 0,
+                    Collectibles.Count: 0, SiteProgress.Count: 0, PendingNotices.Count: 0 } &&
+                !opened.HasRev2Backup, "v2 header");
             Require(File.ReadAllBytes(Path.Combine(folder, "journal.v1.backup.json")).SequenceEqual(emptyV1),
                 "Exact v1 backup");
             using (var doc = JsonDocument.Parse(File.ReadAllBytes(file)))
@@ -75,7 +78,7 @@ internal static class JournalTests
                 NoForbiddenFields(doc.RootElement,
                     ["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex",
                      "Coins", "Experience", "UnlockedSites", "Rods", "AutoDeviceDurability", "BaitUses",
-                     "Pity", "ActiveRound", "Transactions"], "v2 root fields");
+                     "Pity", "ActiveRound", "Transactions", "Story"], "v2 root fields");
             }
             var again = ModStorage.Open(content);
             Require(!again.ReadOnly && again.Report == null && again.Journal.SaveId == opened.Journal.SaveId &&
@@ -93,19 +96,22 @@ internal static class JournalTests
             var legacy = opened.Journal.Inventory.Single();
             Require(legacy.Id == single.Item1 && legacy.SpeciesId == "01" && legacy.Grams == 500 &&
                 legacy.Shiny && legacy.Origin == FishOrigin.Legacy && legacy.Location == FishLocation.FishBag &&
-                legacy.Locked && legacy.PriceAtCatch == 0, "Legacy fish fields");
+                legacy.Locked && legacy.PriceAtCatch == 0 && legacy.CaughtSiteId == "", "Legacy fish fields");
             var codex = opened.Journal.Codex.Single();
             Require(codex.SpeciesId == "01" && codex.Count == 1 && codex.MaxGrams == 500 &&
-                codex.FirstCaughtAt == stamp && codex.ShinyCount == 1, "Legacy codex");
+                codex.FirstCaughtAt == stamp && codex.ShinyCount == 1 &&
+                codex.Encountered && codex.RecordAt == null, "Legacy codex");
             using (var doc = JsonDocument.Parse(File.ReadAllBytes(file)))
             {
                 NoForbiddenFields(doc.RootElement.GetProperty("Inventory")[0],
-                    ["Id", "SpeciesId", "Grams", "CaughtAt", "Shiny", "Origin", "Location", "Locked", "PriceAtCatch"],
+                    ["Id", "SpeciesId", "Grams", "CaughtAt", "Shiny", "Origin", "Location", "Locked", "PriceAtCatch", "CaughtSiteId"],
                     "inventory fields");
                 NoForbiddenFields(doc.RootElement.GetProperty("Codex")[0],
-                    ["SpeciesId", "Count", "MaxGrams", "FirstCaughtAt", "ShinyCount"], "codex fields");
+                    ["SpeciesId", "Count", "MaxGrams", "FirstCaughtAt", "ShinyCount", "Encountered", "RecordAt"], "codex fields");
                 Require(doc.RootElement.GetProperty("Inventory")[0].GetProperty("Origin").GetString() == "Legacy" &&
-                    doc.RootElement.GetProperty("Inventory")[0].GetProperty("Location").GetString() == "FishBag",
+                    doc.RootElement.GetProperty("Inventory")[0].GetProperty("Location").GetString() == "FishBag" &&
+                    doc.RootElement.GetProperty("Codex")[0].GetProperty("Encountered").GetBoolean() &&
+                    doc.RootElement.GetProperty("Codex")[0].GetProperty("RecordAt").ValueKind == JsonValueKind.Null,
                     "Enum strings");
             }
 
@@ -260,7 +266,8 @@ internal static class JournalTests
             var first = new FishInstance(Guid.NewGuid(), "00", 120, stamp, false);
             var journal = ModStorage.Append(first, content);
             Require(journal.Version == 2 && journal.Sequence == 1 && journal.Inventory.Single() == first &&
-                journal.Codex.Single() is { SpeciesId: "00", Count: 1, MaxGrams: 120, ShinyCount: 0 },
+                journal.Codex.Single() is { SpeciesId: "00", Count: 1, MaxGrams: 120, ShinyCount: 0,
+                    Encountered: true, RecordAt: var firstRecord } && firstRecord == stamp,
                 "First v2 append");
             var saveId = journal.SaveId;
             var duplicateRound = ModStorage.Append(first, content);
@@ -269,8 +276,9 @@ internal static class JournalTests
             var second = new FishInstance(Guid.NewGuid(), "00", 80, stamp.AddMinutes(1), true);
             journal = ModStorage.Append(second, content);
             Require(journal.Sequence == 2 && journal.Inventory.Count == 2 &&
-                journal.Codex.Single() is { Count: 2, MaxGrams: 120, FirstCaughtAt: var caughtAt, ShinyCount: 1 } &&
-                caughtAt == stamp, "Codex aggregation");
+                journal.Codex.Single() is { Count: 2, MaxGrams: 120, FirstCaughtAt: var caughtAt, ShinyCount: 1,
+                    Encountered: true, RecordAt: var keptRecord } && caughtAt == stamp && keptRecord == stamp,
+                "Codex aggregation");
             journal = ModStorage.SetLocked(second.Id, true, content);
             Require(journal.Sequence == 3 && journal.Inventory.Single(f => f.Id == second.Id).Locked, "Lock persists");
             var lockFile = File.ReadAllBytes(file);
@@ -343,7 +351,7 @@ internal static class JournalTests
             var sessionPet = new PetStatus(new object(), "");
             double clock = 0;
             var store = new ContentStore();
-            var session = new FishingSession(store, () => sessionPet, new Random(1), () => clock);
+            var session = new FishingSession(store, () => sessionPet, new Random(1), () => clock, () => true);
             session.Start(ContentSnapshot.Bread, 0, false);
             Require(session.Running, "Start below capacity");
             session.Stop();
@@ -369,7 +377,7 @@ internal static class JournalTests
             clock = 0;
             store = new ContentStore();
             sessionPet = new PetStatus(new object(), "");
-            session = new FishingSession(store, () => sessionPet, new ScriptedZero(), () => clock);
+            session = new FishingSession(store, () => sessionPet, new ScriptedZero(), () => clock, () => true);
             session.Start(ContentSnapshot.Bread, 0, false);
             for (int i = 0; i < 40 && session.Caught == 0; i++) { clock++; session.Pulse(); }
             Require(session.Caught == 1 && session.Pause == PauseReason.Full && session.Running,
@@ -437,7 +445,7 @@ internal static class JournalTests
             opened = ModStorage.Recover("bak", content);
             Require(opened.ReadOnly && opened.Reason == JournalMessages.NoBackup &&
                 File.ReadAllBytes(file).SequenceEqual(corrupt), "Missing backup leaves file");
-            Console.WriteLine("PASS v2 migration (empty/single/30/1000/overflow), duplicates, placeholders, backup/write failure, read-only, capacity, codex history, recovery");
+            Console.WriteLine("PASS v3 migration (empty/single/30/1000/overflow), duplicates, placeholders, backup/write failure, read-only, capacity, codex history, recovery");
         }
         finally
         {

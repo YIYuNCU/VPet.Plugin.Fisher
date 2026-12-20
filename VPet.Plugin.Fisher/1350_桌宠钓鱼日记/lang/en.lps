@@ -285,3 +285,213 @@
 内容包#Content packs:|
 钓鱼日记#Fishing Diary:|
 钓鱼日记 设置#Fishing Diary Settings:|
+日记#Diary:|
+远游渔记#Far-Journey Fishing Journal:|
+跳过对话#Skip dialogue:|
+当前章节#Current chapter:|
+章节目标#Chapter goals:|
+章节进度#Chapter progress:|
+区域探索#Area exploration:|
+旅途收集#Journey collection:|
+传闻#Rumors:|
+回顾#Recap:|
+信物#Keepsakes:|
+明信片#Postcards:|
+称号#Titles:|
+航线图#Route map:|
+已获得#Obtained:|
+未获得#Not obtained:|
+已完成#Completed:|
+未完成#Not completed:|
+已遭遇#Encountered:|
+已首获#First caught:|
+未遭遇#Not encountered:|
+钓法提示#Fishing hint:|
+生态线索#Ecology clue:|
+重量纪录#Weight record:|
+首次捕获#First catch:|
+获得奖励#Rewards:|
+暂无记录#No records yet:|
+暂无传闻#No rumors yet:|
+首卷原生#Vol. 1 native:|
+本地名册#Local roster:|
+旧渡口的失物箱#Lost Box at the Old Ferry:|
+旧船票的背面#Back of the Old Ticket:|
+未描完的航线图#The Unfinished Route Map:|
+日记展开一张航线图，地图边缘仍有几条未描完的航线。#The journal opens to a route map; a few unfinished routes remain along its edges.:|
+水尺拓印#Water-gauge rubbing:|
+记入日记，不占鱼篓#Recorded in the diary; uses no fish bag space:|
+无耐久#No durability:|
+樱岸明信片#Blossom Shore Postcard:|
+枫溪明信片#Maple Creek Postcard:|
+灯塔明信片#Lighthouse Postcard:|
+灯塔记录员#Lighthouse Chronicler:|
+沿途拾光#Wayside Light Gatherer:|
+渡口传书人#Ferry Messenger:|
+集齐萝莉湖畔 10 种原生鱼。#Collect all 10 native fish of Loli Lake.:|
+集齐枫叶溪谷 10 种原生鱼。#Collect all 10 native fish of Maple Gorge.:|
+集齐晴空海岸 10 种原生鱼。#Collect all 10 native fish of Sunny Coast.:|
+完成第三章「潮汐彼岸」。#Complete Chapter 3, "Far Shore of the Tides".:|
+完成首卷三章并登记三王图鉴。#Complete all three chapters of Volume 1 and register all three guardians in the journal.:|
+春樱初遇#Spring Blossom Encounter:|
+逆流寻枫#Seeking Maple Upstream:|
+潮汐彼岸#Far Shore of the Tides:|
+【旁白】旧渡口的木栈桥边摆着一只掉漆的失物箱。翻开最底层，是一本夹着干樱瓣的《远游渔记》。#[Narration] Beside the old wooden pier sits a lost-and-found box with its paint peeling. At the very bottom lies The Far-Journey Fishing Journal, with a dried cherry blossom pressed between its pages.:|
+【旁白】每一页都画着一段水岸，唯独水下的鱼影被留成了空白轮廓。扉页里夹着一张泛黄的旧船票，背面留着一行字：#[Narration] Every page depicts a stretch of shoreline, but the fish beneath the water are left as blank outlines. Tucked inside the title page is a yellowed old ticket, with a line on its back::|
+【船票背面】「下一站，等你填。」#[Back of the Ticket] "The next stop is yours to fill in.":|
+【行动引导】带上青竹竿和面包屑，从萝莉湖畔开始写下第一页吧。#[Action Hint] Take the bamboo rod and bread crumbs, and write your first page at Loli Lake.:|
+阿澄：「又有人把那本旧日记翻出来了呀。别急着往远处甩，先在这里听一会儿水声。」#Acheng: "Someone has dug out that old diary again. Don't rush to cast far. First, listen to the water here for a while.":|
+阿澄：「先别收线。看那片花瓣，浮漂沉得比它还低时，才轮到你。」#Acheng: "Don't reel in yet. Watch that petal. Only when the float sinks below it is it your turn.":|
+阿澄：「废弃渡口的木桩长满水草，浅滩里常有鱼群巡游。先试着亲手钓上一条，顺便认认湖里的老住客，再挑一条多出来的拿去镇上换点渔币吧。」#Acheng: "The pilings of the abandoned ferry are overgrown with waterweed, and schools of fish often patrol the shallows. Try landing one by hand first, get to know the lake's longtime residents, then pick an extra one to trade for a few coins in town.":|
+阿澄：「手稳了，眼也亮了。看来这本《远游渔记》终于等到了下一位肯动笔的人。」#Acheng: "Steady hands and sharp eyes. It seems The Far-Journey Fishing Journal has finally found someone willing to take up the pen.":|
+阿澄：「把这个带走吧——我把渡口那只旧铜铃改成了自动钓鱼装置。忙着别的事时，把它架在栈桥上，它会替你听漂声。」#Acheng: "Take this with you—I turned the ferry's old bronze bell into an auto fishing device. When you're busy with other things, set it on the pier and it will listen for bites in your place.":|
+阿澄：「顺便捎上这盒蚯蚓。等你升到 Lv.5、准备好沿着溪流往山里走时，枫叶溪谷的路就为你敞开了。」#Acheng: "And take this box of worms. Once you reach Lv.5 and are ready to follow the stream into the mountains, the road to Maple Gorge will open for you.":|
+小岚：「你就是带着旧渡口日记来的人？正好，我刚抄完上游的旧水尺。」#Xiaolan: "You're the one carrying the old ferry diary? Good timing. I just finished copying the old water gauge upstream.":|
+小岚：「水声突然轻了？那是鱼躲进了石头背后。别跟着它一起松劲。」#Xiaolan: "The water suddenly sounds lighter? That's a fish hiding behind a rock. Don't slacken with it.":|
+小岚：「急流和石后回水养着截然不同的鱼群。帮我在这段溪谷记下五种鱼，再亲手拉上一条稀罕家伙，我就把水尺拓印送你夹进日记里。」#Xiaolan: "Rapids and the eddies behind rocks harbor completely different fish. Help me record five species in this gorge and hand-reel in one rare catch, and I'll give you the water-gauge rubbing to press into your diary.":|
+小岚：「漂亮！能在急流里稳住这一下突然卸力，看来你已经摸清溪谷的脾气了。」#Xiaolan: "Nice! Holding steady through that sudden slack in the rapids—you've clearly learned the gorge's temper.":|
+小岚：「这是刚拓好的旧水尺，还有一点路费和一盒小虾——往海边去用得上。水尺背面刻着一座灯塔的印记，等升到 Lv.10，去晴空海岸看看吧。」#Xiaolan: "Here's the freshly rubbed copy of the old water gauge, plus a little travel money and a box of shrimp—useful when you head for the sea. The back of the gauge is carved with the mark of a lighthouse. Once you reach Lv.10, visit Sunny Coast.":|
+望叔：「顺着水尺找到灯塔来了？把日记翻开我瞧瞧——嗯，笔迹换人了，可走的还是那条老路。」#Uncle Wang: "Followed the water gauge all the way to the lighthouse, have you? Open that diary and let me see—hm, a new hand, but still the same old road.":|
+望叔：「那道白线不是浪头，是上一次涨潮留下的盐。把两次水位都记下来吧。」#Uncle Wang: "That white line isn't surf. It's salt left by the last high tide. Make note of both water levels.":|
+望叔：「海风不像湖水和溪水讲客气。在这片岸边记下七种海鱼，再把涨潮与退潮各记上一竿，这张航线图才算接得上。」#Uncle Wang: "Sea wind doesn't play as nice as lake or stream water. Record seven sea fish along this shore and log a cast at high tide and at low tide, and this route map will finally connect.":|
+望叔：「涨潮、退潮都记全了。灯塔的旧航线图，你现在有资格翻到背面。」#Uncle Wang: "High tide and low tide, all recorded. You've earned the right to turn the lighthouse's old route map over.":|
+望叔：「瞧，图边还留着几条没画完的虚线——群岛也好，内陆的湿地和远湖也好，都是以后才去的地方。收下这份酬劳和『灯塔记录员』的章吧。」#Uncle Wang: "Look—several unfinished dashed lines still run along the edges: archipelagos, inland wetlands, distant lakes, all places for later. Take this reward and the 'Lighthouse Chronicler' seal.":|
+望叔：「还有，这张没写目的地的空白船票归你了。」#Uncle Wang: "And this blank ticket with no destination written on it—it's yours now.":|
+【旁白】你将春樱湖主、枫焰龙鳟与苍蓝剑皇的三张鱼王拓印并排叠在旧船票背面，对着灯塔的暖光举起。#[Narration] You lay the three guardian rubbings—Blossom guardian, Flame dragon trout, and Azure sailfish—side by side on the back of the old ticket and hold them up to the lighthouse's warm glow.:|
+【旁白】纸纹间透出一串叠印在一起的历任记录员签名——从渡口、山溪到海岸，每一代人都在同一张船票上留过墨痕。#[Narration] Through the grain of the paper appear a string of overlapping signatures from every keeper before you—from the ferry to the mountain stream to the coast, each generation left its ink on the same ticket.:|
+【日记结语】「旅程没有终点页。这一卷合上，下一卷的空白正在风里翻动。」#[Diary Closing] "A journey has no final page. As this volume closes, the blank pages of the next are already turning in the wind.":|
+「收线时，一只塞着软木塞的玻璃漂流瓶顺着花瓣漂到了脚边。」#"As you reeled in, a corked glass drift bottle floated to your feet along with the petals.":|
+收线时，一只塞着软木塞的玻璃漂流瓶顺着花瓣漂到了脚边。#As you reeled in, a corked glass drift bottle floated to your feet along with the petals.:|
+「瓶里卷着半张旧船票存根，日期早已晕开，只剩渡口印章和一行小字：『樱落时莫急着收线，好鱼总在第二阵风后咬钩。』」#"Inside the bottle is half an old ticket stub. The date has long since bled away, leaving only the ferry stamp and a line of tiny writing: 'When the blossoms fall, don't rush to reel in; the best fish always bite after the second gust.'":|
+瓶里卷着半张旧船票存根，日期早已晕开，只剩渡口印章和一行小字：『樱落时莫急着收线，好鱼总在第二阵风后咬钩。』#Inside the bottle is half an old ticket stub. The date has long since bled away, leaving only the ferry stamp and a line of tiny writing: 'When the blossoms fall, don't rush to reel in; the best fish always bite after the second gust.':|
+「落叶被水流掀开一角，石缝里夹着半页浸过溪水的旧日记纸。」#"A fallen leaf is lifted by the current, revealing half a page of old diary paper soaked in stream water, wedged between the rocks.":|
+落叶被水流掀开一角，石缝里夹着半页浸过溪水的旧日记纸。#A fallen leaf is lifted by the current, revealing half a page of old diary paper soaked in stream water, wedged between the rocks.:|
+「纸页记着一串工整的水尺读数，末尾补了一句：『顺流漂来的枫叶转弯处，石下必有回水。上一站是湖，下一站听见了海风。』」#"The page holds a neat series of water-gauge readings, with a note added at the end: 'Where drifting maple leaves turn, there is always an eddy beneath the stones. The last stop was a lake; at the next, I heard the sea wind.'":|
+纸页记着一串工整的水尺读数，末尾补了一句：『顺流漂来的枫叶转弯处，石下必有回水。上一站是湖，下一站听见了海风。』#The page holds a neat series of water-gauge readings, with a note added at the end: 'Where drifting maple leaves turn, there is always an eddy beneath the stones. The last stop was a lake; at the next, I heard the sea wind.':|
+「退潮的礁石缝里卡着一枚沾满盐霜的黄铜钥匙。」#"Wedged in a crevice of the low-tide rocks is a brass key coated in salt.":|
+退潮的礁石缝里卡着一枚沾满盐霜的黄铜钥匙。#Wedged in a crevice of the low-tide rocks is a brass key coated in salt.:|
+「用它打开旧灯室的铁盒，里面是一本薄薄的留言册。不同年代的笔迹只写着同一句话：『潮会再涨，灯会常亮，替我们把没画完的鱼画下去。』」#"With it you open the tin box in the old lamp room. Inside is a thin guestbook. Handwriting from different eras all says the same thing: 'The tide will rise again, the lamp will stay lit; draw the fish we left unfinished.'":|
+用它打开旧灯室的铁盒，里面是一本薄薄的留言册。不同年代的笔迹只写着同一句话：『潮会再涨，灯会常亮，替我们把没画完的鱼画下去。』#With it you open the tin box in the old lamp room. Inside is a thin guestbook. Handwriting from different eras all says the same thing: 'The tide will rise again, the lamp will stay lit; draw the fish we left unfinished.':|
+「阿澄说，清晨或黄昏的小雨里，给花蜜团沾一片樱瓣，春樱湖主或许会现身。」#"Acheng says that in a light rain at dawn or dusk, dip a Nectar ball in a cherry petal, and the Blossom guardian may appear.":|
+阿澄说，清晨或黄昏的小雨里，给花蜜团沾一片樱瓣，春樱湖主或许会现身。#Acheng says that in a light rain at dawn or dusk, dip a Nectar ball in a cherry petal, and the Blossom guardian may appear.:|
+「小岚在观测本边缘记着：晨昏用蚯蚓守在红叶下游，留意枫焰龙鳟的第二次发力。」#"Xiaolan notes in the margin of her observation log: fish with a Worm at dawn or dusk below the red leaves, and watch for the Flame dragon trout's second surge.":|
+小岚在观测本边缘记着：晨昏用蚯蚓守在红叶下游，留意枫焰龙鳟的第二次发力。#Xiaolan notes in the margin of her observation log: fish with a Worm at dawn or dusk below the red leaves, and watch for the Flame dragon trout's second surge.:|
+「望叔指着礁石外侧：晨昏的涨潮时分，苍蓝剑皇会追着灯影掠过礁石。」#"Uncle Wang points beyond the rocks: at high tide around dawn or dusk, the Azure sailfish chases the lighthouse beam past the reef.":|
+望叔指着礁石外侧：晨昏的涨潮时分，苍蓝剑皇会追着灯影掠过礁石。#Uncle Wang points beyond the rocks: at high tide around dawn or dusk, the Azure sailfish chases the lighthouse beam past the reef.:|
+「铃铛第一次响起时，我把自己的名字写在了船票背面。」#"When the bell rang for the first time, I wrote my own name on the back of the ticket.":|
+铃铛第一次响起时，我把自己的名字写在了船票背面。#When the bell rang for the first time, I wrote my own name on the back of the ticket.:|
+「水尺背后刻着和船票一样的灯塔。原来上一位记录员也走过这条路。」#"Behind the water gauge is carved the same lighthouse as on the ticket. So the keeper before me walked this road too.":|
+水尺背后刻着和船票一样的灯塔。原来上一位记录员也走过这条路。#Behind the water gauge is carved the same lighthouse as on the ticket. So the keeper before me walked this road too.:|
+「望叔递来一张没写目的地的船票。这回，我知道该把它夹在哪一页了。」#"Uncle Wang handed me a ticket with no destination. This time, I know which page to tuck it into.":|
+望叔递来一张没写目的地的船票。这回，我知道该把它夹在哪一页了。#Uncle Wang handed me a ticket with no destination. This time, I know which page to tuck it into.:|
+亲手钓获一条湖畔鱼#Catch 1 lake fish by hand:|
+在湖畔发现 3 种内置鱼#Discover 3 native fish at the lake:|
+成功出售一条湖畔鱼#Sell 1 lake fish:|
+在溪谷发现 5 种内置鱼#Discover 5 native fish in the gorge:|
+亲手钓获 1 条溪谷稀有及以上鱼#Catch 1 rare-or-better gorge fish by hand:|
+在海岸发现 7 种内置鱼#Discover 7 native fish at the coast:|
+涨潮时在海岸成功钓获 1 条鱼#Land 1 fish at the coast during high tide:|
+退潮时在海岸成功钓获 1 条鱼#Land 1 fish at the coast during low tide:|
+首次出售优先选中未保护的重复湖鱼；出售不会减少图鉴记录。#First sale prioritizes unprotected duplicate lake fish; selling never reduces journal records.:|
+图鉴记录不会因出售减少。当前湖鱼都处于保护状态，你可以再钓一条重复鱼，或主动解除一条保护后再出售。#Journal records are never lost when selling. All your lake fish are currently protected; you can catch another duplicate, or remove protection from one before selling.:|
+清晨的浅水表层常泛起细碎涟漪，似乎爱吃最普通的碎屑。#Fine ripples often spread across the shallow surface at dawn; it seems to like the plainest scraps.:|
+短按找节拍即可稳住。#Tap briefly to find the rhythm and hold steady.:|
+水面结群，清晨活跃，偏爱浅水与面包屑。#Schools at the surface, active at dawn, favors Shallow water and Bread.:|
+芦苇根下的浅水区全天都有动静，小雨天似乎更愿意靠近土腥味。#Something stirs all day in the shallows by the reed roots, and in light rain it seems drawn to earthy scents.:|
+试探期较长，等浮漂完全沉下再提竿。#It nibbles for a while; wait until the float sinks completely before hooking.:|
+芦苇根下觅食，全天出没，雨天偏爱蚯蚓。#Feeds among reed roots, appears all day, prefers Worm in rain.:|
+白天浅滩水草边常有轻缓水纹，对甜谷香味很有兴趣。#Gentle ripples often stir by the shallow waterweeds in daytime; it has a taste for sweet grain.:|
+拉力起伏平稳，顺着长摆节奏收放。#Its pull rises and falls smoothly; reel and release with its long swing.:|
+浅滩啃草，白天活跃，偏爱浅水与玉米。#Grazes the shallows, active in daytime, favors Shallow water and Corn.:|
+黄昏时分旧石阶下的深水处会翻起泥泡，闻见谷粒便会游近。#At dusk, mud bubbles rise from the deep water below the old stone steps; it draws near at the smell of grain.:|
+体力偏厚，留出余力稳定收线。#It has plenty of stamina; save some strength and keep reeling steadily.:|
+石阶翻泥，黄昏活跃，偏爱深水与玉米。#Rootles the mud by the stone steps, active at dusk, favors Deep water and Corn.:|
+夜晚深泥底偶尔钻出细长水痕，雨夜里常循着蚯蚓气味现身。#Thin trails occasionally rise from the deep mud at night; on rainy nights it follows the scent of Worm.:|
+发力后会突然卸力，留意及时补线。#After a burst it suddenly goes slack; be ready to take up the line.:|
+泥底钻洞，夜间与雨天活跃，偏爱深水与蚯蚓。#Bores into the mud, active at night and in rain, favors Deep water and Worm.:|
+黄昏沉木阴影下的深处藏着伏击者，只对鲜活小饵动心。#At dusk, an ambusher lurks in the depths beneath sunken-wood shadows, tempted only by lively small bait.:|
+容易出现假动作，留意第二次变向。#It likes to feint; watch for its second turn.:|
+沉木伏击，黄昏活跃，偏爱深水与小虾。#Ambushes from sunken wood, active at dusk, favors Deep water and Shrimp.:|
+白天常有鲜亮影子绕着旧桥柱中层巡游，闻到花香便会停步。#By day, a bright shape often circles the middle depths around the old bridge posts, pausing at the scent of flowers.:|
+回游幅度较大，适合分段稳步收线。#Its circling swings wide; reel steadily in short stages.:|
+绕桥柱巡游，白天活跃，偏爱中水与花蜜团。#Circles the bridge posts, active by day, favors Midwater and Nectar.:|
+晴朗清晨的浅水花影里偶见粉光闪过，只追寻甜润花香。#Pink glints sometimes flash among flower shadows in the shallows on clear mornings; it seeks only sweet floral scents.:|
+爆发来得干脆，见浪纹先松手。#Its bursts come sharp and sudden; release as soon as you see the wake.:|
+花影中穿行，晴朗清晨活跃，偏爱浅水与花蜜团。#Darts among flower shadows, active on clear mornings, favors Shallow water and Nectar.:|
+深夜湖心偏中层映着淡银微光，似乎循着幽淡花蜜味游弋。#Late at night, a pale silver glimmer shows in the middle depths at the lake's heart, drifting after a faint scent of Nectar.:|
+别急着追第一下假冲，等第二拍稳住。#Don't chase the first false rush; hold steady for the second beat.:|
+借月光觅食，夜间活跃，偏爱中水与花蜜团。#Forages by moonlight, active at night, favors Midwater and Nectar.:|
+渡口传闻：晨昏小雨时分，以花香为引，可见逆雨逐花的巨大身影。#Ferry rumor: in light rain at dawn or dusk, follow the floral scent to glimpse a huge shape swimming against the rain after blossoms.:|
+换段前先回到安全区中央，切勿贪收。#Return to the center of the safe zone before each change; never get greedy with the reel.:|
+逆雨逐花的湖畔之主，仅在晨昏小雨现身，独认花蜜团。#The lake's guardian who chases blossoms against the rain. It appears only in light rain at dawn or dusk and takes only Nectar.:|
+清晨浅溪迎流处常有成群银影闪动，雨天里尤为活跃。#On early mornings, schools of silver flicker where the shallow stream meets the current, especially lively in rain.:|
+节奏轻快，小幅点按顺流收线。#The rhythm is quick; tap lightly and reel with the current.:|
+浅水迎流，清晨与雨天活跃，偏爱面包屑。#Faces the current in shallows, active at dawn and in rain, favors Bread.:|
+白天碎石边中段水流急促，有敏捷身影专追小虾而去。#In daytime, where the current quickens at mid-depth beside the gravel, a nimble shape darts after Shrimp.:|
+等它短促冲刺过后再迅速收线。#Wait for its short dash to end, then reel in quickly.:|
+碎石边追食，昼间活跃，偏爱中水与小虾。#Hunts along the gravel edge, active by day, favors Midwater and Shrimp.:|
+黄昏浅滩回水区常聚着小小水花，撒点面包碎便会靠拢。#At dusk, tiny splashes gather in the shallow backwaters; scatter Bread crumbs and they draw near.:|
+会突然停顿卸力，别让鱼线过松。#It may suddenly stop and go slack; don't let the line get too loose.:|
+回水区聚群，黄昏活跃，偏爱浅水与面包屑。#Gathers in backwaters, active at dusk, favors Shallow water and Bread.:|
+白天溪石浅面常留有啃藻细痕，清香谷粒能把它引离水流。#In daytime, fine grazing marks often show on shallow stream stones; fragrant grain can lure it away from the current.:|
+游移幅度大，顺势轻放再回拉。#It roams widely; let the line out gently with it, then pull back.:|
+石面刮藻，白天活跃，偏爱浅水与玉米。#Scrapes algae from stones, active by day, favors Shallow water and Corn.:|
+夜深或雨落时，深潭砾石间常有钻动声，对蚯蚓最没有防备。#Late at night or when rain falls, rustling comes from the gravel in deep pools; it lowers its guard most for Worm.:|
+卸力来得急，松手切忌过久。#Slack comes abruptly; never release for too long.:|
+钻砾藏身，夜间与雨天活跃，偏爱深水与蚯蚓。#Burrows among gravel, active at night and in rain, favors Deep water and Worm.:|
+清晨浅瀑下方的中层急流里，有劲道十足的身影偏好蚯蚓。#In the brisk midwater current below a low cascade at dawn, a powerful shape favors Worm.:|
+预兆一出现便先放线，留足张力余量。#Let out line as soon as the omen appears to keep tension margin.:|
+跃过浅瀑，清晨活跃，偏爱中水与蚯蚓。#Leaps the low cascade, active at dawn, favors Midwater and Worm.:|
+黄昏岩影深潭处常有敏锐猎手潜伏，对小虾格外警觉。#At dusk, a keen hunter lurks in the deep pool by the rock shadows, wary of everything and fixated on Shrimp.:|
+防范连续变速，宁稳勿急。#Guard against rapid changes of pace; steady beats hasty.:|
+躲岩影捕食，黄昏活跃，偏爱深水与小虾。#Hunts from rock shadows, active at dusk, favors Deep water and Shrimp.:|
+午后逆着漂落枫叶游动的中层身影，似乎只认新鲜蚯蚓。#An afternoon shadow swims midwater against the drifting maple leaves, seeming to want only fresh Worm.:|
+爆发强劲，采用短收长放消耗体力。#Its bursts are strong; wear it down with short reels and long releases.:|
+追落叶逆流，午后活跃，偏爱中水与蚯蚓。#Chases fallen leaves upstream, active in the afternoon, favors Midwater and Worm.:|
+深夜深涧石隙偶现琥珀微光，甜润花香才能将它唤出暗影。#Late at night, an amber glimmer sometimes appears in deep-ravine crevices; only sweet Nectar scent can call it from the shadows.:|
+辨清双峰与中间卸力，切忌盲目按住。#Read the two peaks and the slack between them; never just hold on blindly.:|
+石隙微光，夜间活跃，偏爱深水与花蜜团。#Glimmers in rock crevices, active at night, favors Deep water and Nectar.:|
+观测传闻：晨昏红叶下游的湍流里，唯有蚯蚓能引动逆瀑之影。#Survey rumor: in the rapids below the red leaves at dawn or dusk, only Worm can stir the shadow that climbs the falls.:|
+末段冲刺猛烈，务必留出右侧余量。#Its final dash is fierce; always leave margin on the right.:|
+逆瀑跃水的溪谷之主，仅在晨昏现身，独认蚯蚓。#The gorge's guardian who leaps upstream against the falls. It appears only at dawn and dusk and takes only Worm.:|
+晴朗白天的浅岸水色银亮，碎屑撒下便能看见成片游影。#On clear days, the shallows gleam silver; scatter scraps and sheets of swimming shadows appear.:|
+随海浪节拍短收即可。#Just reel in short taps to the rhythm of the waves.:|
+沿岸结群，晴天白天活跃，偏爱浅水与面包屑。#Schools along the shore, active on sunny days, favors Shallow water and Bread.:|
+晴朗清晨的礁边浅浪里，有快影逐浪追逐鲜虾。#In the shallow surf by the reef on a clear morning, a fast shadow rides the waves after fresh Shrimp.:|
+浪起冲刺前先提前放线。#Let out line early before it dashes with the rising wave.:|
+礁边逐浪，晴朗清晨活跃，偏爱浅水与小虾。#Rides the waves by the reef, active on clear mornings, favors Shallow water and Shrimp.:|
+退潮或雨天时，港口深水底层常有沉稳咬口，偏爱谷物香气。#At low tide or in rain, a steady bite often comes from the deep harbor bottom; it favors the scent of grain.:|
+保持匀速收放，稳步磨耗体力。#Reel and release at an even pace to wear down its stamina steadily.:|
+港口底层，退潮与雨天活跃，偏爱深水与玉米。#Stays on the harbor bottom, active at low tide and in rain, favors Deep water and Corn.:|
+退潮露出潮池时，浅石缝间藏着爱啃小虾的圆滚身影，雨天更常见。#When the low tide bares the tide pools, a round shape fond of nibbling Shrimp hides in shallow rock crevices, more common in rain.:|
+时刻提防突然卸力，迅速补线。#Always guard against sudden slack; take up the line quickly.:|
+潮池藏身，退潮与雨天活跃，偏爱浅水与小虾。#Hides in tide pools, active at low tide and in rain, favors Shallow water and Shrimp.:|
+晴朗昼间的礁石中层闪着暖橙色彩，会在珊瑚影间折返寻觅蚯蚓。#On clear days, a warm orange flash darts through the midwater reef, weaving among coral shadows in search of Worm.:|
+容易假冲，稳住节奏等第二拍。#It feints easily; keep the rhythm and wait for the second beat.:|
+珊瑚间折返，晴朗昼间活跃，偏爱中水与蚯蚓。#Darts among the coral, active on clear days, favors Midwater and Worm.:|
+涨潮时礁坡深处传来厚重咬口，鲜虾是它最难拒绝的诱惑。#At high tide, a heavy bite comes from deep along the reef slope; fresh Shrimp is its hardest temptation to resist.:|
+体力深厚，别持续满收以免过载。#It is deep in stamina; don't hold full reel continuously or you'll overload.:|
+礁坡下潜，涨潮活跃，偏爱深水与小虾。#Dives the reef slope, active at high tide, favors Deep water and Shrimp.:|
+清晨外海偏中层偶见高速破浪的银弧，紧追鲜虾群而来。#In the open sea at dawn, a silver arc sometimes breaks the waves at speed, chasing schools of Shrimp.:|
+冲刺阶段须完整松手，莫硬扛拉力。#During its dash, release completely; don't fight the pull head-on.:|
+外海追群，清晨活跃，偏爱中水与小虾。#Pursues schools offshore, active at dawn, favors Midwater and Shrimp.:|
+晴朗午后浅海面偶见宽大慢影晒暖，对甜玉米并不抗拒。#On a clear afternoon, a broad slow shadow sometimes basks in the shallows; it rarely turns down sweet Corn.:|
+留意它漫长而沉重的下潜阶段。#Watch for its long, heavy descent.:|
+海面晒暖，晴朗午后活跃，偏爱浅水与玉米。#Basks at the surface, active on clear afternoons, favors Shallow water and Corn.:|
+晴朗黄昏的浅浪尖上掠过七彩弧光，常被鲜虾引出水面。#Rainbow arcs skim the wave crests in the shallows on clear evenings; fresh Shrimp often draws it into the air.:|
+爆发极快，待其落水回稳后再收线。#Its burst is very fast; wait until it splashes down and steadies before reeling.:|
+掠过浪尖，晴朗黄昏活跃，偏爱浅水与小虾。#Skims the wave crests, active on clear evenings, favors Shallow water and Shrimp.:|
+灯塔传闻：晨昏涨潮时分，礁外灯影里会有蓝芒破浪追逐鲜虾。#Lighthouse rumor: at high tide around dawn or dusk, a blue gleam breaks the waves beyond the reef in the lamp's glow, chasing Shrimp.:|
+末段张力极窄，须分次放线严守中心。#The final tension window is very narrow; release in stages and hold strictly to the center.:|
+灯影中突进的海岸之主，仅在晨昏涨潮现身，独认小虾。#The coast's guardian who charges through the lamp's glow. It appears only at high tide around dawn and dusk and takes only Shrimp.:|
+阿澄#Acheng:|
+小岚#Xiaolan:|
+望叔#Uncle Wang:|
+漂流瓶#Drifting Bottle:|
+旧日记碎片#Old Diary Fragment:|
+遗失的铜钥匙#Lost Brass Key:|
+尚未记录的鱼种。#An unrecorded species.:|
+记入日记，不占鱼篓、无耐久#Recorded in the diary; does not take a fish-bag slot and has no durability.:|
+远游渔记 · 第一卷：从樱岸到灯塔#Far Journey Fishing Notes · Volume I: From Cherry Shore to the Lighthouse:|
+首卷原生 30 种鱼全部发现。#All 30 native fish of Volume I discovered.:|
+从 0.7.0 备份恢复#Restore 0.7.0 backup:|

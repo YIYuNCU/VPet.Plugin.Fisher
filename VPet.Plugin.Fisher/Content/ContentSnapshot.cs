@@ -147,9 +147,9 @@ internal sealed class ContentSnapshot
         {
             new("lake", new("萝莉湖畔"), "Lake.png", 18, 1.0, 1, null, [], 258, 658, -24, false,
                 new BossRule("core:09", true, WeatherPref.None, 2, TidePref.None, Nectar)){ Builtin = true },
-            new("creek", new("枫叶溪谷"), "Creek.png", 14, 1.12, 5, "chapter", [], 268, 662, -12, false,
+            new("creek", new("枫叶溪谷"), "Creek.png", 14, 1.12, 5, StoryCatalog.Ch1Id, [], 268, 662, -12, false,
                 new BossRule("core:19", true, WeatherPref.None, null, TidePref.None, Worm)){ Builtin = true },
-            new("coast", new("晴空海岸"), "CoastPainted.png", 10, 1.25, 10, "chapter", [], 270, 552, -133, true,
+            new("coast", new("晴空海岸"), "CoastPainted.png", 10, 1.25, 10, StoryCatalog.Ch2Id, [], 270, 552, -133, true,
                 new BossRule("core:29", true, WeatherPref.None, null, TidePref.High, Shrimp)){ Builtin = true }
         };
         var sitesById = new Dictionary<string,SiteDef>(StringComparer.Ordinal);

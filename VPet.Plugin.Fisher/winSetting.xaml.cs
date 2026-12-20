@@ -121,6 +121,7 @@ namespace VPet.Plugin.Fisher
                     Recovery.Children.Add(button);
                 }
                 if (session.HasRollingBackup) Option("bak", "从滚动备份恢复");
+                if (session.HasRev2Backup) Option("rev2", "从 0.7.0 备份恢复");
                 if (session.HasRevisionBackup) Option("rev", "从 0.6.0 备份恢复");
                 if (session.HasV1Backup) Option("v1", "从旧档备份恢复");
                 if (!session.RecoveryAvailable)

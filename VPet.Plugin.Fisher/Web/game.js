@@ -5,7 +5,9 @@ const send=v=>host.postMessage(v==='ready'?v:`${viewId} ${roundId} ${v}`);
 const act=$('#act'), card=$('#card'), menu=$('#menu');
 const refusal=$('#refusal');
 const setup=$('#setup'),bagDialog=$('#bagDialog'),sellDialog=$('#sellDialog'),shopDialog=$('#shopDialog'),tradeDialog=$('#tradeDialog');
+const diaryDialog=$('#diaryDialog'),storyDialog=$('#storyDialog');
 let autoState={running:false},bagSort='time',sellSelection=new Set(),pendingTrade=null;
+let storyEvent=null,storyIndex=0,storyHandledId=null,storyStageKey='';
 let scenes=[];
 let game={state:'Ready'}, info={}, config, labels, photo, start=0, cast=-1000, ptr=null, loading=false;
 const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
@@ -57,7 +59,7 @@ function releasePointer(){
 }
 function cancel(){releasePointer();send('cancel')}
 act.onpointerdown=e=>{
- if(e.button!==0||ptr!==null||card.open||menu.open||refusal.open||loading)return;
+ if(e.button!==0||ptr!==null||card.open||menu.open||refusal.open||storyDialog.open||diaryDialog.open||loading)return;
  ptr=e.pointerId;act.setPointerCapture(ptr);send('down');
 };
 act.onpointerup=e=>{
@@ -98,21 +100,59 @@ function updateButton(){
  act.disabled=loading||autoState.running||!!info.readOnly||!!info.full||resourceBlocked||(['Invalid','Empty'].includes(info.fit)&&game.state==='Ready');
 }
 function showMenu(kind){
- if(!config||game.state!=='Ready'||game.held||autoState.running)return;
+ if(!config||game.state!=='Ready'||game.held||autoState.running||storyDialog.open||diaryDialog.open)return;
  menu.className=kind;
  const names=config.siteNames||config.sites||[];
- $('#menu strong').textContent=kind==='book'?`${names[info.site]} · ${labels['图鉴']} ${info.unique}/${info.total}`:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
+ const header=(info.bookHeader!=null&&info.bookHeader!=='')?info.bookHeader:`${names[info.site]} · ${labels['图鉴']} ${info.unique}/${info.total}`;
+ $('#menu strong').textContent=kind==='book'?header:labels[{site:'钓场',rod:'钓竿',bait:'鱼饵'}[kind]];
  const list=$('.items');list.replaceChildren();
- const data=kind==='book'?[...info.cards,...info.missing]:(kind==='site'?names.map((name,index)=>({name,index})):info[kind+'s']||[]);
+ const cards=info.cards||[];
+ const data=kind==='book'?[...cards,...(info.missing||[])]:(kind==='site'?names.map((name,index)=>({name,index})):info[kind+'s']||[]);
  data.forEach((item,index)=>{
   const row=document.createElement(kind==='book'||kind==='site'?'button':'button');
   if(kind==='book'){
+   const isCard=index<cards.length;
+   const stage=isCard?(item.stage!=null?item.stage:(item.count?2:(item.encountered?1:0))):0;
    const image=new Image();if(item.image)image.src=resource(item.image);
-   if(!item.count)image.className='unknown';
-   const details=document.createElement('small');
-   details.textContent=item.count?`×${item.count} · ${item.best} g`:(item.rank||'');
-   if(item.image)row.append(image);else row.title=item.id;
-   row.append(item.count?item.name:labels['未发现'],details);
+   if(isCard){
+    const addSmall=(cls,text)=>{if(!text)return;const small=document.createElement('small');small.className=cls;small.textContent=text;row.append(small)};
+    if(stage>=2){
+     if(!item.count)image.className='unknown';
+     if(item.image)row.append(image);else row.title=item.id;
+     const name=document.createElement('strong');name.className='cardName';name.textContent=item.name;
+     if(item.native){const badge=document.createElement('span');badge.className='badge soft';badge.textContent=labels['首卷原生'];name.append(badge)}
+     row.append(name);
+     const stats=document.createElement('small');stats.className='cardStats';
+     const parts=[item.count?`×${item.count} · ${item.best} g`:(item.rank||'')];
+     if(item.recordAt)parts.push(`${labels['重量纪录']} ${item.recordAt}`);
+     stats.textContent=parts.filter(Boolean).join(' · ');
+     row.append(stats);
+     addSmall('cardNote',item.note||'');
+     addSmall('cardHint',item.hint?`${labels['钓法提示']} ${item.hint}`:'');
+    }else if(stage===1){
+     if(item.image){image.className='encountered';row.append(image)}else row.title=item.id;
+     row.classList.add('stage-1');
+     const name=document.createElement('strong');name.className='cardName';name.textContent=labels['未发现'];
+     const badge=document.createElement('span');badge.className='badge';badge.textContent=labels['已遭遇'];name.append(badge);
+     row.append(name);
+     addSmall('cardClue',item.clue||'');
+     addSmall('cardHint',item.hint?`${labels['钓法提示']} ${item.hint}`:'');
+     addSmall('cardStars','★'.repeat(Math.max(1,Number(item.star)||1)));
+    }else{
+     if(item.image){image.className='unknown';row.append(image)}else row.title=item.id;
+     row.classList.add('stage-0');
+     const name=document.createElement('strong');name.className='cardName';name.textContent=labels['未发现'];
+     row.append(name);
+     addSmall('cardClue',item.clue||'');
+    }
+   }else{
+    // Missing/legacy entries keep the previous fallback rendering.
+    if(!item.count)image.className='unknown';
+    const details=document.createElement('small');
+    details.textContent=item.count?`×${item.count} · ${item.best} g`:(item.rank||'');
+    if(item.image)row.append(image);else row.title=item.id;
+    row.append(item.count?item.name:labels['未发现'],details);
+   }
   }else if(kind==='site'){
    const i=item.index;const image=new Image();image.src=resource(scenes[i]);row.append(image);
    const name=document.createElement('strong');name.textContent=names[i];row.append(name);
@@ -121,7 +161,8 @@ function showMenu(kind){
     row.disabled=true;row.classList.add('locked');
     const req=info.siteRequirement?.[i]||1;
     const msg=document.createElement('small');
-    msg.textContent=(info.level||1)<req?fmt('需要 Lv.{0}',req):labels['还需完成前置章节'];
+    const reason=info.siteLockReasons&&info.siteLockReasons[i];
+    msg.textContent=(typeof reason==='string'&&reason)?reason:((info.level||1)<req?fmt('需要 Lv.{0}',req):labels['还需完成前置章节']);
     row.append(msg);
    }
   }else{
@@ -167,6 +208,8 @@ function renderBag(){
   (info.bag>info.capacity?` · ${labels['超出容量，仅限制新增']}`:'')+
   (info.readOnly?` · ${info.readOnlyReason}`:'');
  document.querySelectorAll('#bagTools [data-sort]').forEach(btn=>btn.classList.toggle('selected',btn.dataset.sort===bagSort));
+ const guide=$('#bagGuide');
+ if(guide){const text=info.sellGuide||'';guide.textContent=text;guide.hidden=!text;}
  const items=[...info.inventory];
  if(bagSort==='weight')items.sort((a,b)=>b.grams-a.grams||b.caughtAt-a.caughtAt);
  else if(bagSort==='species')items.sort((a,b)=>a.speciesId.localeCompare(b.speciesId)||b.grams-a.grams);
@@ -332,6 +375,204 @@ function renderShop(){
 }
 $('#shop').onclick=()=>{if(!config||!info.rods)return;shopDialog.showModal();renderShop();};
 $('#shopDialog .close').onclick=()=>shopDialog.close();
+function el(tag,cls,text){
+ const node=document.createElement(tag);
+ if(cls)node.className=cls;
+ if(text!=null)node.textContent=text;
+ return node;
+}
+const collectibleKindLabel=kind=>({keepsake:labels['信物'],postcard:labels['明信片'],title:labels['称号']}[kind]);
+function renderDiary(){
+ const body=$('#diaryBody');if(!body)return;
+ body.replaceChildren();
+ const story=info.story;
+ if(!story){body.append(el('p','empty',labels['暂无记录']));return}
+ const chapters=Array.isArray(story.chapters)?story.chapters:[];
+ const total=story.chaptersTotal??chapters.length;
+ const head=el('div','diaryHead');
+ head.append(el('strong','volumeTitle',story.volumeTitle||labels['远游渔记']));
+ head.append(el('span','chapterProgress',`${labels['章节进度']} ${story.chaptersDone??0}/${total}`));
+ body.append(head);
+ const chapterSection=el('section','diarySection chapters');
+ chapterSection.append(el('h3','',labels['当前章节']));
+ if(!chapters.length)chapterSection.append(el('p','empty',labels['暂无记录']));
+ for(const ch of chapters){
+  const card=el('article','diaryChapter'+(ch.completed?' completed':ch.active?' active':' locked'));
+  const chHead=el('div','chapterHead');
+  chHead.append(el('strong','chapterTitle',ch.title||''));
+  chHead.append(el('span','badge'+(ch.completed?'':' soft'),ch.completed?labels['已完成']:ch.active?labels['当前章节']:labels['未完成']));
+  card.append(chHead);
+  if(ch.siteName)card.append(el('small','chapterSite',ch.siteName));
+  if(ch.npc)card.append(el('div','diaryNpc',ch.npc));
+  if(ch.clue)card.append(el('p','diaryClue',`${labels['传闻']} · ${ch.clue}`));
+  if(ch.review)card.append(el('p','diaryReview',`${labels['回顾']} · ${ch.review}`));
+  const objectives=Array.isArray(ch.objectives)?ch.objectives:[];
+  if(objectives.length){
+   const box=el('div','objectiveBox');
+   box.append(el('h4','',labels['章节目标']));
+   const ul=el('ul','objectives');
+   for(const o of objectives){
+    const li=el('li','objective'+(o.done?' done':''));
+    li.append(el('span','objMark',o.done?'✓':'○'));
+    li.append(el('span','objText',o.text||o.id||''));
+    if(o.manualOnly){const mark=el('span','manualOnly','✎');mark.setAttribute('aria-hidden','true');li.append(mark)}
+    li.append(el('span','objProgress',`${o.progress??0}/${o.target??0}`));
+    li.append(el('span','objState',o.done?labels['已完成']:labels['未完成']));
+    ul.append(li);
+   }
+   box.append(ul);card.append(box);
+  }
+  const rewards=Array.isArray(ch.rewards)?ch.rewards:[];
+  if(rewards.length){
+   const box=el('div','rewardBox');
+   box.append(el('h4','',labels['获得奖励']));
+   const ul=el('ul','rewards');
+   for(const r of rewards)ul.append(el('li','',String(r)));
+   box.append(ul);card.append(box);
+  }
+  chapterSection.append(card);
+ }
+ body.append(chapterSection);
+ const ep=story.epilogue;
+ const epSection=el('section','diarySection epilogue');
+ const epHead=el('div','chapterHead');
+ epHead.append(el('h3','',ep&&ep.title?ep.title:labels['区域探索']));
+ if(ep)epHead.append(el('span','badge'+(ep.completed?'':' soft'),ep.completed?labels['已完成']:ep.unlocked?labels['未完成']:labels['未获得']));
+ epSection.append(epHead);
+ if(!ep)epSection.append(el('p','empty',labels['暂无记录']));
+ else{
+  if(ep.clue)epSection.append(el('p','diaryClue',`${labels['传闻']} · ${ep.clue}`));
+  if(ep.review)epSection.append(el('p','diaryReview',`${labels['回顾']} · ${ep.review}`));
+  if(Array.isArray(ep.lines))for(const line of ep.lines)epSection.append(el('p','epilogueLine',line));
+ }
+ body.append(epSection);
+ const collectibles=Array.isArray(story.collectibles)?story.collectibles:[];
+ const colSection=el('section','diarySection collectibles');
+ colSection.append(el('h3','',labels['旅途收集']));
+ if(!collectibles.length)colSection.append(el('p','empty',labels['暂无记录']));
+ else{
+  const grid=el('div','collectibleGrid');
+  for(const c of collectibles){
+   const card=el('div','collectible'+(c.owned?' owned':' unowned'));
+   const top=el('div','collectibleHead');
+   top.append(el('strong','',c.name||''));
+   const kind=collectibleKindLabel(c.kind);
+   if(kind)top.append(el('span','badge soft',kind));
+   card.append(top);
+   if(c.owned){
+    if(c.description)card.append(el('small','collectibleDesc',c.description));
+    card.append(el('span','badge ownedBadge',labels['已获得']));
+   }else{
+    card.append(el('span','badge soft',labels['未获得']));
+   }
+   grid.append(card);
+  }
+  colSection.append(grid);
+ }
+ body.append(colSection);
+}
+function updateDiaryBadge(){
+ const badge=$('#diaryBadge');if(!badge)return;
+ const s=info&&info.story;
+ if(!s){badge.textContent='';return}
+ const total=s.chaptersTotal??(Array.isArray(s.chapters)?s.chapters.length:0);
+ badge.textContent=`${s.chaptersDone??0}/${total}`;
+}
+$('#diary').onclick=()=>{if(!config)return;renderDiary();diaryDialog.showModal();};
+$('#diaryDialog .close').onclick=()=>diaryDialog.close();
+function storyAnimKind(ev){
+ const text=String((ev&&(ev.anim||ev.id))||'').toLowerCase();
+ for(const key of ['prologue','epilogue','keepsake','postcard','title','ch1','ch2','ch3'])if(text.includes(key))return key;
+ return 'default';
+}
+function ensureStoryCard(){
+ const stage=$('#storyStage');
+ if(stage.querySelector('.storyFrame')||stage.querySelector('.storyCard'))return;
+ const ev=storyEvent||{};
+ const card=el('div','storyCard');
+ const seal=el('span','storySeal','✦');seal.setAttribute('aria-hidden','true');
+ card.append(seal);
+ const name=ev.npc||ev.title||labels['远游渔记'];
+ card.append(el('strong','',name));
+ if(ev.npc&&ev.title&&ev.title!==ev.npc)card.append(el('small','',ev.title));
+ stage.append(card);
+}
+function renderStoryStage(ev){
+ const stage=$('#storyStage');
+ const kind=storyAnimKind(ev);
+ stage.className='storyStage anim-'+kind;
+ stage.dataset.anim=ev.anim||kind;
+ const frames=Array.isArray(ev.frames)?ev.frames:[];
+ const key=JSON.stringify([ev.anim||'',ev.npc||'',ev.title||'',frames]);
+ if(key===storyStageKey)return;
+ storyStageKey=key;
+ stage.replaceChildren();
+ if(frames.length){
+  frames.forEach((frame,index)=>{
+   const img=new Image();
+   img.className='storyFrame';
+   img.alt='';
+   img.style.animationDelay=(index*.4)+'s';
+   img.onerror=()=>{img.remove();if(!stage.querySelector('.storyFrame'))ensureStoryCard()};
+   img.src=resource(String(frame));
+   stage.append(img);
+  });
+ }else ensureStoryCard();
+}
+function renderStory(keepIndex){
+ const ev=storyEvent;if(!ev)return;
+ const lines=Array.isArray(ev.lines)?ev.lines:[];
+ if(!keepIndex)storyIndex=0;
+ if(storyIndex>=lines.length)storyIndex=Math.max(0,lines.length-1);
+ $('#storyTitle').textContent=ev.title||ev.npc||labels['远游渔记'];
+ renderStoryStage(ev);
+ const box=$('#storyLines');box.replaceChildren();
+ if(lines.length)box.append(el('p','storyLine current',String(lines[storyIndex])));
+ box.scrollTop=0;
+ const rewards=Array.isArray(ev.rewards)?ev.rewards:[];
+ $('#storyRewards').hidden=!rewards.length;
+ const list=$('#storyRewardList');list.replaceChildren();
+ for(const r of rewards)list.append(el('li','',String(r)));
+ $('#storyNext').disabled=false;
+}
+function finishStory(skipped){
+ const id=storyEvent?storyEvent.id:null;
+ if(storyDialog.open)storyDialog.close();
+ storyEvent=null;storyStageKey='';
+ if(id!=null){
+  storyHandledId=id;
+  send(`storyseen ${id} ${skipped?1:0}`);
+ }
+}
+function applyStory(event){
+ if(!event){
+  storyEvent=null;storyHandledId=null;storyStageKey='';
+  if(storyDialog.open)storyDialog.close();
+  return;
+ }
+ if(event.id===storyHandledId){
+  if(storyDialog.open&&storyEvent&&storyEvent.id===event.id){storyEvent=event;renderStory(true)}
+  return;
+ }
+ if(storyEvent&&storyEvent.id===event.id){
+  storyEvent=event;
+  if(storyDialog.open){renderStory(true);return}
+ }
+ storyEvent=event;storyIndex=0;storyHandledId=null;
+ const open=storyDialog.open;
+ if(ptr!==null)cancel();
+ renderStory(false);
+ if(!open)storyDialog.showModal();
+}
+$('#storyNext').onclick=()=>{
+ if(!storyEvent)return;
+ const lines=Array.isArray(storyEvent.lines)?storyEvent.lines:[];
+ if(storyIndex<lines.length-1){storyIndex++;renderStory(true)}
+ else finishStory(false);
+};
+$('#storySkipBtn').onclick=()=>finishStory(true);
+$('#storySkip').onclick=()=>finishStory(true);
+storyDialog.addEventListener('cancel',e=>{e.preventDefault();finishStory(true)});
 function syncAutoMotion(d){
  if(!d.duration){autoMotion=null;return}
  // Only a live transition can land a fish. Reattaching shows the current cast.
@@ -402,9 +643,11 @@ host.addEventListener('message',({data:packet})=>{
   $('#coins').textContent=d.coins;$('#shop').title=fmt('当前余额 {0} 渔币',d.coins);
   $('#total').textContent=d.unique+'/'+d.total;
   $('#bagCount').textContent=d.bag+'/'+d.capacity;
+  updateDiaryBadge();applyStory(d.storyEvent);
   clock();updateButton();
   if(bagDialog.open)renderBag();
   if(shopDialog.open)renderShop();
+  if(diaryDialog.open)renderDiary();
   $('aside').hidden=!(d.unsaved||d.readOnly);
   $('aside').textContent=d.readOnly?d.readOnlyReason:labels['渔获未保存'];return;
  }

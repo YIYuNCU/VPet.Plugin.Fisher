@@ -27,7 +27,7 @@ internal static class SessionTests
             Experience = 410, Rods = [new(ContentSnapshot.Bamboo, 60)],
             AutoDeviceDurability = 120, BaitUses = new()
         });
-        var s=new FishingSession(store,()=>pet,new Fixed(),()=>time);
+        var s=new FishingSession(store,()=>pet,new Fixed(),()=>time,()=>true);
         int notices=0;
         s.RareCaught+=_=>notices++;
         const string bait="example.river:mayfly";
@@ -63,7 +63,7 @@ internal static class SessionTests
         });
         PetStatus pet=null;
         var rng=new Fixed();
-        var s=new FishingSession(store,()=>pet,rng,()=>now);
+        var s=new FishingSession(store,()=>pet,rng,()=>now,()=>true);
         void Advance(int seconds) { for(int i=0;i<seconds;i++) { now++; s.Pulse(); } }
         void Start(int minutes=15) => s.Start(ContentSnapshot.Bread,minutes,false);
         Start();

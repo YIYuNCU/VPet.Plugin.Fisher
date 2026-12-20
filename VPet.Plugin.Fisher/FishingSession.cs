@@ -23,6 +23,8 @@ internal sealed class FishingSession
     PetStatus owner;
     Match pending;
     int pendingGrams;
+    string pendingSiteId;
+    bool pendingHighTide;
     double last, wait, fullWait, retry, nextNotice;
     bool tired, notify;
     string bait = ContentSnapshot.Bread;
@@ -38,6 +40,7 @@ internal sealed class FishingSession
     public bool HasRollingBackup => settlement.HasRollingBackup;
     public bool HasV1Backup => settlement.HasV1Backup;
     public bool HasRevisionBackup => settlement.HasRevisionBackup;
+    public bool HasRev2Backup => settlement.HasRev2Backup;
     public bool RecoveryAvailable => settlement.RecoveryAvailable;
     public bool Full => settlement.Full;
     bool manualLost;
@@ -63,7 +66,7 @@ internal sealed class FishingSession
     {
         this.store = store;
         this.status = status;
-        this.fixture = fixture ?? (() => true);
+        this.fixture = fixture ?? (() => false);
         this.rng = rng ?? Random.Shared;
         now = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         settlement = new SettlementService(() => store.Current, this.fixture);
@@ -74,6 +77,15 @@ internal sealed class FishingSession
         ReferenceEquals(pet.Save, owner.Save) && pet.Prefix == owner.Prefix;
 
     public bool SiteUnlocked(string siteId) => JournalRules.IsSiteUnlocked(settlement.Journal, siteId, fixture(), store.Current);
+
+    public string NextStoryEvent() => settlement.NextStoryEvent();
+
+    public bool MarkStoryEventSeen(string eventId, bool skipped)
+    {
+        var ok = settlement.MarkEventSeen(eventId, skipped);
+        if (ok) Changed?.Invoke();
+        return ok;
+    }
 
     public int BaitUses(string baitId)
     {
@@ -136,7 +148,7 @@ internal sealed class FishingSession
     public void OnManualBite()
     {
         if (Running || Manual.State != Phase.Bite || Manual.Target == null) return;
-        settlement.OnManualBite(Manual.Id, Manual.Target);
+        settlement.OnManualBite(Manual.Id, Manual.Target, SiteId);
     }
 
     public void OnManualBroken()
@@ -150,7 +162,8 @@ internal sealed class FishingSession
         if (Running || Manual.State != Phase.Caught || settlement.ReadOnly) return null;
         if (owner != null && !SameSave(status())) { manualLost = true; return null; }
         if (settlement.Full) return null;
-        var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual, Manual.Grams);
+        var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual, Manual.Grams, SiteId,
+            Manual.Water.HighTide, Manual.ForcedPity);
         LastRecord = fish != null && settlement.LastRecord;
         return fish;
     }
@@ -226,6 +239,9 @@ internal sealed class FishingSession
         var ok = settlement.Recover(source);
         owner = null;
         pending = null;
+        pendingGrams = 0;
+        pendingSiteId = null;
+        pendingHighTide = false;
         Manual = new();
         manualLost = false;
         LastRecord = false;
@@ -275,6 +291,8 @@ internal sealed class FishingSession
         Pause = PauseReason.None;
         owner = null;
         pending = null;
+        pendingSiteId = null;
+        pendingHighTide = false;
         LastCatchImage = null;
         LastRecord = false;
         Notice = null;
@@ -336,7 +354,8 @@ internal sealed class FishingSession
     {
         var reason = Check();
         if (reason != PauseReason.None) { Suspend(reason); return; }
-        var pool = BaitResolver.Resolve(store.Current, Waters.At(store.Current, SiteId, bait, DateTime.Now), automatic:true);
+        var water = Waters.At(store.Current, SiteId, bait, DateTime.Now);
+        var pool = BaitResolver.Resolve(store.Current, water, automatic:true);
         if (!pool.CanStart)
         {
             Suspend(pool.Fit switch { Fit.Empty => PauseReason.Empty, Fit.Refused => PauseReason.Refused, _ => PauseReason.Invalid });
@@ -346,6 +365,8 @@ internal sealed class FishingSession
         {
             pending = pool.Choose(rng, null, false);
             pendingGrams = FishDifficulty.RollGrams(pending.Fish, rng);
+            pendingSiteId = SiteId;
+            pendingHighTide = water.HighTide;
             fullWait = pending.Wait(rng);
         }
         wait = fullWait;
@@ -386,12 +407,16 @@ internal sealed class FishingSession
     {
         var target = pending.Fish;
         int grams = pendingGrams;
+        string siteId = pendingSiteId ?? SiteId;
+        bool highTide = pendingHighTide;
         pending = null;
         pendingGrams = 0;
+        pendingSiteId = null;
+        pendingHighTide = false;
         Attempts++;
         LastCatchImage = null;
         bool success = rng.NextDouble() * 100 < AutoSuccess(target, grams);
-        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish, grams))
+        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish, grams, siteId, highTide))
         {
             Suspend(settlement.Full ? PauseReason.Full : PauseReason.Save);
             return;

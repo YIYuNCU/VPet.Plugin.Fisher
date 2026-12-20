@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -118,7 +119,9 @@ public partial class FishingWindow : Window
         Post(new { type="actions", pet, mode="external", builtinFallback=pet=="vup", actions });
     }
     static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种",
-        "鱼篓","锁定","解锁","旧档","手动","自动","按时间","按重量","按鱼种","超出容量，仅限制新增","鱼篓已满，请先整理鱼篓。"];
+        "鱼篓","锁定","解锁","旧档","手动","自动","按时间","按重量","按鱼种","超出容量，仅限制新增","鱼篓已满，请先整理鱼篓。",
+        "日记","远游渔记","跳过对话","当前章节","章节目标","章节进度","区域探索","旅途收集","传闻","回顾","信物","明信片","称号","航线图",
+        "已获得","未获得","已完成","未完成","已遭遇","已首获","未遭遇","钓法提示","生态线索","重量纪录","首次捕获","获得奖励","暂无记录","暂无传闻","首卷原生","本地名册"];
     static readonly string[] Labels = { "收起", "关闭", "钓鱼成功", "鱼儿跑了", "抛竿力度", "新纪录", "收线中", "鱼儿在试探", "钓场", "鱼饵", "闪光", "青竹竿", "未发现", "抛竿", "等一等", "提竿！", "按住收线", "鱼体力", "鱼线张力", "按住蓄力，松开抛竿。", "浮漂下沉再提竿。", "咬钩了，快提竿！", "绿色最佳，黄色有效，红色危险。", "图鉴", "已收集", "渔获", "渔获未保存" };
 
     public FishingWindow() : this(new ContentStore(), new Setting())
@@ -133,7 +136,7 @@ public partial class FishingWindow : Window
         settings = set;
         InitializeComponent();
         store.Changed += OnContent;
-        session = shared ?? new FishingSession(store);
+        session = shared ?? new FishingSession(store, null, null, null, () => settings.TestFixture);
         session.Changed += OnSession;
         watchdog.Tick += OnTimeout;
         ContentRendered += Start;
@@ -382,6 +385,16 @@ public partial class FishingWindow : Window
         var cmd = parts[2];
         if (cmd == "error") { Fail(); return; }
         if (paused) return;
+        if (cmd.StartsWith("storyseen ", StringComparison.Ordinal))
+        {
+            var fields = cmd.Split(' ');
+            if (fields.Length == 3 && fields[1].Length > 0 && fields[2] is "0" or "1")
+            {
+                session.MarkStoryEventSeen(fields[1], fields[2] == "1");
+                SendInfo();
+            }
+            return;
+        }
         bool pausedAuto = session.Running && session.Pause != PauseReason.None;
         if (session.Running)
         {
@@ -568,7 +581,7 @@ public partial class FishingWindow : Window
         var before=round.State;
         bool nibble=round.TestingBait;
         round.Tick(dt,held);
-        if (before==Phase.Waiting && round.State==Phase.Bite) session.OnManualBite();
+        if (before==Phase.Waiting && round.State==Phase.Bite) { session.OnManualBite(); SendInfo(); }
         if (before==Phase.Fighting && round.State==Phase.Broken) session.OnManualBroken();
         if (!round.Active) Finish();
         if (before!=round.State || round.State==Phase.Fighting || nibble!=round.TestingBait) Send();
@@ -624,6 +637,193 @@ public partial class FishingWindow : Window
         });
     }
 
+    static string Tr(string text) => string.IsNullOrEmpty(text) ? "" : text.Translate();
+
+    string SiteNameOf(string siteId)
+    {
+        var site = Data.SiteAt(siteId);
+        return site != null ? Text(site.Name) : "";
+    }
+
+    string[] RewardLines(StoryRewardDef reward)
+    {
+        var list = new List<string>();
+        if (reward == null) return [];
+        if (reward.AutoDevice) list.Add(Tr("自动钓鱼装置"));
+        if (reward.Coins > 0) list.Add(reward.Coins + " " + Tr("渔币"));
+        if (!string.IsNullOrEmpty(reward.BaitId) && reward.BaitUses > 0)
+        {
+            var bait = Data.Baits.FirstOrDefault(b => b.Id == reward.BaitId);
+            list.Add((bait != null ? Text(bait.Name) : reward.BaitId) + " ×" + reward.BaitUses);
+        }
+        if (!string.IsNullOrEmpty(reward.CollectibleId))
+        {
+            var item = StoryCatalog.Collectible(reward.CollectibleId);
+            if (item != null) list.Add(Tr(item.Name));
+        }
+        if (!string.IsNullOrEmpty(reward.TitleId) && reward.TitleId != reward.CollectibleId)
+        {
+            var item = StoryCatalog.Collectible(reward.TitleId);
+            if (item != null) list.Add(Tr(item.Name));
+        }
+        return list.ToArray();
+    }
+
+    object BuildStory()
+    {
+            var journal = session.Journal;
+        var story = journal.Story ?? new StoryState();
+        var chapters = StoryCatalog.Chapters.Select(ch =>
+        {
+            bool unlocked = StoryEngine.ChapterUnlocked(journal, ch, Data);
+            bool completed = StoryEngine.ChapterCompleted(journal, ch.Id);
+            var objectives = ch.Objectives.Select(o => new
+            {
+                id = o.Id, text = Tr(o.Text), progress = StoryEngine.ObjectiveProgress(journal, o),
+                target = o.Count, done = StoryEngine.ObjectiveDone(journal, o), manualOnly = o.ManualOnly
+            }).ToArray();
+            return new
+            {
+                id = ch.Id, title = Tr(ch.Title), siteId = ch.SiteId, siteName = SiteNameOf(ch.SiteId),
+                npc = Tr(ch.Npc), unlocked, completed, active = unlocked && !completed,
+                introSeen = story.SeenEvents.Contains(ch.IntroEventId),
+                completeSeen = story.SeenEvents.Contains(ch.CompleteEventId),
+                objectives, rewards = RewardLines(ch.Reward),
+                clue = unlocked ? Tr(ch.Clue) : "", review = completed ? Tr(ch.Review) : ""
+            };
+        }).ToArray();
+        var collectibles = StoryCatalog.Collectibles.Select(c => new
+        {
+            id = c.Id, kind = c.Kind, name = Tr(c.Name), description = Tr(c.Description),
+            owned = story.Collectibles.Contains(c.Id)
+        }).ToArray();
+        var done = chapters.Count(c => c.completed);
+        var epilogueCompleted = StoryEngine.EpilogueCompleted(journal);
+        var epilogueUnlocked = StoryEngine.EpilogueUnlocked(journal, Data);
+        var epilogue = new
+        {
+            title = Tr(StoryCatalog.EpilogueTitle),
+            unlocked = epilogueUnlocked || epilogueCompleted,
+            completed = epilogueCompleted,
+            seen = story.SeenEvents.Contains(StoryCatalog.EpilogueEvent),
+            clue = "",
+            review = "",
+            lines = epilogueUnlocked || epilogueCompleted
+                ? StoryCatalog.EpilogueLines.Select(Tr).ToArray() : Array.Empty<string>()
+        };
+        return new
+        {
+            volumeTitle = Tr(StoryCatalog.VolumeTitle), chapters, epilogue, collectibles,
+            chaptersDone = done, chaptersTotal = chapters.Length
+        };
+    }
+
+    object BuildStoryEvent()
+    {
+        var id = session.NextStoryEvent();
+        if (string.IsNullOrEmpty(id)) return null;
+        string title = "", npc = "", kind = "story";
+        string anim = "card";
+        var lines = new List<string>();
+        var rewards = new List<string>();
+        if (id == StoryCatalog.PrologueEvent)
+        {
+            title = Tr(StoryCatalog.PrologueTitle);
+            anim = "prologue";
+            kind = "prologue";
+            lines.AddRange(StoryCatalog.PrologueLines.Select(Tr));
+        }
+        else if (id == StoryCatalog.EpilogueEvent)
+        {
+            title = Tr(StoryCatalog.EpilogueTitle);
+            anim = "epilogue";
+            kind = "epilogue";
+            lines.AddRange(StoryCatalog.EpilogueLines.Select(Tr));
+            var titleItem = StoryCatalog.Collectible(StoryCatalog.TitleMessenger);
+            if (titleItem != null) rewards.Add(Tr(titleItem.Name));
+        }
+        else if (id.EndsWith(".intro", StringComparison.Ordinal) || id.EndsWith(".complete", StringComparison.Ordinal))
+        {
+            bool complete = id.EndsWith(".complete", StringComparison.Ordinal);
+            var chapterId = id[..id.LastIndexOf('.')];
+            var chapter = StoryCatalog.Chapter(chapterId);
+            if (chapter != null)
+            {
+                title = Tr(chapter.Title);
+                npc = Tr(chapter.Npc);
+                anim = chapter.Id switch
+                {
+                    StoryCatalog.Ch1Id => "ch1",
+                    StoryCatalog.Ch2Id => "ch2",
+                    StoryCatalog.Ch3Id => "ch3",
+                    _ => "chapter"
+                };
+                kind = "chapter";
+                lines.AddRange((complete ? chapter.CompleteLines : chapter.IntroLines).Select(Tr));
+                if (complete) rewards.AddRange(RewardLines(chapter.Reward));
+            }
+        }
+        else
+        {
+            var item = StoryCatalog.Collectible(id);
+            if (item != null)
+            {
+                title = Tr(item.Name);
+                anim = item.Kind;
+                kind = item.Kind;
+                lines.Add(Tr(item.Description));
+                if (item.Kind == "keepsake")
+                {
+                    var diary = StoryCatalog.KeepsakeDiary(id);
+                    if (!string.IsNullOrEmpty(diary)) lines.Add(Tr(diary));
+                }
+                rewards.Add(Tr(item.Name));
+            }
+        }
+        if (title.Length == 0 && lines.Count == 0) title = Tr("旅途收集");
+        return new
+        {
+            id, title, npc, anim, kind, lines = lines.ToArray(), rewards = rewards.ToArray(),
+            frames = Array.Empty<string>()
+        };
+    }
+
+    string[] BuildSiteLockReasons(Journal journal)
+    {
+        var completed = journal.Story?.CompletedChapters ?? [];
+        int level = JournalRules.Level(journal.Experience);
+        return Data.SiteDefs.Select(s =>
+        {
+            if (session.SiteUnlocked(s.Id)) return "";
+            var parts = new List<string>();
+            if (level < s.UnlockLevel) parts.Add(string.Format(Tr("需要 Lv.{0}"), s.UnlockLevel));
+            if (!string.IsNullOrEmpty(s.RequiresChapter) && !completed.Contains(s.RequiresChapter))
+            {
+                var chapter = StoryCatalog.Chapter(s.RequiresChapter);
+                parts.Add(Tr("还需完成前置章节") + (chapter != null ? " · " + Tr(chapter.Title) : ""));
+            }
+            if (parts.Count == 0) parts.Add(Tr("还需完成前置章节"));
+            return string.Join(" · ", parts);
+        }).ToArray();
+    }
+
+    string BuildSellGuide(Journal journal) => StoryEngine.SellGuideMode(journal, Data) switch
+    {
+        1 => Tr("首次出售优先选中未保护的重复湖鱼；出售不会减少图鉴记录。"),
+        2 => Tr("图鉴记录不会因出售减少。当前湖鱼都处于保护状态，你可以再钓一条重复鱼，或主动解除一条保护后再出售。"),
+        _ => ""
+    };
+
+    string BuildBookHeader(Journal journal)
+    {
+        var codex = journal.Codex.ToDictionary(c => c.SpeciesId);
+        var native = StoryCatalog.NativeSpecies(SiteId);
+        if (native.Length == 0) return "";
+        int found = native.Count(id => codex.TryGetValue(id, out var entry) && entry.Count > 0);
+        int done = journal.Story?.CompletedChapters?.Count(id => StoryCatalog.Chapters.Any(ch => ch.Id == id)) ?? 0;
+        return $"{Tr("首卷原生")} {found}/{native.Length} · {Tr("章节进度")} {done}/{StoryCatalog.Chapters.Length}";
+    }
+
     void SendInfo()
     {
         if (Data.SiteDefs.Length == 0) return;
@@ -646,15 +846,30 @@ public partial class FishingWindow : Window
             _=>journal.Full ? JournalMessages.Full.Translate() : "" };
         var codex=journal.Codex.ToDictionary(c=>c.SpeciesId);
         var installed=Data.Fish.Select(f=>f.SaveId).ToHashSet();
-        var missing=journal.Codex.Where(c=>!installed.Contains(c.SpeciesId)).Select(c=>new {
+        var missing=journal.Codex.Where(c=>!installed.Contains(c.SpeciesId) && c.Count>0).Select(c=>new {
             id=c.SpeciesId, name="未安装的鱼种".Translate(), count=c.Count, best=c.MaxGrams });
-        var cards=Data.At(SiteId).Select(f=>new {
-            id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(),
-            count=codex.TryGetValue(f.SaveId,out var entry)?entry.Count:0,
-            best=entry?.MaxGrams??0,
-            star=f.Star, behavior=f.Behavior.ToString(), landingPref=f.LandingPref.ToString(),
-            timePref=f.TimePref.ToString(), tidePref=f.TidePref.ToString(), weatherPref=f.WeatherPref.ToString(),
-            preferredBait=f.PreferredBait, priceBase=f.PriceBase });
+        var nativeHere=StoryCatalog.NativeSpecies(SiteId).ToHashSet();
+        var cards=Data.At(SiteId).Select(f=>{
+            codex.TryGetValue(f.SaveId,out var entry);
+            bool caught=entry!=null && entry.Count>0;
+            bool encountered=caught || (entry!=null && entry.Encountered);
+            int stage=caught?2:encountered?1:0;
+            bool revealed=stage>=2;
+            var guide=StoryCatalog.FishGuide(f.SaveId);
+            return new {
+                id=f.Id, image=f.Image,
+                name=revealed?Text(f.Name):"", rank=revealed?Ranks[f.Rank].Translate():"",
+                count=entry?.Count??0, best=revealed?(entry?.MaxGrams??0):0,
+                star=stage>=1?f.Star:0,
+                behavior=revealed?f.Behavior.ToString():"", landingPref=revealed?f.LandingPref.ToString():"",
+                timePref=revealed?f.TimePref.ToString():"", tidePref=revealed?f.TidePref.ToString():"",
+                weatherPref=revealed?f.WeatherPref.ToString():"",
+                preferredBait=revealed?f.PreferredBait:"", priceBase=revealed?f.PriceBase:0,
+                stage, encountered, native=nativeHere.Contains(f.SaveId),
+                clue=Tr(guide.Clue), hint=stage>=1?Tr(guide.Hint):"", note=stage==2?Tr(guide.Note):"",
+                recordAt=stage==2 && entry!=null ? (entry.RecordAt ?? entry.FirstCaughtAt).ToString("yyyy-MM-dd") : ""
+            };
+        });
         var inventory=journal.Inventory.Select(f=>{
             var def=Data.Fish.FirstOrDefault(x=>x.SaveId==f.SpeciesId);
             bool record=def!=null && codex.TryGetValue(f.SpeciesId,out var ce) && ce.MaxGrams==f.Grams;
@@ -698,6 +913,7 @@ public partial class FishingWindow : Window
             siteLayouts=Data.SiteDefs.Select(SiteLayout).ToArray(),
             siteUnlocked=Data.SiteDefs.Select(s=>session.SiteUnlocked(s.Id)).ToArray(),
             siteRequirement=Data.SiteDefs.Select(s=>s.UnlockLevel).ToArray(),
+            siteLockReasons=BuildSiteLockReasons(journal),
             bait=settings.Bait,rod=Rod.Id,
             coins=journal.Coins,experience=journal.Experience,level=JournalRules.Level(journal.Experience),
             intoLevel=JournalRules.IntoLevel(journal.Experience),nextLevelExp=JournalRules.Need(JournalRules.Level(journal.Experience)),
@@ -707,8 +923,9 @@ public partial class FishingWindow : Window
             baits=baitRows,rods=rodRows,
             fit=fit.ToString(),notice,weather=w.Weather,weatherName=Weather[w.Weather].Translate(),
             tide=Data.SiteAt(SiteId).ShowTide ? (w.HighTide?"涨潮":"退潮").Translate() : "", count=journal.Inventory.Count,
-            total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.ContainsKey(f.SaveId)),cards,missing,unsaved=session.Unsaved,
+            total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.TryGetValue(f.SaveId,out var ce)&&ce.Count>0),cards,missing,unsaved=session.Unsaved,
             inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
+            story=BuildStory(),storyEvent=BuildStoryEvent(),bookHeader=BuildBookHeader(journal),sellGuide=BuildSellGuide(journal),
             readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});
         SendActions();
         SendAuto();

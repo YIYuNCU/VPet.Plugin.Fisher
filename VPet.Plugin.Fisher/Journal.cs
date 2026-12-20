@@ -12,7 +12,7 @@ public enum FishLocation { FishBag, Aquarium }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public record FishInstance(Guid Id, string SpeciesId, int Grams, DateTimeOffset CaughtAt, bool Shiny,
     FishOrigin Origin = FishOrigin.Manual, FishLocation Location = FishLocation.FishBag, bool Locked = false,
-    long PriceAtCatch = 0);
+    long PriceAtCatch = 0, string CaughtSiteId = "");
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RodState(string Id, int Durability);
@@ -29,18 +29,44 @@ public sealed record TransactionRecord(Guid Id, string Kind, string RoundId, lon
     string SpeciesId, DateTimeOffset At);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record CodexEntry(string SpeciesId, int Count, int MaxGrams, DateTimeOffset FirstCaughtAt, int ShinyCount);
+internal sealed record CodexEntry(string SpeciesId, int Count, int MaxGrams, DateTimeOffset FirstCaughtAt,
+    int ShinyCount, bool Encountered = true, DateTimeOffset? RecordAt = null);
 
 // 0.6.0 migration report. Kept in memory and in tests; it is not player progress.
 internal sealed record MigrationReport(int Input, int Kept, int DuplicateEntries, int DuplicateIds, int External,
     int Uninstalled, int CodexSpecies, int Overflow);
 
 internal sealed record JournalOpen(Journal Journal, bool ReadOnly, string Reason, MigrationReport Report,
-    bool HasRollingBackup, bool HasV1Backup, bool HasRevisionBackup = false)
+    bool HasRollingBackup, bool HasV1Backup, bool HasRevisionBackup = false, bool HasRev2Backup = false)
 {
-    public static JournalOpen Failed(string reason, bool rolling, bool v1, bool rev = false) =>
-        new(new Journal(), true, reason, null, rolling, v1, rev);
+    public static JournalOpen Failed(string reason, bool rolling, bool v1, bool rev = false, bool rev2 = false) =>
+        new(new Journal(), true, reason, null, rolling, v1, rev, rev2);
 }
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class StoryState
+{
+    public HashSet<string> CompletedChapters { get; set; } = [];
+    public HashSet<string> SeenEvents { get; set; } = [];
+    public HashSet<string> ClaimedRewards { get; set; } = [];
+    public HashSet<string> Collectibles { get; set; } = [];
+    public Dictionary<string, SiteProgress> SiteProgress { get; set; } = new(StringComparer.Ordinal);
+    public List<StoryNotice> PendingNotices { get; set; } = [];
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class SiteProgress
+{
+    public HashSet<string> CaughtSpecies { get; set; } = [];
+    public int ManualCatches { get; set; }
+    public int ManualRareCatches { get; set; }
+    public int HighTideCatches { get; set; }
+    public int LowTideCatches { get; set; }
+    public int SoldFishCount { get; set; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record StoryNotice(string Id, string Kind, DateTimeOffset At);
 
 // v2 is the minimal persistence base: header, live inventory, codex history and uninstalled species IDs.
 // Do not add later-version currency, shop, equipment or order placeholders here.
@@ -48,7 +74,7 @@ internal sealed record JournalOpen(Journal Journal, bool ReadOnly, string Reason
 internal sealed class Journal
 {
     public const int CurrentVersion = 2;
-    public const int CurrentRevision = 2;
+    public const int CurrentRevision = 3;
     public const int Capacity = 60;
 
     public int Version { get; init; } = CurrentVersion;
@@ -67,6 +93,7 @@ internal sealed class Journal
     public PityState Pity { get; set; } = new();
     public RoundStage ActiveRound { get; set; }
     public List<TransactionRecord> Transactions { get; init; } = [];
+    public StoryState Story { get; set; } = new();
 
     [JsonIgnore] public int BagCount => Inventory?.Count(f => f != null && f.Location == FishLocation.FishBag) ?? 0;
     [JsonIgnore] public bool Full => BagCount >= Capacity;
@@ -115,19 +142,21 @@ internal static class JournalRules
     {
         bool changed = false;
         int level = Level(journal.Experience);
+        bool ChapterDone(string id) =>
+            chapterFixture || (journal.Story?.CompletedChapters?.Contains(id) ?? false);
         if (data != null && data.SiteDefs.Length > 0)
         {
             foreach (var site in data.SiteDefs)
             {
                 if (level < site.UnlockLevel) continue;
-                if (site.RequiresChapter != null && !chapterFixture) continue;
+                if (site.RequiresChapter != null && !ChapterDone(site.RequiresChapter)) continue;
                 if (!journal.UnlockedSites.Contains(site.Id)) { journal.UnlockedSites.Add(site.Id); changed = true; }
             }
             return changed;
         }
         if (level >= 1 && !journal.UnlockedSites.Contains("lake")) { journal.UnlockedSites.Add("lake"); changed = true; }
-        if (level >= 5 && chapterFixture && !journal.UnlockedSites.Contains("creek")) { journal.UnlockedSites.Add("creek"); changed = true; }
-        if (level >= 10 && chapterFixture && !journal.UnlockedSites.Contains("coast")) { journal.UnlockedSites.Add("coast"); changed = true; }
+        if (level >= 5 && ChapterDone(StoryCatalog.Ch1Id) && !journal.UnlockedSites.Contains("creek")) { journal.UnlockedSites.Add("creek"); changed = true; }
+        if (level >= 10 && ChapterDone(StoryCatalog.Ch2Id) && !journal.UnlockedSites.Contains("coast")) { journal.UnlockedSites.Add("coast"); changed = true; }
         return changed;
     }
     public static bool IsSiteUnlocked(Journal journal, string siteId, bool chapterFixture, ContentSnapshot data = null)
@@ -136,12 +165,23 @@ internal static class JournalRules
         var def = data?.SiteAt(siteId);
         if (def != null)
         {
-            if (journal.UnlockedSites.Contains(def.Id)) return true;
-            return Level(journal.Experience) >= def.UnlockLevel && (def.RequiresChapter == null || chapterFixture);
+            bool levelOk = Level(journal.Experience) >= def.UnlockLevel;
+            if (string.IsNullOrEmpty(def.RequiresChapter))
+                return levelOk || journal.UnlockedSites.Contains(def.Id);
+            bool chapterOk = chapterFixture ||
+                (journal.Story?.CompletedChapters?.Contains(def.RequiresChapter) ?? false);
+            return levelOk && chapterOk;
         }
         if (data != null) return false; // Active snapshot does not contain this site (missing pack or removed map).
-        if (journal.UnlockedSites.Contains(siteId)) return true;
-        return siteId == "lake" || (chapterFixture && Level(journal.Experience) >= SiteLevelRequirement(siteId));
+        if (siteId == "lake") return Level(journal.Experience) >= 1 || journal.UnlockedSites.Contains(siteId);
+        if (siteId is "creek" or "coast")
+        {
+            string chapter = siteId == "creek" ? StoryCatalog.Ch1Id : StoryCatalog.Ch2Id;
+            bool chapterDone = chapterFixture ||
+                (journal.Story?.CompletedChapters?.Contains(chapter) ?? false);
+            return chapterDone && Level(journal.Experience) >= SiteLevelRequirement(siteId);
+        }
+        return journal.UnlockedSites.Contains(siteId);
     }
 }
 
