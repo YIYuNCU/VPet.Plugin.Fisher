@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -7,6 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LinePutScript.Localization.WPF;
@@ -21,7 +25,9 @@ public partial class FishingWindow : Window
     readonly DispatcherTimer watchdog = new() { Interval = TimeSpan.FromSeconds(25) };
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly CancellationTokenSource startCancel = new();
     readonly FishingSession session;
+    CoreWebView2 attachedView;
     Guid viewId;
     long revision;
     string pageActionsKey;
@@ -140,12 +146,51 @@ public partial class FishingWindow : Window
         {
             closed = true;
             Actions.Cancel();
+            ActionEmitted = null;
             store.Changed -= OnContent;
             session.Changed -= OnSession;
+            ClearWindowFocus();
             StopBrowser();
+            ReleaseWindowTree();
             session.ResetManual();
         };
     }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        closed = true;
+        ClearWindowFocus();
+        StopBrowser();
+    }
+
+    void ClearWindowFocus()
+    {
+        FocusManager.SetFocusedElement(this, null);
+        if (IsKeyboardFocusWithin || ReferenceEquals(Keyboard.FocusedElement, this) ||
+            (Keyboard.FocusedElement is DependencyObject focused && Window.GetWindow(focused) == this))
+            Keyboard.ClearFocus();
+    }
+
+    void ReleaseWindowTree()
+    {
+        BindingOperations.ClearAllBindings(this);
+        BindingOperations.ClearAllBindings(Notice);
+        ClearValue(BackgroundProperty);
+        Notice.ClearValue(TextBlock.ForegroundProperty);
+        if (Content is Panel root)
+        {
+            Content = null;
+            if (UIElementAutomationPeer.FromElement(Notice)?.GetParent() != null)
+                new FrameworkElementAutomationPeer(root).GetChildren();
+        }
+        UIElementAutomationPeer.FromElement(this)?.ResetChildrenCache();
+    }
+
+    static void BlockNewWindow(object sender, CoreWebView2NewWindowRequestedEventArgs e) => e.Handled = true;
+    static void DenyPermission(object sender, CoreWebView2PermissionRequestedEventArgs e) => e.State = CoreWebView2PermissionState.Deny;
+    static void CancelDownload(object sender, CoreWebView2DownloadStartingEventArgs e) => e.Cancel = true;
 
     void OnSession()
     {
@@ -168,20 +213,28 @@ public partial class FishingWindow : Window
         if (disposed) return;
         disposed = true;
         ready = held = false;
+        try { startCancel.Cancel(); } catch (ObjectDisposedException) { }
+        startCancel.Dispose();
         watchdog.Stop();
         timer.Stop();
         watchdog.Tick -= OnTimeout;
         timer.Tick -= OnTick;
         ContentRendered -= Start;
-        if (Browser.CoreWebView2 is { } view)
+        var view = attachedView;
+        attachedView = null;
+        try { view ??= Browser.CoreWebView2; } catch (ObjectDisposedException) { }
+        if (view != null)
         {
             view.NavigationStarting -= Navigating;
             view.NavigationCompleted -= Navigated;
+            view.NewWindowRequested -= BlockNewWindow;
+            view.PermissionRequested -= DenyPermission;
+            view.DownloadStarting -= CancelDownload;
             view.ProcessFailed -= ProcessFailed;
             view.WebMessageReceived -= Receive;
             view.WebResourceRequested -= Resource;
         }
-        if (BrowserHost.Parent is System.Windows.Controls.Panel panel) panel.Children.Remove(BrowserHost);
+        if (BrowserHost.Parent is Panel panel) panel.Children.Remove(BrowserHost);
         // UI Automation can keep the HWND peer alive after Dispose. Rebuild its parent
         // on the detached host so it no longer points back to the window peer.
         if (UIElementAutomationPeer.FromElement(Browser)?.GetParent() != null)
@@ -229,6 +282,8 @@ public partial class FishingWindow : Window
     async void Start(object sender, EventArgs args)
     {
         ContentRendered -= Start;
+        if (closed || failed || disposed) return;
+        var cancel = startCancel.Token;
         watchdog.Start();
         try
         {
@@ -244,28 +299,36 @@ public partial class FishingWindow : Window
             if (sharedEnvironment == null || sharedEnvironment.IsFaulted || sharedEnvironment.IsCanceled)
                 sharedEnvironment = CoreWebView2Environment.CreateAsync(null, Path.Combine(ExtensionValue.GetMODStorage("Fisher"),"WebView2"));
             var env = await sharedEnvironment;
+            if (closed || failed) return;
             var settle = ReopenSettleMs - (Environment.TickCount64 - Interlocked.Read(ref lastDisposed));
-            if (settle > 0) await Task.Delay((int)settle);
+            if (settle > 0) await Task.Delay((int)settle, cancel);
             if (closed || failed) return;
             await Browser.EnsureCoreWebView2Async(env);
-            if (closed || failed) return;
-            View.Settings.AreHostObjectsAllowed = false;
-            View.Settings.AreDevToolsEnabled = false;
-            View.Settings.AreDefaultContextMenusEnabled = false;
-            View.Settings.IsZoomControlEnabled = false;
-            View.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            View.NavigationStarting += Navigating;
-            View.NavigationCompleted += Navigated;
-            View.NewWindowRequested += (_, e) => e.Handled = true;
-            View.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
-            View.DownloadStarting += (_, e) => e.Cancel = true;
-            View.ProcessFailed += ProcessFailed;
-            View.WebMessageReceived += Receive;
-            View.AddWebResourceRequestedFilter("https://assets.fisher.example/*", CoreWebView2WebResourceContext.All);
-            View.WebResourceRequested += Resource;
-            View.SetVirtualHostNameToFolderMapping("fisher.example", Path.Combine(plugin,"Web"), CoreWebView2HostResourceAccessKind.DenyCors);
-            View.Navigate(Url);
+            if (closed || failed)
+            {
+                Interlocked.Exchange(ref lastDisposed, Environment.TickCount64);
+                return;
+            }
+            var view = View;
+            attachedView = view;
+            view.Settings.AreHostObjectsAllowed = false;
+            view.Settings.AreDevToolsEnabled = false;
+            view.Settings.AreDefaultContextMenusEnabled = false;
+            view.Settings.IsZoomControlEnabled = false;
+            view.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            view.NavigationStarting += Navigating;
+            view.NavigationCompleted += Navigated;
+            view.NewWindowRequested += BlockNewWindow;
+            view.PermissionRequested += DenyPermission;
+            view.DownloadStarting += CancelDownload;
+            view.ProcessFailed += ProcessFailed;
+            view.WebMessageReceived += Receive;
+            view.AddWebResourceRequestedFilter("https://assets.fisher.example/*", CoreWebView2WebResourceContext.All);
+            view.WebResourceRequested += Resource;
+            view.SetVirtualHostNameToFolderMapping("fisher.example", Path.Combine(plugin,"Web"), CoreWebView2HostResourceAccessKind.DenyCors);
+            view.Navigate(Url);
         }
+        catch (OperationCanceledException) { }
         catch (Exception e) { Debug.WriteLine(e.GetType().Name); if (!closed) Fail(); }
     }
 

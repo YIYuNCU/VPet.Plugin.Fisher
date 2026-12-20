@@ -53,23 +53,25 @@ class Program
         await ReopenWindows(false);
     }
 
-    static AutomationPeer BrowserPeer()
+    static AutomationPeer[] ChildPeers()
     {
         var parent = UIElementAutomationPeer.CreatePeerForElement(window);
         parent.GetChildren();
-        var peer = UIElementAutomationPeer.FromElement(Browser);
-        if (peer?.GetParent() != parent) throw new Exception("Browser not connected to window automation tree");
-        return peer;
+        var browser = UIElementAutomationPeer.FromElement(Browser);
+        var notice = UIElementAutomationPeer.FromElement((UIElement)window.FindName("Notice"));
+        if (browser?.GetParent() != parent) throw new Exception("Browser not connected to window automation tree");
+        if (notice?.GetParent() != parent) throw new Exception("Notice not connected to window automation tree");
+        return [browser, notice];
     }
 
     static async Task ReopenWindows(bool holdPeers)
     {
         var refs=new List<WeakReference>();
-        // Simulate a UI Automation client that outlives the closed browser HWND.
+        // Simulate a UI Automation client that outlives closed child peers.
         var peers = holdPeers ? new List<AutomationPeer>() : null;
         await Wait("lastFrame>0");
         for(int n=1;n<=20;n++){
-            peers?.Add(BrowserPeer());
+            if (peers != null) peers.AddRange(ChildPeers());
             refs.Add(new WeakReference(window));
             window.Close();
             window=new FishingWindow();window.Show();
@@ -290,7 +292,7 @@ class Program
         app.Dispatcher.InvokeAsync(async ()=>{
             window=new FishingWindow();window.Show();
             try{await Run();app.Shutdown(0);}
-            catch(Exception e){Console.WriteLine(e);if(Browser.CoreWebView2!=null)Console.WriteLine(await JS("[info.rod,info.bait,info.fit,game.state,$('#rod img').src]"));app.Shutdown(1);}
+            catch(Exception e){Console.WriteLine(e);try{if(Browser.CoreWebView2!=null)Console.WriteLine(await JS("[info.rod,info.bait,info.fit,game.state,$('#rod img').src]"));}catch{}app.Shutdown(1);}
         });
         return app.Run();
     }
