@@ -1,6 +1,6 @@
 # Fisher 开发记录
 
-## 0.7.0 · 内部规则冻结与经济闭环（2026-12-19，内部里程碑，未发布、未部署、未打标签）
+## 0.7.0 · 内部规则冻结与经济闭环（2026-12-19–2026-12-20，内部里程碑，不对外发行，内部标签 `v0.7.0`）
 
 - 相对 `v0.6.0`/`84146b2`：版本与清单升级到 `0.7.0`/`ver#700`；落地 `docs/12` 30 种鱼逐鱼参数、七类行为波形与 0.4 秒非颜色预兆、浅/中/深蓄力落点、5×30 饵表、环境/落点权重、5 竿 5 饵耐久与每份次数、自动装置独立槽/耐久、保底优先级、渔币/经验/等级/双门槛开图、商店/维修/免费面包屑/原子出售、Legacy 禁售与 API 1 旧包兼容默认。
 - 存档升级为 `Version=2, Revision=2`，追加 `PriceAtCatch`、渔币、经验、解锁场地、竿实例耐久、装置耐久（未持有 `null` 与 `0` 区分）、分饵次数、保底、交易和回合阶段；Rev1→Rev2 先写独立 `journal.v2r1.backup.json`，冲突/失败只读，恢复入口支持 rev 备份；v1 与 Rev1 旧鱼保持 Legacy 只收藏。
@@ -22,6 +22,7 @@
 - 2026-12-19 自动化窗口回归：实际运行 `Check.exe --interaction-only`、默认完整流程（两轮 20 次重开）、`--hold-browser-peers`、`--auto` 全部通过；修复自动落地动画被 `elapsed===0` 重复状态清空的问题（`game.js`/`scene.js`），并前移 `tests/UI/Program.cs` 手动收线定时器到截图前以避免测试竞态。首次默认全量曾出现一次 `0xC000041D` 偶发退出，随后两次完整运行通过。Release Rebuild 0/0、Smoke 16 项全过、JS 语法与 `docs/0.3.2/check.py` 通过；未改核心规则，未重新打包/部署。
 - 2026-12-19 0.7.1 前技术债清理（场地稳定 ID 与 API 口径）：`FishDef.Sites`/`Waters`/`FishingSession.SiteId`/解锁与鱼池查询统一使用稳定 `siteId`，移除规则层整数场地入口；内置三场保留 `slot*3+0/1/2` 天气流，外部场地按 `siteId` FNV-1a 稳定映射，重排/重装不改变语义；`scene.js` 改读 C# 输出的 `siteLayouts`（含 `id/petalCount/petalColor`），不再按 `info.site===1/2` 特判。API 口径统一为当前最高 `1.1`（`2.0` 仅预留、未实现），同步更新 `docs/12`、`docs/15`、`docs/08`、`docs/README.md`、`docs/HANDOFF.md`，并澄清自动 40% 为内部参考指标、人工验收已完成。Release Rebuild 0/0、Smoke 全通过（新增 `StableSiteIds` 与 API 2.0 拒绝回归）、Simulation 输出与既有报告一致、JS/`docs/0.3.2/check.py` 通过；未改数值/存档/版本，未打包部署；**UI 窗口回归未完成**（用户正在用电脑，已停止，待空闲复测）。
 - 2026-12-20 窗口关闭残留定位与回收加固：`FishingWindow.xaml.cs` 在 `OnClosing` 提前清理窗口焦点并执行 `StopBrowser()`，`Closed` 新增 `ReleaseWindowTree()` 清除绑定与动态资源、分离根容器并将 `Notice` 自动化节点重挂至脱离窗口的容器、重置 `WindowAutomationPeer` 子级缓存；`Start()` 冷却 `Task.Delay` 改为可随关窗取消，追踪 `attachedView` 解绑全部 8 个 `CoreWebView2` 事件。`tests/UI/Program.cs` 将 `--hold-browser-peers` 扩展为同时强持有 `Browser` 与 `Notice` 节点，并保护异常日志避免 `Browser` 已释放时卡死。Release Rebuild 0/0、Smoke、JS/schema 检查通过；UI 回归 `--interaction-only`、`--auto`、`--hold-browser-peers` 及默认完整流程连续 3 次（6 轮 120 次重开）全部退出码 0、0 残留。未改规则/存档/版本，未重新打包或部署。
+- 2026-12-20 0.7.0 收尾基线与 0.7.1 剧情准备：在 `70d91a8` 打内部基线标签 `v0.7.0`；Release Rebuild 0/0、Smoke 20 项全通过、JS/schema 检查与打包扫描通过，归档 `artifacts/releases/Fisher-0.7.0-3a634d5-v070final-WebView2.zip`（113 文件，58,814,698 字节，SHA-256 `f144765af719e9d9ebd15a6d3d5a8b977ab8085eb3efe3b3b2e7761815142fa4`，DLL `0.7.0+3a634d5`，清单 `ver#700`）；备份原 Steam 模组至 `artifacts/backup/Fisher-0.7.0-steam-mod-before-v070final-20261220-111138`，停止 PID 18452 并干净覆盖部署到 Steam VPet（113 文件逐项哈希一致），重启 PID 7840（Responding=True，未部署 VPetMain）。新增 [0.7.1 剧情准备稿](docs/17-v071-story-prep.md)（首卷三章与尾声台本、30 鱼三阶段线索底表、稳定 ID、`reed_marsh` 测试夹具与 v2 修订 3 草案），已确认 0.7.1 默认关闭 `TestFixture`。
 
 ## 0.6.0 · 内部地基（2026-12-17，内部里程碑，未发布，内部标签 `v0.6.0`）
 
