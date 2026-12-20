@@ -718,6 +718,22 @@ public partial class FishingWindow : Window
         };
     }
 
+    static string[] StoryFrames(string id) => id switch
+    {
+        StoryCatalog.PrologueEvent => ["Story/prologue/prologue_0.png", "Story/prologue/prologue_1.png"],
+        StoryCatalog.Ch1Id + ".intro" => ["Story/ch1/ch1_intro.png"],
+        StoryCatalog.Ch1Id + ".complete" => ["Story/ch1/ch1_complete.png"],
+        StoryCatalog.Ch2Id + ".intro" => ["Story/ch2/ch2_intro.png"],
+        StoryCatalog.Ch2Id + ".complete" => ["Story/ch2/ch2_complete.png"],
+        StoryCatalog.Ch3Id + ".intro" => ["Story/ch3/ch3_intro.png"],
+        StoryCatalog.Ch3Id + ".complete" => ["Story/ch3/ch3_complete.png"],
+        StoryCatalog.EpilogueEvent => ["Story/epilogue/epilogue_0.png", "Story/epilogue/epilogue_1.png"],
+        "keepsake:lake_bottle" => ["Story/keepsake/keepsake_lake.png"],
+        "keepsake:creek_diary" => ["Story/keepsake/keepsake_creek.png"],
+        "keepsake:coast_key" => ["Story/keepsake/keepsake_coast.png"],
+        _ => []
+    };
+
     object BuildStoryEvent()
     {
         var id = session.NextStoryEvent();
@@ -784,7 +800,7 @@ public partial class FishingWindow : Window
         return new
         {
             id, title, npc, anim, kind, lines = lines.ToArray(), rewards = rewards.ToArray(),
-            frames = Array.Empty<string>()
+            frames = StoryFrames(id)
         };
     }
 

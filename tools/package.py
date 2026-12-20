@@ -13,6 +13,14 @@ files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.W
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
 files+=['plugin/Web/'+name for name in ['Lake.png','Creek.png','CoastPainted.png','index.html','game.js','scene.js','game.css']]
 files+=['plugin/Web/Pet/vup/actions.js']
+files+=['plugin/Web/Story/story.json']
+files+=['plugin/Web/Story/'+name for name in [
+ 'prologue/prologue_0.png','prologue/prologue_1.png',
+ 'ch1/ch1_intro.png','ch1/ch1_complete.png',
+ 'ch2/ch2_intro.png','ch2/ch2_complete.png',
+ 'ch3/ch3_intro.png','ch3/ch3_complete.png',
+ 'epilogue/epilogue_0.png','epilogue/epilogue_1.png',
+ 'keepsake/keepsake_lake.png','keepsake/keepsake_creek.png','keepsake/keepsake_coast.png']]
 files+=['plugin/Web/Pet/vup/'+name for name in [
  'P00_0.png','P00_1.png','P01_0.png','P01_1.png','P02_0.png','P02_1.png','P02_2.png',
  'P03_0.png','P03_1.png','P03_2.png','P04_0.png','P04_1.png','P05_0.png','P05_1.png',
