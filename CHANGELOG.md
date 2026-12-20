@@ -1,5 +1,13 @@
 # Fisher 开发记录
 
+## 0.7.1 · 远游渔记（2026-12-20，本地实现，未发布、未部署、未打标签）
+
+- 基于 `v0.7.0`（`70d91a8`）实现提交 `95b51b1`：工程版本升级至 `0.7.1`、清单 `ver#701`、DLL `0.7.1.0`；0.7.0 核心规则、30 鱼参数、5×30 饵表、落点/环境权重与经济公式冻结不变。
+- 剧情与图鉴：新增 `Content/StoryCatalog.cs` 与 `Content/StoryEngine.cs`，落地首卷《从樱岸到灯塔》序幕与三章目标/幂等奖励（第一章唯一正常发放满耐久自动装置与 20 蚯蚓）、30 种鱼三阶段百科与区域线索底表、2% 信物独立抽取、首次出售保护引导（绝不自动解锁保护鱼）、三王历史图鉴隐藏尾声、明信片/称号/沿途拾光与外部 `reed_marsh` 夹具隔离回归；双门槛开图对齐 `vol1.ch1`/`vol1.ch2` 并清除旧 `UnlockedSites` 绕过；`Setting.TestFixture` 默认关闭（`false`）。
+- 界面、四语与存档：新增顶栏「日记」弹窗（`#diaryDialog`）、三阶段图鉴、鱼篓首次出售引导与剧情演出浮层（`#storyDialog`，CSS/DOM 关键帧与静态卡片回退，遵循减少动态/高对比，预留 `storyEvent.frames` 接口）及 `storyseen` 协议校验；四语文件同步新增 210 键至 496 键 100% 对齐；存档升级为 `Version=2, Revision=3`，Rev2→Rev3 升级先写独立备份 `journal.v2r2.backup.json`，设置页新增「从 0.7.0 备份恢复」。
+- 自动化验证：Release Rebuild 0 警告 0 错误（DLL `0.7.1+95b51b117c00d48588a6aed38cc0151b104e36b5`）；Smoke 全部 32 项 PASS（含新增 `tests/Smoke/StoryTests.cs`）；JS 语法、`docs/0.3.2/check.py`、`test_lake.py` 17 项、`Check.csproj`/`Scan.csproj` 编译通过；`tests/Simulation` 与 [0.7.0 模拟](docs/0.7.0/SIMULATION.md) 对比仅日期行变化（规则数值零漂移）；本地包 `artifacts/build/Fisher-local-WebView2.zip` **113 文件**、58,889,051 字节、SHA-256 `fa82c554b6934dd67cbbc226a961686d41201d12bd4059a51a55ac19806ab5db`，扫描 5/5 DLL 无阻止项（仍保留文件读写/删除中风险与 WPF 低风险提示）。详见 [0.7.1 验收记录](docs/0.7.1/RESULTS.md)。
+- 未验证项与回退：真实 WPF/WebView2 窗口（`Check.exe` 仅编译未跑）、真实 VPet 宿主加载与 Steam 部署、**制作工具** 演出图片素材本地授权生成接入与真人试玩均待补；4 份 `.lps` 存在旧行 CRLF 与新增行 LF 混合行尾（仅格式提示）。回退可本地 `git revert` 文档提交与 `95b51b1` 后重编译，存档回退使用 `journal.v2r2.backup.json`；本地包未部署到 Steam/VPetMain。
+
 ## 0.7.0 · 内部规则冻结与经济闭环（2026-12-19–2026-12-20，内部里程碑，不对外发行，内部标签 `v0.7.0`）
 
 - 相对 `v0.6.0`/`84146b2`：版本与清单升级到 `0.7.0`/`ver#700`；落地 `docs/12` 30 种鱼逐鱼参数、七类行为波形与 0.4 秒非颜色预兆、浅/中/深蓄力落点、5×30 饵表、环境/落点权重、5 竿 5 饵耐久与每份次数、自动装置独立槽/耐久、保底优先级、渔币/经验/等级/双门槛开图、商店/维修/免费面包屑/原子出售、Legacy 禁售与 API 1 旧包兼容默认。
