@@ -22,15 +22,46 @@ class Program
         return new FishingWindow(store, new Setting { TestFixture = true });
     }
     static Task<string> JS(string script) => Browser.ExecuteScriptAsync(script);
-    static async Task Wait(string condition, int limit=480)
+    static async Task Wait(string condition, int limit=480, bool skipStory = true)
     {
         for(int i=0;i<limit;i++){
-            if(Browser.CoreWebView2!=null &&
+            if(skipStory && Browser.CoreWebView2!=null &&
                 await JS("(()=>{const d=document.querySelector('#storyDialog');if(d&&d.open){const b=d.querySelector('#storySkipBtn');if(b)b.click();return true}return false})()") == "true"){ await Task.Delay(50); continue; }
             if(Browser.CoreWebView2!=null && await JS("(()=>{try{return !!("+condition+")}catch{return false}})()") == "true")return;
             await Task.Delay(50);
         }
         throw new TimeoutException(condition);
+    }
+    static async Task StoryCheck()
+    {
+        await Wait("photo && !loading && config && info.storyEvent && info.storyEvent.id==='vol1.prologue' && $('#storyDialog').open", 600, false);
+        await Wait("document.querySelectorAll('#storyStage .storyFrame').length===2 && [...document.querySelectorAll('#storyStage .storyFrame')].every(i=>i.naturalWidth>0)", 300, false);
+        if(string.IsNullOrWhiteSpace(await JS("$('#storyTitle').textContent"))) throw new Exception("Story title missing");
+        await Shot("story-prologue");
+        int lineCount=int.Parse(await JS("info.storyEvent.lines.length"));
+        if(lineCount<2) throw new Exception("Story lines missing");
+        for(int i=0;i<lineCount-1;i++){
+            await JS("$('#storyNext').click()");
+            await Wait($"storyIndex==={i+1}",100,false);
+        }
+        await Shot("story-prologue-last");
+        await JS("$('#storyNext').click()");
+        await Wait("$('#storyDialog').open && info.storyEvent && info.storyEvent.id==='vol1.ch1.intro'",300,false);
+        await Wait("document.querySelectorAll('#storyStage .storyFrame').length===1 && document.querySelector('#storyStage .storyFrame').naturalWidth>0",300,false);
+        await Shot("story-ch1-intro");
+        await JS("$('#storySkipBtn').click()");
+        await Wait("!$('#storyDialog').open && !info.storyEvent",300,false);
+        await JS("$('#diary').click()");
+        await Wait("$('#diaryDialog').open && document.querySelectorAll('#diaryBody .diaryChapter').length===3 && document.querySelectorAll('#diaryBody .objective').length===8 && document.querySelectorAll('#diaryBody .collectible').length===11",200,false);
+        await Shot("story-diary");
+        await JS("$('#diaryDialog .close').click()");
+        await Wait("!$('#diaryDialog').open",100,false);
+        await JS("$('#book').click()");
+        await Wait("menu.open && menu.className==='book' && [...menu.querySelectorAll('.items button')].some(b=>b.classList.contains('stage-0')) && info.cards[0].name==='' && info.cards[0].clue.length>0",200,false);
+        await Wait("[...menu.querySelectorAll('img')].every(i=>i.naturalWidth>0)",200,false);
+        await Shot("story-book");
+        await JS("menu.close()");
+        Console.WriteLine("PASS story prologue frames, continue/skip, diary and three-stage book");
     }
     static async Task Shot(string name){
         await Task.Delay(300);
@@ -205,6 +236,7 @@ class Program
     }
     static async Task Run()
     {
+        if (Environment.GetCommandLineArgs().Contains("--story-only")) { await StoryCheck(); return; }
         await Wait("photo && !loading && config && info.cards.length===10 && petReady");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));
