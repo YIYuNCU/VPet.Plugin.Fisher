@@ -52,7 +52,8 @@ class Program
         await JS("$('#storySkipBtn').click()");
         await Wait("!$('#storyDialog').open && !info.storyEvent",300,false);
         await JS("$('#diary').click()");
-        await Wait("$('#diaryDialog').open && document.querySelectorAll('#diaryBody .diaryChapter').length===3 && document.querySelectorAll('#diaryBody .objective').length===8 && document.querySelectorAll('#diaryBody .collectible').length===11",200,false);
+        await Wait("$('#diaryDialog').open && document.querySelectorAll('#diaryBody .diaryChapter').length===3 && document.querySelectorAll('#diaryBody .objective').length===3 && document.querySelectorAll('#diaryBody .collectible').length===11 && document.querySelectorAll('#diaryBody .diaryChapter.locked').length===2",200,false);
+        await Wait("info.story.chapters.filter(c=>!c.unlocked).length===2 && info.story.chapters.filter(c=>!c.unlocked).every(c=>!c.title&&!c.npc&&!c.clue&&!c.review&&c.objectives.length===0&&c.rewards.length===0) && !info.story.epilogue.unlocked && !info.story.epilogue.title && info.story.epilogue.lines.length===0 && info.story.collectibles.every(c=>!c.owned&&!c.name&&!c.description) && [...document.querySelectorAll('#diaryBody .diaryChapter.locked')].every(c=>!c.querySelector('.diaryNpc,.diaryClue,.diaryReview,.objectiveBox,.rewardBox'))",200,false);
         await Shot("story-diary");
         await JS("$('#diaryDialog .close').click()");
         await Wait("!$('#diaryDialog').open",100,false);
@@ -62,6 +63,48 @@ class Program
         await Shot("story-book");
         await JS("menu.close()");
         Console.WriteLine("PASS story prologue frames, continue/skip, diary and three-stage book");
+    }
+    static async Task StoryGallery()
+    {
+        if(window!=null) window.Close();
+        var events=new (string Id,string Shot,int Frames)[]{
+            ("vol1.prologue","prologue",2),
+            ("vol1.ch1.intro","ch1-intro",1),
+            ("vol1.ch1.complete","ch1-complete",1),
+            ("vol1.ch2.intro","ch2-intro",1),
+            ("vol1.ch2.complete","ch2-complete",1),
+            ("vol1.ch3.intro","ch3-intro",1),
+            ("vol1.ch3.complete","ch3-complete",1),
+            ("vol1.epilogue","epilogue",2),
+            ("keepsake:lake_bottle","keepsake-lake",1),
+            ("keepsake:creek_diary","keepsake-creek",1),
+            ("keepsake:coast_key","keepsake-coast",1)
+        };
+        foreach(var item in events){
+            ModStorage.Update(j=>{
+                j.Story??=new StoryState();
+                foreach(var notice in j.Story.PendingNotices) if(notice!=null) j.Story.SeenEvents.Add(notice.Id);
+                j.Story.PendingNotices.Clear();
+                j.Story.SeenEvents.Remove(item.Id);
+                j.Story.PendingNotices.Add(new StoryNotice(item.Id,"gallery",DateTimeOffset.Now));
+                return true;
+            });
+            window=NewTestWindow();window.Show();
+            await Wait($"photo && !loading && config && $('#storyDialog').open && info.storyEvent && info.storyEvent.id==='{item.Id}'",600,false);
+            await Wait($"document.querySelectorAll('#storyStage .storyFrame').length==={item.Frames} && [...document.querySelectorAll('#storyStage .storyFrame')].every(i=>i.naturalWidth>0)",300,false);
+            await Task.Delay(1100);
+            await Shot("story-gallery-"+item.Shot);
+            window.Close();
+            await Task.Delay(100);
+        }
+        Console.WriteLine("PASS story gallery 11 events and 13 frames");
+    }
+    static async Task RetentionProbe()
+    {
+        await Wait("photo && !loading && config && info.cards.length===10 && petReady");
+        await Stability();
+        if(retained) throw new Exception("Closed window retained");
+        Console.WriteLine("PASS retention probe");
     }
     static async Task Shot(string name){
         await Task.Delay(300);
@@ -130,6 +173,13 @@ class Program
             GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
         }
         Console.WriteLine($"After drain: {refs.Count(r=>r.IsAlive)} retained; {Application.Current.Windows.Count} WPF windows");
+        if(refs.Any(r=>r.IsAlive) && int.TryParse(Environment.GetEnvironmentVariable("FISHER_RETENTION_PAUSE_MS"),out var pauseMs) && pauseMs>0){
+            var marker=Path.Combine(AppContext.BaseDirectory,"retention-pid.txt");
+            File.WriteAllText(marker,Environment.ProcessId.ToString());
+            Console.WriteLine($"PAUSED_FOR_DUMP pid={Environment.ProcessId}");
+            await Task.Delay(pauseMs);
+            try{File.Delete(marker);}catch{}
+        }
         foreach(var r in refs){
             if(r.Target is not FishingWindow old)continue;
             foreach(var field in typeof(FishingWindow).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)){
@@ -237,6 +287,8 @@ class Program
     static async Task Run()
     {
         if (Environment.GetCommandLineArgs().Contains("--story-only")) { await StoryCheck(); return; }
+        if (Environment.GetCommandLineArgs().Contains("--story-gallery")) { await StoryGallery(); return; }
+        if (Environment.GetCommandLineArgs().Contains("--retention-stress")) { await RetentionProbe(); return; }
         await Wait("photo && !loading && config && info.cards.length===10 && petReady");
         Console.WriteLine(await JS("[config.sites,labels['图鉴'],info.count,info.unsaved]"));
         var initial=int.Parse(await JS("info.count"));

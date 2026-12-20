@@ -397,11 +397,13 @@ function renderDiary(){
  chapterSection.append(el('h3','',labels['当前章节']));
  if(!chapters.length)chapterSection.append(el('p','empty',labels['暂无记录']));
  for(const ch of chapters){
+  const locked=!ch.unlocked;
   const card=el('article','diaryChapter'+(ch.completed?' completed':ch.active?' active':' locked'));
   const chHead=el('div','chapterHead');
-  chHead.append(el('strong','chapterTitle',ch.title||''));
-  chHead.append(el('span','badge'+(ch.completed?'':' soft'),ch.completed?labels['已完成']:ch.active?labels['当前章节']:labels['未完成']));
+  chHead.append(el('strong','chapterTitle',locked?labels['未解锁']:(ch.title||'')));
+  chHead.append(el('span','badge'+(ch.completed?'':' soft'),locked?labels['未解锁']:(ch.completed?labels['已完成']:ch.active?labels['当前章节']:labels['未完成'])));
   card.append(chHead);
+  if(locked){chapterSection.append(card);continue}
   if(ch.siteName)card.append(el('small','chapterSite',ch.siteName));
   if(ch.npc)card.append(el('div','diaryNpc',ch.npc));
   if(ch.clue)card.append(el('p','diaryClue',`${labels['传闻']} · ${ch.clue}`));
@@ -435,11 +437,12 @@ function renderDiary(){
  body.append(chapterSection);
  const ep=story.epilogue;
  const epSection=el('section','diarySection epilogue');
+ const epVisible=!!(ep&&(ep.unlocked||ep.completed));
  const epHead=el('div','chapterHead');
- epHead.append(el('h3','',ep&&ep.title?ep.title:labels['区域探索']));
- if(ep)epHead.append(el('span','badge'+(ep.completed?'':' soft'),ep.completed?labels['已完成']:ep.unlocked?labels['未完成']:labels['未获得']));
+ epHead.append(el('h3','',epVisible&&ep.title?ep.title:labels['未解锁']));
+ if(ep)epHead.append(el('span','badge'+(ep.completed?'':' soft'),ep.completed?labels['已完成']:ep.unlocked?labels['未完成']:labels['未解锁']));
  epSection.append(epHead);
- if(!ep)epSection.append(el('p','empty',labels['暂无记录']));
+ if(!epVisible)epSection.append(el('p','empty',labels['暂无记录']));
  else{
   if(ep.clue)epSection.append(el('p','diaryClue',`${labels['传闻']} · ${ep.clue}`));
   if(ep.review)epSection.append(el('p','diaryReview',`${labels['回顾']} · ${ep.review}`));
@@ -455,14 +458,16 @@ function renderDiary(){
   for(const c of collectibles){
    const card=el('div','collectible'+(c.owned?' owned':' unowned'));
    const top=el('div','collectibleHead');
-   top.append(el('strong','',c.name||''));
-   const kind=collectibleKindLabel(c.kind);
-   if(kind)top.append(el('span','badge soft',kind));
-   card.append(top);
    if(c.owned){
+    top.append(el('strong','',c.name||''));
+    const kind=collectibleKindLabel(c.kind);
+    if(kind)top.append(el('span','badge soft',kind));
+    card.append(top);
     if(c.description)card.append(el('small','collectibleDesc',c.description));
     card.append(el('span','badge ownedBadge',labels['已获得']));
    }else{
+    top.append(el('strong','',labels['未获得']));
+    card.append(top);
     card.append(el('span','badge soft',labels['未获得']));
    }
    grid.append(card);

@@ -671,44 +671,50 @@ public partial class FishingWindow : Window
 
     object BuildStory()
     {
-            var journal = session.Journal;
+        var journal = session.Journal;
         var story = journal.Story ?? new StoryState();
         var chapters = StoryCatalog.Chapters.Select(ch =>
         {
             bool unlocked = StoryEngine.ChapterUnlocked(journal, ch, Data);
             bool completed = StoryEngine.ChapterCompleted(journal, ch.Id);
-            var objectives = ch.Objectives.Select(o => new
+            var objectives = ch.Objectives.Where(_ => unlocked).Select(o => new
             {
                 id = o.Id, text = Tr(o.Text), progress = StoryEngine.ObjectiveProgress(journal, o),
                 target = o.Count, done = StoryEngine.ObjectiveDone(journal, o), manualOnly = o.ManualOnly
             }).ToArray();
             return new
             {
-                id = ch.Id, title = Tr(ch.Title), siteId = ch.SiteId, siteName = SiteNameOf(ch.SiteId),
-                npc = Tr(ch.Npc), unlocked, completed, active = unlocked && !completed,
+                id = unlocked ? ch.Id : "", title = unlocked ? Tr(ch.Title) : "", siteId = unlocked ? ch.SiteId : "",
+                siteName = unlocked ? SiteNameOf(ch.SiteId) : "", npc = unlocked ? Tr(ch.Npc) : "",
+                unlocked, completed, active = unlocked && !completed,
                 introSeen = story.SeenEvents.Contains(ch.IntroEventId),
                 completeSeen = story.SeenEvents.Contains(ch.CompleteEventId),
-                objectives, rewards = RewardLines(ch.Reward),
+                objectives, rewards = unlocked ? RewardLines(ch.Reward) : Array.Empty<string>(),
                 clue = unlocked ? Tr(ch.Clue) : "", review = completed ? Tr(ch.Review) : ""
             };
         }).ToArray();
-        var collectibles = StoryCatalog.Collectibles.Select(c => new
+        var collectibles = StoryCatalog.Collectibles.Select(c =>
         {
-            id = c.Id, kind = c.Kind, name = Tr(c.Name), description = Tr(c.Description),
-            owned = story.Collectibles.Contains(c.Id)
+            bool owned = story.Collectibles.Contains(c.Id);
+            return new
+            {
+                id = owned ? c.Id : "", kind = owned ? c.Kind : "", name = owned ? Tr(c.Name) : "",
+                description = owned ? Tr(c.Description) : "", owned
+            };
         }).ToArray();
         var done = chapters.Count(c => c.completed);
         var epilogueCompleted = StoryEngine.EpilogueCompleted(journal);
         var epilogueUnlocked = StoryEngine.EpilogueUnlocked(journal, Data);
+        var epilogueVisible = epilogueUnlocked || epilogueCompleted;
         var epilogue = new
         {
-            title = Tr(StoryCatalog.EpilogueTitle),
-            unlocked = epilogueUnlocked || epilogueCompleted,
+            title = epilogueVisible ? Tr(StoryCatalog.EpilogueTitle) : "",
+            unlocked = epilogueVisible,
             completed = epilogueCompleted,
             seen = story.SeenEvents.Contains(StoryCatalog.EpilogueEvent),
             clue = "",
             review = "",
-            lines = epilogueUnlocked || epilogueCompleted
+            lines = epilogueVisible
                 ? StoryCatalog.EpilogueLines.Select(Tr).ToArray() : Array.Empty<string>()
         };
         return new
