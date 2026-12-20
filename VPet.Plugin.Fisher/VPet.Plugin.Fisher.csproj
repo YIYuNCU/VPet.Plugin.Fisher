@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <OutputType>Library</OutputType>
-    
+
     <UseWPF>true</UseWPF>
     <Version>0.7.2</Version>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
@@ -12,13 +12,8 @@
     <InternalsVisibleTo Include="Check" />
     <Content Include="../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
-    <Content Include="Web\*" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\Audio\*" Link="Web\Audio\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\Pet\**\*" Link="Web\Pet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\Story\**\*" Link="Web\Story\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png" Link="Web\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Art\Fish\*.png" Link="Web\Fish\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <GameAssets Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png;Art\Fish\*.png;Art\Audio\*.mp3;Art\Pet\**\*.png;Art\Story\**\*.png" />
+    <Content Include="@(GameAssets)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="1350_桌宠钓鱼日记\**" />
     <EmbeddedResource Remove="1350_桌宠钓鱼日记\**" />
     <None Remove="1350_桌宠钓鱼日记\**" />
@@ -41,15 +36,6 @@
     <Copy SourceFiles="$(TargetDir)pack.schema.json;$(TargetDir)pack.schema.v1_1.json" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(PluginDll)" OverWriteReadOnlyFiles="true" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFiles="$(PluginPdb)" OverWriteReadOnlyFiles="true" Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" />
-    <ItemGroup>
-      <WebFiles Include="$(TargetDir)Web\**\*" />
-      <NativeLoader Include="$(TargetDir)runtimes\win-x64\native\WebView2Loader.dll;$(TargetDir)runtimes\win-x86\native\WebView2Loader.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="$(TargetDir)Microsoft.Web.WebView2.Core.dll;$(TargetDir)Microsoft.Web.WebView2.Wpf.dll" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(NativeLoader)" DestinationFiles="$(PluginDir)runtimes\win-x64\native\WebView2Loader.dll;$(PluginDir)runtimes\win-x86\native\WebView2Loader.dll" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(WebFiles)" DestinationFolder="$(PluginDir)Web\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(GameAssets)" DestinationFiles="@(GameAssets->'$(PluginDir)%(Identity)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>
-
-
-

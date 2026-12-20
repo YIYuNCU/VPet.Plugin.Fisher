@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "generated": "2026-12-20",
+  "note": "Full-scene illustrations generated with local tools/lake.py 制作工具 美术制作; original 1248x832 RGB kept under artifacts/channel-tests/story; lossless PNG re-encode only, no resizing/cropping.",
+  "frames": [
+    {
+      "event": "vol1.prologue",
+      "file": "prologue/prologue_0.png",
+      "source": "artifacts/channel-tests/story/制作工具-prologue_0.png",
+      "prompt": "docs/prompts/story/prologue_0.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1748580,
+      "sha256": "73b1614b67e347d9f64df16f476c202eaef801ffb86991af6aaf46f1ad6b9369"
+    },
+    {
+      "event": "vol1.prologue",
+      "file": "prologue/prologue_1.png",
+      "source": "artifacts/channel-tests/story/制作工具-prologue_1.png",
+      "prompt": "docs/prompts/story/prologue_1.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1047634,
+      "sha256": "3729f5bac197c671e0e9ebc21ef9976413de3181428ba55264d943b43a963044"
+    },
+    {
+      "event": "vol1.ch1.intro",
+      "file": "ch1/ch1_intro.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch1_intro.png",
+      "prompt": "docs/prompts/story/ch1_intro.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1699723,
+      "sha256": "aaf7a28c9c4ff10c34e3686732ec48becb65ddeb8124a81ece9f80408da7a6e0"
+    },
+    {
+      "event": "vol1.ch1.complete",
+      "file": "ch1/ch1_complete.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch1_complete.png",
+      "prompt": "docs/prompts/story/ch1_complete.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1772937,
+      "sha256": "307c683233282b90dad2905f25b118c12b76ec411b1a7f2123d7a362a59ccc7e"
+    },
+    {
+      "event": "vol1.ch2.intro",
+      "file": "ch2/ch2_intro.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch2_intro.png",
+      "prompt": "docs/prompts/story/ch2_intro.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 2014490,
+      "sha256": "abb3d7ab805ae3d85e9bfd2cc70848c9b114e3336488b407852c09102a67f25d"
+    },
+    {
+      "event": "vol1.ch2.complete",
+      "file": "ch2/ch2_complete.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch2_complete.png",
+      "prompt": "docs/prompts/story/ch2_complete.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1814752,
+      "sha256": "5cc623e163b029c46e4de667f38dc5cb1a0c68ac2144069eb0b8e4ae8e1012ff"
+    },
+    {
+      "event": "vol1.ch3.intro",
+      "file": "ch3/ch3_intro.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch3_intro.png",
+      "prompt": "docs/prompts/story/ch3_intro.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1476610,
+      "sha256": "2f3fa7fc9aaf77ad57f4b72bbcf67f90ccd47d7a929d02e4fe28e7114c0ae362"
+    },
+    {
+      "event": "vol1.ch3.complete",
+      "file": "ch3/ch3_complete.png",
+      "source": "artifacts/channel-tests/story/制作工具-ch3_complete.png",
+      "prompt": "docs/prompts/story/ch3_complete.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1503158,
+      "sha256": "711741087e161e5208ce79aee13cf284b97b00141a7c7266ac6eba57bde6303d"
+    },
+    {
+      "event": "vol1.epilogue",
+      "file": "epilogue/epilogue_0.png",
+      "source": "artifacts/channel-tests/story/制作工具-epilogue_0.png",
+      "prompt": "docs/prompts/story/epilogue_0.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1404153,
+      "sha256": "0f1557099cde88b91637893114f9682e598671403dfa93718caedf8b58ec9108"
+    },
+    {
+      "event": "vol1.epilogue",
+      "file": "epilogue/epilogue_1.png",
+      "source": "artifacts/channel-tests/story/制作工具-epilogue_1.png",
+      "prompt": "docs/prompts/story/epilogue_1.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1577969,
+      "sha256": "d73bcc4650378fd4dc18d99f36c19e2e9844f920a2e2a9790df461e6efc3938e"
+    },
+    {
+      "event": "keepsake:lake_bottle",
+      "file": "keepsake/keepsake_lake.png",
+      "source": "artifacts/channel-tests/story/制作工具-keepsake_lake.png",
+      "prompt": "docs/prompts/story/keepsake_lake.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1533600,
+      "sha256": "856e573bae1450f2349c81c6435e3b31a2d9277ddc570c872ecee3674630ac1d"
+    },
+    {
+      "event": "keepsake:creek_diary",
+      "file": "keepsake/keepsake_creek.png",
+      "source": "artifacts/channel-tests/story/制作工具-keepsake_creek.png",
+      "prompt": "docs/prompts/story/keepsake_creek.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1981357,
+      "sha256": "6256d48d08226d4b24589a667835fa2781c17032617d30a45d3538e43379ebb6"
+    },
+    {
+      "event": "keepsake:coast_key",
+      "file": "keepsake/keepsake_coast.png",
+      "source": "artifacts/channel-tests/story/制作工具-keepsake_coast.png",
+      "prompt": "docs/prompts/story/keepsake_coast.txt",
+      "provider": "制作工具",
+      "protocol": "美术制作",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1578489,
+      "sha256": "4637ce2e3f3ea6382c24b707954a34c06a1e7840bc55e9f3df94364a6e1ee25d"
+    }
+  ]
+}

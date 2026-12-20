@@ -1,15 +1,180 @@
 <Window x:Class="VPet.Plugin.Fisher.FishingWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:VPet.Plugin.Fisher"
  xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
- xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
  Title="{ll:Str 钓鱼日记}" Width="1000" Height="680" MinWidth="700" MinHeight="470"
- WindowStartupLocation="CenterScreen" Background="{DynamicResource PrimaryLighter}">
- <Grid>
-  <TextBlock x:Name="Notice" Text="{ll:Str 准备钓场…}" Foreground="{DynamicResource PrimaryText}"
-             HorizontalAlignment="Center" VerticalAlignment="Center"/>
-  <Decorator x:Name="BrowserHost">
-   <wv:WebView2 x:Name="Browser"/>
-  </Decorator>
+ FontFamily="Microsoft YaHei UI" FontSize="14" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource PrimaryLighter}" Foreground="{DynamicResource PrimaryText}"
+ PreviewKeyDown="OnKeyDown" PreviewKeyUp="OnKeyUp">
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="FishingTheme.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+ </Window.Resources>
+ <Grid x:Name="Root" ClipToBounds="True">
+  <Grid x:Name="Playfield">
+   <local:FishingScene x:Name="Lake" IsHitTestVisible="False" ClipToBounds="True"/>
+   <Rectangle x:Name="Frost" IsHitTestVisible="False"/>
+   <Rectangle IsHitTestVisible="False">
+    <Rectangle.Fill>
+     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#25124067"/><GradientStop Color="#00124067" Offset=".24"/>
+      <GradientStop Color="#00002C3E" Offset=".7"/><GradientStop Color="#62002C3E" Offset="1"/>
+     </LinearGradientBrush>
+    </Rectangle.Fill>
+   </Rectangle>
+   <Grid Margin="20,18,20,25">
+    <Viewbox VerticalAlignment="Top" StretchDirection="DownOnly">
+     <StackPanel Orientation="Horizontal">
+     <Button x:Name="SiteButton" Tag="Site" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M16 29S5 18 5 12a11 11 0 0 1 22 0q0 6-11 17Z M12 12 A4 4 0 1 0 20 12 A4 4 0 1 0 12 12"/></Viewbox>
+       <StackPanel VerticalAlignment="Center"><TextBlock x:Name="SiteName" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="SiteMeta" FontSize="12" Opacity=".74"/></StackPanel>
+      </StackPanel>
+     </Button>
+     <Button x:Name="ModeButton" Tag="Mode" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4M4 12h12M20 12h0M16 10v4"/></Viewbox>
+       <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ModeName" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="ModeMeta" FontSize="12" Opacity=".74"/></StackPanel>
+      </StackPanel>
+     </Button>
+     <Button x:Name="AutoButton" Tag="Auto" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M12 6v6l4 2M3 12a9 9 0 1 0 9-9H5m3-3L5 3l3 3"/></Viewbox>
+       <TextBlock Text="{ll:Str 自动钓鱼}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="AutoCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Button>
+     <Button x:Name="BagButton" Tag="Bag" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M5 12h22l-2 15H7ZM10 12Q16 3 22 12M11 17v6M16 17v6M21 17v6"/></Viewbox>
+       <TextBlock Text="{ll:Str 鱼篓}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="BagCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Button>
+     <Button x:Name="BookButton" Tag="Book" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M16 9Q8 4 2 7V26Q8 23 16 28Q24 23 30 26V7Q24 4 16 9V28"/></Viewbox>
+       <TextBlock Text="{ll:Str 图鉴}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="BookCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Button>
+     <Button x:Name="DiaryButton" Tag="Diary" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M7 5h15a3 3 0 0 1 3 3v19H10a3 3 0 0 1-3-3ZM7 22a3 3 0 0 1 3-3h15M12 10h8M12 14h5"/></Viewbox>
+       <TextBlock Text="{ll:Str 日记}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="DiaryCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Button>
+     <Button x:Name="ShopButton" Tag="Shop" Click="OpenPanel" Style="{StaticResource GlassButton}">
+      <StackPanel Orientation="Horizontal">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M6 11h20l2 16H4ZM11 11Q11 4 16 4q5 0 5 7M12 18h8M16 14v8"/></Viewbox>
+       <TextBlock Text="{ll:Str 商店}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="ShopCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Button>
+     </StackPanel>
+    </Viewbox>
+    <Border x:Name="Alert" Style="{StaticResource Tip}" Background="#A03930" VerticalAlignment="Top" Margin="0,76,0,0" Visibility="Collapsed">
+     <TextBlock x:Name="AlertText" TextWrapping="Wrap"/>
+    </Border>
+    <Grid IsHitTestVisible="False">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="38*"/><ColumnDefinition Width="62*"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="20*"/><RowDefinition Height="80*"/></Grid.RowDefinitions>
+     <StackPanel x:Name="Gauge" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
+      <Border x:Name="GaugePlate" Style="{StaticResource GlassBox}">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition MinWidth="94" Width="Auto"/><ColumnDefinition Width="164"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="{ll:Str 鱼体力}" Margin="0,2,8,0"/>
+        <Grid Grid.Column="1" Height="8"><Border Background="#394F59" CornerRadius="4"/><Border x:Name="Hp" Background="{DynamicResource DARKPrimary}" HorizontalAlignment="Left" CornerRadius="4"/></Grid>
+        <TextBlock Grid.Row="1" Text="{ll:Str 鱼线张力}" Margin="0,2,8,0"/>
+        <Grid Grid.Row="1" Grid.Column="1"><Border x:Name="Range" Height="10" CornerRadius="5"/>
+         <Border Width="4" Height="19" Background="#194358" HorizontalAlignment="Left" CornerRadius="2">
+          <Border.RenderTransform><TranslateTransform x:Name="Needle"/></Border.RenderTransform>
+         </Border>
+        </Grid>
+        <TextBlock x:Name="RiskLabel" Grid.Row="2" Text="{ll:Str 脱钩风险}" Margin="0,2,8,0"/>
+        <Grid x:Name="Risk" Grid.Row="2" Grid.Column="1" Height="9">
+         <Border Background="#E4DDCF" CornerRadius="4"/><Border x:Name="RiskBar" HorizontalAlignment="Left" CornerRadius="4"/>
+        </Grid>
+       </Grid>
+      </Border>
+      <Border x:Name="Warning" Style="{StaticResource Tip}" Background="#E87A302D" Margin="0,6" Visibility="Collapsed">
+       <StackPanel><Path Stroke="White" StrokeThickness="2.5" HorizontalAlignment="Center" Data="M1 9 Q6 0 10 9 T19 9 28 9 37 9"/>
+        <TextBlock x:Name="WarningText" FontWeight="Bold"/></StackPanel>
+      </Border>
+     </StackPanel>
+    </Grid>
+    <Border x:Name="Charge" Style="{StaticResource GlassBox}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,86" Visibility="Collapsed">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="{ll:Str 抛竿力度}"/>
+      <Grid Width="210" Height="14" Margin="10,0">
+       <Border CornerRadius="7"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#C9F6FF"/><GradientStop Color="#7FDFE8" Offset=".35"/>
+        <GradientStop Color="#3AA7D9" Offset=".65"/><GradientStop Color="#154B8F" Offset="1"/>
+       </LinearGradientBrush></Border.Background></Border>
+       <Border x:Name="ChargeFill" CornerRadius="6" HorizontalAlignment="Left"/>
+      </Grid>
+      <TextBlock x:Name="Percent" Width="50" TextAlignment="Right" FontWeight="Bold"/>
+     </StackPanel>
+    </Border>
+    <Border x:Name="Notice" Style="{StaticResource Tip}" Background="#E656351E" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,0,74" MaxWidth="400">
+     <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontSize="13"/>
+    </Border>
+    <DockPanel VerticalAlignment="Bottom">
+     <StackPanel x:Name="Gear" Orientation="Horizontal" DockPanel.Dock="Left">
+      <Button Style="{StaticResource GlassButton}" x:Name="RodButton" Tag="Rod" Click="OpenPanel">
+       <StackPanel Orientation="Horizontal">
+        <Image x:Name="RodImage" Width="28" Height="28" Margin="0,0,6,0"/>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock x:Name="RodName" MaxWidth="128" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16"/>
+         <Border x:Name="PreviewBand" Height="6" Width="88" CornerRadius="3" Margin="0,8,0,2" ToolTip="{ll:Str 基础容错}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Number}" Text="?"/>
+       </StackPanel>
+      </Button>
+      <Button Style="{StaticResource GlassButton}" x:Name="BaitButton" Tag="Bait" Click="OpenPanel">
+       <StackPanel Orientation="Horizontal">
+        <Image x:Name="BaitImage" Width="28" Height="28" Margin="0,0,6,0"/>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock x:Name="BaitName" MaxWidth="128" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16"/>
+         <TextBlock x:Name="Stock" FontSize="12" Opacity=".75"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Number}" Text="?"/>
+       </StackPanel>
+      </Button>
+     </StackPanel>
+     <Button x:Name="Act" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" MinWidth="148" Height="56" FontSize="18"
+             PreviewMouseLeftButtonDown="Press" PreviewMouseLeftButtonUp="Release" LostMouseCapture="CaptureLost"/>
+     <StackPanel x:Name="AutoControls" Orientation="Horizontal" DockPanel.Dock="Right" Visibility="Collapsed">
+      <Button x:Name="Pause" Style="{StaticResource GlassButton}" Click="TogglePause"/>
+      <Button x:Name="Stop" Style="{StaticResource PrimaryButton}" Content="{ll:Str 停止自动钓鱼}" Click="StopAuto"/>
+     </StackPanel>
+     <Border x:Name="Hint" Style="{StaticResource Tip}" Margin="5,0" SizeChanged="HintResized">
+      <TextBlock x:Name="HintText" TextWrapping="Wrap" TextAlignment="Center"/>
+     </Border>
+    </DockPanel>
+   </Grid>
+  </Grid>
+  <Grid x:Name="Overlay" Background="#4A143C56" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Margin="0">
+   <Border x:Name="Dialog" Margin="18,24" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14" Background="{DynamicResource Paper}">
+    <DockPanel>
+     <Border DockPanel.Dock="Top" Background="{DynamicResource DARKPrimary}" CornerRadius="14,14,0,0">
+      <DockPanel Height="45">
+       <Button x:Name="ClosePanel" DockPanel.Dock="Right" Style="{StaticResource Tile}" Background="Transparent"
+               Foreground="{DynamicResource DARKPrimaryText}" Padding="0" Width="42" Content="×" FontSize="23" Click="Dismiss" ToolTip="{ll:Str 关闭}"/>
+       <TextBlock x:Name="PanelTitle" Foreground="{DynamicResource DARKPrimaryText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+     </Border>
+     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Body" Margin="12"/>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+  </Grid>
  </Grid>
 </Window>

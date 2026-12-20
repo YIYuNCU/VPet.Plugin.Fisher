@@ -1,0 +1,526 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+
+namespace VPet.Plugin.Fisher;
+
+public partial class FishingWindow
+{
+    string panel, returnTo;
+    bool CanTrade => !session.ReadOnly && (Idle || (session.Running && session.Pause != PauseReason.None));
+    readonly HashSet<Guid> selection = [];
+    string sort = "按时间";
+
+    static TextBlock Label(string text, double size = 14, bool bold = false) => new()
+    {
+        Text = text, TextWrapping = TextWrapping.Wrap, FontSize = size,
+        FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5,3,5,3)
+    };
+
+    Button ButtonFor(object content, Action action, bool primary = false)
+    {
+        var button = new Button { Content = content, Style = (Style)FindResource(primary ? "PrimaryButton" : "Tile") };
+        button.Click += (_, _) =>
+        {
+            if (!closed && button.IsEnabled && button.IsVisible) action();
+        };
+        return button;
+    }
+
+    static Border Card(UIElement content) => new()
+    {
+        Child = content, Background = Brushes.White, CornerRadius = new CornerRadius(10),
+        Margin = new Thickness(4), Padding = new Thickness(9)
+    };
+
+    static WrapPanel Row(params UIElement[] items)
+    {
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var item in items) row.Children.Add(item);
+        return row;
+    }
+
+    Image Picture(string path, int width, int height) => new()
+    {
+        Source = FishingScene.Image(Data,path,width*2), Width = width, Height = height, Stretch = Stretch.Uniform
+    };
+
+    void OpenPanel(object sender, RoutedEventArgs args)
+    {
+        if (held || panel != null) return;
+        ShowPanel((string)((Button)sender).Tag);
+    }
+
+    void BeginPanel(string key, string title, int width, bool refresh = false)
+    {
+        panel = key;
+        PanelTitle.Text = title;
+        Dialog.Width = width;
+        Dialog.BorderBrush = Brushes.Black;
+        Dialog.BorderThickness = new Thickness(settings.HighContrastHints ? 3 : 0);
+        Body.Children.Clear();
+        Playfield.IsEnabled = false;
+        Playfield.Effect ??= new BlurEffect { Radius = 7, RenderingBias = RenderingBias.Performance };
+        Overlay.Visibility = Visibility.Visible;
+        if (!refresh)
+        {
+            Scroll.ScrollToTop();
+            ClosePanel.Focus();
+            if (!settings.ReduceMotion) Dialog.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromSeconds(.19)));
+        }
+    }
+
+    void HidePanel()
+    {
+        panel = null;
+        Overlay.Visibility = Visibility.Collapsed;
+        Playfield.Effect = null;
+        Playfield.IsEnabled = true;
+        Body.Children.Clear();
+    }
+
+    void Dismiss(object sender, RoutedEventArgs e)
+    {
+        switch (panel)
+        {
+            case "Story": EndStory(true); return;
+            case "Confirm": ShowPanel(returnTo); return;
+            case "Refusal": case null: CancelInput(); return;
+            case "Result":
+                Emit("end");
+                Actions.Cancel();
+                held = false;
+                unlock = Now+.35;
+                result = null;
+                session.ResetManual();
+                break;
+        }
+        HidePanel();
+        RefreshInfo();
+    }
+
+    void ShowPanel(string key, bool refresh = false)
+    {
+        switch (key)
+        {
+            case "Site": case "Rod": case "Bait": case "Book": Choices(key); break;
+            case "Mode": Modes(); break;
+            case "Diary": Diary(refresh); break;
+            case "Shop": Shop(refresh); break;
+            case "Bag": Bag(refresh); break;
+            case "Auto": SetupAuto(); break;
+            case "Result":
+                BeginPanel(key,Tr(result != null ? "钓鱼成功" : round.State == Phase.Caught ? "渔获未保存" :
+                    round.State == Phase.Retrieved ? "已收竿" : "鱼儿跑了"),332);
+                if (result != null)
+                {
+                    var fish = round.Target;
+                    var image = Picture(fish.Image,190,120);
+                    image.Effect = new DropShadowEffect { BlurRadius=14, ShadowDepth=9, Opacity=.2, Color=Colors.SteelBlue };
+                    Body.Children.Add(image);
+                    Body.Children.Add(Row(Label(Text(fish.Name),20,true)));
+                    reason = Join($"{result.Grams} g",Tr(Ranks[fish.Rank]),result.Shiny ? Tr("闪光") : "",
+                        session.LastRecord ? Tr("新纪录") : "",$"{Tr("售价")} {result.PriceAtCatch}",$"{Tr("经验")} +{session.LastXp}");
+                }
+                var details = Label(reason);
+                details.TextAlignment = TextAlignment.Center;
+                details.Margin = new Thickness(6,8,6,16);
+                Body.Children.Add(details);
+                var ok = ButtonFor(Tr("收起"),()=>Dismiss(null,null),true);
+                ok.MinWidth = 120;
+                Body.Children.Add(Row(ok));
+                ok.Focus();
+                break;
+            case "Refusal":
+                BeginPanel(key,Tr("鱼饵"),420);
+                Body.Children.Add(Label(Format("当前场地和时段，使用【{0}】咬钩率为 0%。",BaitName.Text),16));
+                var change = ButtonFor(Tr("更换鱼饵"),()=>{ CancelInput(); ShowPanel("Bait"); },true);
+                Body.Children.Add(Row(change,ButtonFor(Tr("仍然抛竿"),()=>
+                {
+                    HidePanel();
+                    if (Step() && confirmation != null) TryCast(true);
+                    else CancelInput();
+                })));
+                change.Focus();
+                break;
+        }
+    }
+
+    void Choices(string key)
+    {
+        string title = key switch { "Site"=>Tr("钓场"), "Rod"=>Tr("钓竿"), "Bait"=>Tr("鱼饵"), _=>BuildBookHeader(Journal) };
+        BeginPanel(key,title.Length>0 ? title : Join(SiteName.Text,Tr("图鉴"),BookCount.Text),key=="Bait" ? 480 : 790);
+        var grid = new UniformGrid { Columns = key=="Book" ? (ActualWidth < 800 ? 4 : 5) : 3 };
+        Body.Children.Add(grid);
+        void Option(string name, string path, string info, bool selected, Action apply, RodDef rod = null, bool enabled = true)
+        {
+            var box = new StackPanel();
+            if (path != null) box.Children.Add(Picture(path,key=="Site" ? 168 : 70,key=="Site" ? 110 : 56));
+            box.Children.Add(Label(name,16,true));
+            if (rod!=null) box.Children.Add(Strip(rod));
+            if (info.Length>0) box.Children.Add(Label(info,12));
+            var button = ButtonFor(box,()=>
+            {
+                HidePanel();
+                uiNotice = "";
+                apply();
+                RefreshInfo();
+            },selected);
+            button.IsEnabled = enabled;
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            grid.Children.Add(button);
+        }
+        if (key == "Site")
+        {
+            var reasons = BuildSiteLockReasons(Journal);
+            foreach (var site in Data.SiteDefs)
+                Option(Text(site.Name),site.Image,reasons[Data.SiteIndex(site.Id)],site.Id==SiteId,
+                    ()=>session.SiteId=site.Id, enabled:session.SiteUnlocked(site.Id));
+        }
+        else if (key == "Rod")
+        {
+            foreach (var rod in Data.Rods)
+            {
+                int d = session.RodDurability(rod.Id);
+                var owned = session.RodSelectable(rod.Id);
+                string detail = owned ? Join(Format("耐久 {0}/{1}",d,rod.MaxDurability),d*5<=rod.MaxDurability ? Tr("耐久预警") : "") : Tr("未拥有");
+                Option(Text(rod.Name),rod.Icon,detail,rod.Id==Rod.Id,()=>settings.Rod=rod.Id,rod,owned);
+            }
+        }
+        else if (key == "Bait")
+        {
+            foreach (var bait in Data.Baits)
+                Option(Text(bait.Name),bait.Icon,Join(Format("余量 {0}",session.BaitUses(bait.Id)),bait.Price>0 ? Format("价格 {0}",bait.Price) : ""),
+                    bait.Id==settings.Bait,()=>settings.Bait=bait.Id);
+        }
+        else
+        {
+            foreach (var fish in Data.At(SiteId))
+            {
+                var entry = Journal.Codex.FirstOrDefault(c=>c.SpeciesId==fish.SaveId);
+                var guide = StoryCatalog.FishGuide(fish.SaveId);
+                var box = new StackPanel();
+                var card = Card(box);
+                card.VerticalAlignment = VerticalAlignment.Top;
+                grid.Children.Add(card);
+                var img = Picture(fish.Image,102,65);
+                if (entry?.Count > 0)
+                {
+                    box.Children.Add(img);
+                    box.Children.Add(Label(Text(fish.Name),15,true));
+                    if (StoryCatalog.NativeSpecies(SiteId).Contains(fish.SaveId)) box.Children.Add(Label(Tr("首卷原生"),12));
+                    box.Children.Add(Label($"×{entry.Count} · {entry.MaxGrams} g · {Tr("重量纪录")} {(entry.RecordAt ?? entry.FirstCaughtAt):yyyy-MM-dd}",12));
+                    box.Children.Add(Label(Tr(guide.Note),12));
+                }
+                else
+                {
+                    box.Children.Add(new Border { Height=65, Background=Brushes.Black, Opacity=entry?.Encountered==true ? .4 : .18,
+                        OpacityMask = new ImageBrush(img.Source) { Stretch=Stretch.Uniform } });
+                    box.Children.Add(Label(Tr("未发现"),14,true));
+                    box.Children.Add(Label(Tr(guide.Clue),12));
+                    if (entry?.Encountered==true)
+                        box.Children.Add(Label(Tr("已遭遇")+" "+new string('★',Math.Max(1,fish.Star)),12));
+                }
+                if (entry?.Encountered==true || entry?.Count>0) box.Children.Add(Label(Join(Tr("钓法提示"),Tr(guide.Hint)),12));
+            }
+            foreach (var missing in Journal.Codex.Where(c=>c.Count>0 && !Data.Fish.Any(f=>f.SaveId==c.SpeciesId)))
+                grid.Children.Add(Card(Label($"{Tr("未安装的鱼种")}\n{missing.SpeciesId}\n×{missing.Count} · {missing.MaxGrams} g")));
+        }
+    }
+
+    Border Strip(RodDef rod) => new()
+    {
+        Background=Band(BandResolver.Resolve(Scene.From(Site),rod)), Height=6, Width=90, CornerRadius=new CornerRadius(3), Margin=new Thickness(5)
+    };
+
+    void Modes()
+    {
+        BeginPanel("Mode",Tr("钓鱼模式"),550);
+        var custom = new StackPanel { Visibility = ShowIf(settings.FishingMode == FishingMode.Custom) };
+        foreach (var mode in Enum.GetValues<FishingMode>())
+        {
+            var p = new FishingModeConfig(mode,settings.CustomWaitMin,settings.CustomWaitMax,settings.CustomUnhookBase).Normalized().Profile;
+            var option = new StackPanel();
+            option.Children.Add(Label($"{Tr(ModeNames[(int)mode]+"模式")}    {p.WaitMin}–{p.WaitMax}s",16,true));
+            option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase}",Tr("试探上限")+" "+(p.MaxNibbles==int.MaxValue ? Tr("不限") : p.MaxNibbles.ToString()),
+                Tr(p.AllowsAutoFishing ? "允许自动钓鱼" : "禁止自动钓鱼"),p.CoinMultiplier>1 ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:F2} / ×{p.XpMultiplier:F2}" : ""),12));
+            var button = ButtonFor(option,()=>
+            {
+                if (mode == FishingMode.Custom)
+                {
+                    foreach (var item in Body.Children.OfType<Button>())
+                        item.Style = (Style)FindResource(item.Content == option ? "PrimaryButton" : "Tile");
+                    custom.Visibility = Visibility.Visible;
+                    Scroll.ScrollToEnd();
+                    return;
+                }
+                HidePanel();
+                settings.FishingMode = mode;
+                NotifySettingsChanged();
+            },settings.FishingMode==mode);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            Body.Children.Add(button);
+        }
+        var min = new TextBox { Text=settings.CustomWaitMin.ToString(), Width=60, MaxLength=3 };
+        var max = new TextBox { Text=settings.CustomWaitMax.ToString(), Width=60, MaxLength=3 };
+        var risk = new ComboBox { MinWidth=150 };
+        foreach (var s in new[] {"0 · 无脱钩（剧情）","8 · 轻度（简单）","16 · 中度（困难）","26 · 极高（噩梦）"})
+            risk.Items.Add(Tr(s));
+        int[] values = [0,8,16,26];
+        risk.SelectedIndex = Array.IndexOf(values,settings.CustomUnhookBase);
+        if (risk.SelectedIndex<0) { risk.Items.Add(settings.CustomUnhookBase.ToString()); risk.SelectedIndex=4; }
+        custom.Children.Add(Row(Label(Tr("最短候鱼时间（秒）")),min,Label(Tr("最长候鱼时间（秒）")),max));
+        custom.Children.Add(Row(Label(Tr("自定义脱钩基础值")),risk));
+        custom.Children.Add(ButtonFor(Tr("应用自定义设置"),()=>
+        {
+            if (!int.TryParse(min.Text,out int a) || !int.TryParse(max.Text,out int b)) return;
+            var cfg = new FishingModeConfig(FishingMode.Custom,a,b,risk.SelectedIndex==4 ? settings.CustomUnhookBase : values[risk.SelectedIndex]).Normalized();
+            HidePanel();
+            settings.CustomWaitMin=cfg.CustomWaitMin;
+            settings.CustomWaitMax=cfg.CustomWaitMax;
+            settings.CustomUnhookBase=cfg.CustomUnhookBase;
+            settings.FishingMode=cfg.Mode;
+            NotifySettingsChanged();
+        },true));
+        Body.Children.Add(custom);
+    }
+
+    void SetupAuto()
+    {
+        BeginPanel("Auto",Tr("自动钓鱼"),400);
+        Body.Children.Add(Label(Join(SiteName.Text,BaitName.Text),16,true));
+        if (session.HasReport) Body.Children.Add(Label(Join(Tr("自动钓鱼结束"),Tally)));
+        var preview = session.AutoRoundsPreview(Rod.Id,settings.Bait);
+        bool owned = Journal.AutoDeviceDurability!=null;
+        if (owned) Body.Children.Add(Card(Label(Format("预计 {0}–{1} 轮 · 按实际鱼种磨损结算",preview.Min,preview.Max))));
+        Body.Children.Add(Label(Tr("时长（分钟）")));
+        string duration=settings.Duration is "0" or "15" or "30" or "60" ? settings.Duration : "30";
+        var row=Row();
+        foreach (var d in new[] {"15","30","60","0"})
+        {
+            var radio = new RadioButton { Content=d=="0" ? Tr("不限时") : d, Margin=new Thickness(10), IsChecked=duration==d };
+            radio.Checked += (_,_)=>duration=d;
+            row.Children.Add(radio);
+        }
+        Body.Children.Add(row);
+        var rare = new CheckBox { Content=Tr("稀有渔获提醒"), IsChecked=settings.RareNotice, Margin=new Thickness(6,12,6,12) };
+        Body.Children.Add(rare);
+        bool available=session.Available && !session.Full && !session.ReadOnly;
+        if (!available || settings.KeepAutoOnWindowClose)
+            Body.Children.Add(Label(Tr(!owned ? "未获得：完成湖畔第一章后发放。" :
+                available ? "关闭钓场后继续" : "无法读取桌宠状态")));
+        var begin = ButtonFor(Tr("开始钓鱼"),()=>
+        {
+            HidePanel();
+            settings.Duration=duration;
+            settings.RareNotice=rare.IsChecked==true;
+            session.Start(settings.Bait,int.Parse(duration),settings.RareNotice,Rod.Id);
+        },true);
+        begin.IsEnabled=available;
+        Body.Children.Add(begin);
+    }
+
+    void Confirm(string title, string details, Func<TradeResult> execute, string done, bool income=false)
+    {
+        if (!CanTrade) return;
+        returnTo = panel;
+        BeginPanel("Confirm",Tr(title),440);
+        Body.Children.Add(Label(details,16));
+        Body.Children.Add(Row(ButtonFor(Tr("取消"),()=>ShowPanel(returnTo)),ButtonFor(Tr(title),()=>
+        {
+            if (panel!="Confirm" || !CanTrade) return;
+            var trade = execute();
+            uiNotice = trade.Ok ? Tr(done)+(trade.Amount>0 ? (income ? " +" : " -")+trade.Amount : "") : Tr(trade.Error);
+            RefreshInfo();
+            ShowPanel(returnTo);
+        },true)));
+    }
+
+    void Bag(bool refresh=false)
+    {
+        BeginPanel("Bag",Tr("鱼篓"),760,refresh);
+        var inventory=Journal.Inventory;
+        bool Sellable(FishInstance f) => f.Location==FishLocation.FishBag && f.Origin!=FishOrigin.Legacy;
+        var available=inventory.Where(f=>Sellable(f) && !f.Locked).ToDictionary(f=>f.Id);
+        selection.IntersectWith(available.Keys);
+        var tools = Row(Label(Join(BagCount.Text,Journal.BagCount>Journal.Capacity ? Tr("超出容量，仅限制新增") : ""),15,true));
+        foreach (var key in new[] {"按时间","按重量","按鱼种"})
+            tools.Children.Add(ButtonFor(Tr(key),()=>{sort=key; Bag();},sort==key));
+        Body.Children.Add(tools);
+        var guide = BuildSellGuide(Journal);
+        if (guide.Length>0) Body.Children.Add(Card(Label(guide)));
+        if (uiNotice.Length>0) Body.Children.Add(Label(uiNotice));
+        var select = ButtonFor(Tr("默认选择普通重复鱼"),()=>
+        {
+            selection.Clear();
+            foreach (var f in available.Values)
+                if (!f.Shiny && !Journal.Codex.Any(c=>c.SpeciesId==f.SpeciesId && c.MaxGrams==f.Grams)) selection.Add(f.Id);
+            Bag(true);
+        });
+        select.IsEnabled = CanTrade;
+        var summary=Label("");
+        long Total() => selection.Sum(id=>available[id].PriceAtCatch);
+        var sell=ButtonFor(Tr("出售所选"),()=>
+        {
+            var ids = selection.ToArray();
+            Confirm("确认出售",Format("将出售 {0} 条，总价 {1} 渔币；受保护 {2} 条。",ids.Length,Total(),inventory.Count(f=>f.Locked)),
+                ()=>session.Sell(ids),"出售成功",true);
+        },true);
+        void Update()
+        {
+            sell.IsEnabled=CanTrade && selection.Count!=0;
+            summary.Text=$"{Tr("出售所选")} {selection.Count} · {Tr("售价")} {Total()}";
+        }
+        Update();
+        Body.Children.Add(Row(summary,select,sell));
+        var grid=new UniformGrid { Columns=2 };
+        Body.Children.Add(grid);
+        var sorted=sort switch
+        {
+            "按重量"=>inventory.OrderByDescending(f=>f.Grams).ThenByDescending(f=>f.CaughtAt),
+            "按鱼种"=>inventory.OrderBy(f=>f.SpeciesId).ThenByDescending(f=>f.Grams),
+            _=>inventory.OrderByDescending(f=>f.CaughtAt).ThenByDescending(f=>f.Grams)
+        };
+        var thumbnails = new Dictionary<string,ImageSource>();
+        foreach (var fish in sorted)
+        {
+            var def=Data.Fish.FirstOrDefault(f=>f.SaveId==fish.SpeciesId);
+            var row=new DockPanel();
+            var check=new CheckBox { IsEnabled=CanTrade && available.ContainsKey(fish.Id), IsChecked=selection.Contains(fish.Id), VerticalAlignment=VerticalAlignment.Center };
+            check.Click+=(_,_)=>{ if (check.IsChecked==true) selection.Add(fish.Id); else selection.Remove(fish.Id); Update(); };
+            row.Children.Add(check);
+            if (def!=null)
+            {
+                if (!thumbnails.TryGetValue(def.Image,out var thumbnail))
+                    thumbnails[def.Image]=thumbnail=FishingScene.Image(Data,def.Image,108);
+                row.Children.Add(new Image { Width=54,Height=54,Source=thumbnail });
+            }
+            var toggle=ButtonFor(Tr(fish.Locked ? "解锁" : "锁定"),()=>
+            {
+                if (CanTrade) session.SetLocked(fish.Id,!fish.Locked);
+            },true);
+            toggle.IsEnabled=CanTrade;
+            toggle.Padding=new Thickness(8,5,8,5);
+            toggle.VerticalAlignment=VerticalAlignment.Center;
+            DockPanel.SetDock(toggle,Dock.Right);
+            row.Children.Add(toggle);
+            var meta=new StackPanel();
+            meta.Children.Add(Label(def==null ? Join(Tr("未安装的鱼种"),fish.SpeciesId) : Text(def.Name),14,true));
+            meta.Children.Add(Label(Join($"{fish.Grams} g",def==null ? "" : Tr(Ranks[def.Rank]),fish.Shiny ? Tr("闪光") : "",
+                Tr(fish.Origin switch {FishOrigin.Legacy=>"旧档",FishOrigin.Automatic=>"自动",_=>"手动"})),12));
+            meta.Children.Add(Label(Sellable(fish) ? $"{Tr("售价")} {fish.PriceAtCatch}" : Tr(fish.Origin==FishOrigin.Legacy ? "旧档不可出售" : "不可出售"),12));
+            row.Children.Add(meta);
+            grid.Children.Add(Card(row));
+        }
+    }
+
+    void Shop(bool refresh)
+    {
+        BeginPanel("Shop",Tr("商店"),690,refresh);
+        var level=JournalRules.Level(Journal.Experience);
+        Body.Children.Add(Label(Join(Format("当前余额 {0} 渔币",Journal.Coins),$"{Tr("等级")} {level}",
+            $"{Tr("经验")} {JournalRules.IntoLevel(Journal.Experience)}/{JournalRules.Need(level)}"),16,true));
+        if (uiNotice.Length>0) Body.Children.Add(Label(uiNotice));
+        void Item(string name,string icon,string detail,string action,long price,Action click,RodDef rod=null)
+        {
+            var row=new DockPanel();
+            if (icon!=null) row.Children.Add(Picture(icon,44,44));
+            var button=ButtonFor(action+(price>0 ? $" ({price})" : ""),click,true);
+            button.IsEnabled=click!=null && CanTrade && Journal.Coins>=price;
+            button.VerticalAlignment=VerticalAlignment.Center;
+            DockPanel.SetDock(button,Dock.Right);
+            row.Children.Add(button);
+            if (rod != null)
+            {
+                var strip=Strip(rod);
+                DockPanel.SetDock(strip,Dock.Right);
+                row.Children.Add(strip);
+            }
+            var meta=new StackPanel();
+            meta.Children.Add(Label(name,15,true));
+            meta.Children.Add(Label(detail,13));
+            row.Children.Add(meta);
+            Body.Children.Add(Card(row));
+        }
+        void Repair(string name,int remaining,int max,int fullCost, RodDef rod=null)
+        {
+            long price=max>0 ? (long)Math.Ceiling(fullCost*(decimal)(max-remaining)/max) : 0;
+            var detail=Format("耐久 {0}/{1}",remaining,max);
+            var warning=remaining*5<=max ? Tr(rod==null ? "装置耐久预警" : "钓竿耐久预警") : "";
+            Item(name,rod?.Icon,Join(detail,warning),Tr(remaining>=max ? "耐久已满" : "修理"),price,remaining>=max ? null :
+                ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price)),
+                    ()=>rod==null ? session.RepairDevice() : session.RepairRod(rod.Id),"修理完成"),rod);
+        }
+        Body.Children.Add(Label(Tr("钓竿"),17,true));
+        foreach (var rod in Data.Rods)
+        {
+            string name=Text(rod.Name);
+            if (session.RodSelectable(rod.Id)) Repair(name,session.RodDurability(rod.Id),rod.MaxDurability,rod.RepairPrice,rod);
+            else Item(name,rod.Icon,Join(Tr("未拥有"),Format("价格 {0}",rod.Price)),Tr("购买"),rod.Price,
+                ()=>Confirm("确认购买",Join(name,Format("价格 {0}",rod.Price),Tr("耐久")+" "+rod.MaxDurability),()=>session.BuyRod(rod.Id),"购买成功"),rod);
+        }
+        Body.Children.Add(Label(Tr("鱼饵"),17,true));
+        foreach (var bait in Data.Baits)
+        {
+            string name=Text(bait.Name);
+            int uses=session.BaitUses(bait.Id);
+            string detail=Join(Format("余量 {0}",uses),Format("每份 {0} 次",bait.UsesPerPortion));
+            string added=Format("新增 {0} 次",bait.UsesPerPortion);
+            if (bait.FreeRefill)
+                Item(name,bait.Icon,detail,Tr(uses>0 ? "余量未用尽" : "免费领取"),0,uses>0 ? null :
+                    ()=>Confirm("确认领取",Join(name,added),()=>session.ClaimFreeBait(bait.Id),"领取成功",true));
+            else Item(name,bait.Icon,detail,Tr("购买"),bait.Price,
+                ()=>Confirm("确认购买",Join(name,Format("价格 {0}",bait.Price),added,Format("购买后余量 {0} 次",uses+bait.UsesPerPortion)),
+                    ()=>session.BuyBait(bait.Id),"购买成功"));
+        }
+        Body.Children.Add(Label(Tr("自动钓鱼装置"),17,true));
+        if (Journal.AutoDeviceDurability is int durability)
+            Repair(Tr("自动钓鱼装置"),durability,ContentSnapshot.AutoDeviceMax,ContentSnapshot.AutoDeviceRepair);
+        else Body.Children.Add(Label(Tr("未获得：完成湖畔第一章后发放。")));
+    }
+
+    string[] BuildSiteLockReasons(Journal journal)
+    {
+        var completed = journal.Story?.CompletedChapters ?? [];
+        int level = JournalRules.Level(journal.Experience);
+        return Data.SiteDefs.Select(s =>
+        {
+            if (session.SiteUnlocked(s.Id)) return "";
+            var parts = new List<string>();
+            if (level < s.UnlockLevel) parts.Add(string.Format(Tr("需要 Lv.{0}"), s.UnlockLevel));
+            if (!string.IsNullOrEmpty(s.RequiresChapter) && !completed.Contains(s.RequiresChapter))
+            {
+                var chapter = StoryCatalog.Chapter(s.RequiresChapter);
+                parts.Add(Tr("还需完成前置章节") + (chapter != null ? " · " + Tr(chapter.Title) : ""));
+            }
+            if (parts.Count == 0) parts.Add(Tr("还需完成前置章节"));
+            return string.Join(" · ", parts);
+        }).ToArray();
+    }
+
+    string BuildSellGuide(Journal journal) => StoryEngine.SellGuideMode(journal, Data) switch
+    {
+        1 => Tr("首次出售优先选中未保护的重复湖鱼；出售不会减少图鉴记录。"),
+        2 => Tr("图鉴记录不会因出售减少。当前湖鱼都处于保护状态，你可以再钓一条重复鱼，或主动解除一条保护后再出售。"),
+        _ => ""
+    };
+
+    string BuildBookHeader(Journal journal)
+    {
+        var codex = journal.Codex.ToDictionary(c => c.SpeciesId);
+        var native = StoryCatalog.NativeSpecies(SiteId);
+        if (native.Length == 0) return "";
+        int found = native.Count(id => codex.TryGetValue(id, out var entry) && entry.Count > 0);
+        int done = journal.Story?.CompletedChapters?.Count(id => StoryCatalog.Chapters.Any(ch => ch.Id == id)) ?? 0;
+        return $"{Tr("首卷原生")} {found}/{native.Length} · {Tr("章节进度")} {done}/{StoryCatalog.Chapters.Length}";
+    }
+
+
+}

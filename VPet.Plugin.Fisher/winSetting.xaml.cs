@@ -153,9 +153,9 @@ namespace VPet.Plugin.Fisher
             try
             {
                 string dir = Path.GetDirectoryName(typeof(winSetting).Assembly.Location) ?? "";
-                string audioPath = Path.Combine(dir, "Web", "Audio", "fish_caught.mp3");
+                string audioPath = Path.Combine(dir, "Art", "Audio", "fish_caught.mp3");
                 if (!File.Exists(audioPath))
-                    audioPath = Path.Combine(dir, "Web", "Audio", "fish_surface.mp3");
+                    audioPath = Path.Combine(dir, "Art", "Audio", "fish_surface.mp3");
                 if (!File.Exists(audioPath)) return;
                 StopPreviewSound();
                 previewPlayer = new MediaPlayer();
@@ -282,4 +282,3 @@ namespace VPet.Plugin.Fisher
         }
     }
 }
-
