@@ -64,7 +64,7 @@ internal static class PackTests
                 BaitResolver.Rate(amber, extBait) != 1.5)
                 throw new Exception("API 1 compatibility defaults");
             SessionTests.Extension(store);
-            if (old.Fish.Length != 31 || old.At("lake").Count()!=10 || amber.Name.Text("zh-TW", null) != "琥珀溪哥" ||
+            if (old.Fish.Length != 31 || old.At("lake").Count()!=10 || amber.Name.Text("ja", null) != "琥珀溪哥" ||
                 amber.Name.Text("en", null) != "Amber Dace" || !old.Issues.Any(i=>i.Warning) || amber.BaitRates.ContainsKey("bad.pack:extra"))
                 throw new Exception("Optional target or language fallback");
             Directory.CreateDirectory(Path.Combine(root.FullName,"bad.pack","assets"));
@@ -76,7 +76,7 @@ internal static class PackTests
             store.Refresh(root.FullName, null, true);
             var extraBait = store.Current.Baits.Single(b => b.Id == "bad.pack:extra");
             if (store.Current.Issues.Count(i=>i.Warning && i.Path.EndsWith("desktopGraph")) != 2 || store.Current.Fish.Last().BaitRates["bad.pack:extra"] != 2 ||
-                extraBait.Name.Text("zh-TW",null)!="餌" || extraBait.FishRates[amber.Id] != 0 ||
+                extraBait.Name.Text("zh-Hant",null)!="餌" || extraBait.Name.Text("ja",null)!="饵" || extraBait.FishRates[amber.Id] != 0 ||
                 store.Current.OpenImage(amber.Image) != null || old.OpenImage(amber.Image) == null) throw new Exception("Two-pass resolution");
             var protocol=new ActionProtocol();
             var one=old.Animations.Single();

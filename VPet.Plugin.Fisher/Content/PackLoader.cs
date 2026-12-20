@@ -35,8 +35,8 @@ internal static class PackLoader
         string file = major == 1 && minor == 0 ? "pack.schema.json" : $"pack.schema.v{major}_{minor}.json";
         string expected = (major, minor) switch
         {
-            (1, 0) => "5D17D9798414FA38E5064B4F69913E9AD7930BD679971BB4FB3DD895B91D31CE",
-            (1, 1) => "CD044CFF905F94B6E41C4F55F9625BA58ED248EBF880B017DDD4E61151F73A02",
+            (1, 0) => "4E5548769C64DE81D2AA1BE63965CD5F598A231641553C24B3B81630A3A5E79D",
+            (1, 1) => "451B764D94946220170A50D1DFE269CA8FCAE453844B84415C1BF739DC5F68C4",
             _ => null
         };
         if (expected == null) throw new InvalidDataException();

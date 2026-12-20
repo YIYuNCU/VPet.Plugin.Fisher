@@ -16,7 +16,7 @@
   },
   "$defs": {
     "id": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,47}$"},
-    "name": {"type":"object","required":["zh-Hans"],"propertyNames":{"enum":["zh-Hans","zh-Hant","zh-TW","en"]},"additionalProperties":{"type":"string","minLength":1,"maxLength":80}},
+    "name": {"type":"object","required":["zh-Hans"],"propertyNames":{"enum":["zh-Hans","zh-Hant","en","ja"]},"additionalProperties":{"type":"string","minLength":1,"maxLength":80}},
     "png": {"type":"string","maxLength":160,"pattern":"^assets/([a-z0-9_-]+/)*[a-z0-9_-]+\\.png$"},
     "point": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}},
     "frame": {

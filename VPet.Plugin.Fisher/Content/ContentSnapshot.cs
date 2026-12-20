@@ -13,7 +13,6 @@ internal record LocalName(string Core, JsonElement Values = default)
     {
         if (Core != null) return translate(Core);
         if (Values.TryGetProperty(language, out var text)) return text.GetString();
-        if (language is "zh-TW" or "zh-Hant" && Values.TryGetProperty(language == "zh-TW" ? "zh-Hant" : "zh-TW", out text)) return text.GetString();
         return Values.GetProperty("zh-Hans").GetString();
     }
 }

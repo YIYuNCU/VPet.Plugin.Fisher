@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]
 mod=root/'VPet.Plugin.Fisher/1350_桌宠钓鱼日记'
 if 'ver#701:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
     raise RuntimeError('Expected Fisher 0.7.1 manifest')
-files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','zh-TW')]
+files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','ja')]
 files+=['plugin/'+name+'.dll' for name in ['VPet.Plugin.Fisher','Microsoft.Web.WebView2.Wpf','Microsoft.Web.WebView2.Core']]
 files+=['plugin/runtimes/win-'+arch+'/native/WebView2Loader.dll' for arch in ('x64','x86')]
 files+=['plugin/Web/'+name for name in ['Lake.png','Creek.png','CoastPainted.png','index.html','game.js','scene.js','game.css']]
