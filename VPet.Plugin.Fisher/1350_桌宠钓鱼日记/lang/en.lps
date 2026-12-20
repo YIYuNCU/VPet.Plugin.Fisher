@@ -495,3 +495,36 @@
 远游渔记 · 第一卷：从樱岸到灯塔#Far Journey Fishing Notes · Volume I: From Cherry Shore to the Lighthouse:|
 首卷原生 30 种鱼全部发现。#All 30 native fish of Volume I discovered.:|
 从 0.7.0 备份恢复#Restore 0.7.0 backup:|
+模式与音效#Mode & Audio:|
+钓鱼模式#Fishing Mode:|
+剧情模式#Story Mode:|
+简单模式#Easy Mode:|
+困难模式#Hard Mode:|
+噩梦模式#Nightmare Mode:|
+自定义模式#Custom Mode:|
+剧情#Story:|
+简单#Easy:|
+困难#Hard:|
+噩梦#Nightmare:|
+自定义#Custom:|
+候鱼时间#Wait Time:|
+最短候鱼时间（秒）#Min Wait Time (s):|
+最长候鱼时间（秒）#Max Wait Time (s):|
+脱钩基础值#Unhook Base:|
+自定义脱钩基础值#Custom Unhook Base:|
+试探上限#Max Nibbles:|
+不限#Unlimited:|
+允许自动钓鱼#Auto-fishing allowed:|
+禁止自动钓鱼#Auto-fishing disabled:|
+当前钓鱼模式不支持自动钓鱼#Auto-fishing is not allowed in the current mode.:|
+脱钩风险#Unhook Risk:|
+精准刺鱼#Perfect Hook:|
+浅钩#Shallow Hook:|
+应用自定义设置#Apply Custom Settings:|
+钓鱼音效#Fishing Sound Effects:|
+音效音量#Sound Volume:|
+0 · 无脱钩（剧情）#0 · None (Story):|
+8 · 轻度（简单）#8 · Light (Easy):|
+16 · 中度（困难）#16 · Moderate (Hard):|
+26 · 极高（噩梦）#26 · Extreme (Nightmare):|
+鱼儿挣脱脱钩了，注意控线。#The fish shook off the hook. Keep the line steady.:|

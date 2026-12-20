@@ -5,9 +5,23 @@ const send=v=>host.postMessage(v==='ready'?v:`${viewId} ${roundId} ${v}`);
 const act=$('#act'), card=$('#card'), menu=$('#menu');
 const refusal=$('#refusal');
 const setup=$('#setup'),bagDialog=$('#bagDialog'),sellDialog=$('#sellDialog'),shopDialog=$('#shopDialog'),tradeDialog=$('#tradeDialog');
-const diaryDialog=$('#diaryDialog'),storyDialog=$('#storyDialog');
+const diaryDialog=$('#diaryDialog'),storyDialog=$('#storyDialog'),modeDialog=$('#modeDialog');
 let autoState={running:false},bagSort='time',sellSelection=new Set(),pendingTrade=null;
-let storyEvent=null,storyIndex=0,storyHandledId=null,storyStageKey='';
+let storyEvent=null,storyIndex=0,storyHandledId=null,storyStageKey='',fightStartAt=0,catchSfxTimer=null;
+const sfxSurface=new Audio('Audio/fish_surface.mp3');
+const sfxCaught=new Audio('Audio/fish_caught.mp3');
+sfxSurface.preload='auto';sfxCaught.preload='auto';
+function playClip(clip){
+ if(!clip||config?.soundEnabled===false)return;
+ const vol=Math.max(0,Math.min(1,(typeof config?.soundVolume==='number'?config.soundVolume:70)/100));
+ if(vol<=0)return;
+ try{clip.pause();clip.currentTime=0;clip.volume=vol;const p=clip.play();if(p&&typeof p.catch==='function')p.catch(()=>{})}catch{}
+}
+function playCatchAudio(){
+ if(catchSfxTimer){clearTimeout(catchSfxTimer);catchSfxTimer=null}
+ playClip(sfxSurface);
+ catchSfxTimer=setTimeout(()=>{catchSfxTimer=null;playClip(sfxCaught)},220);
+}
 let scenes=[];
 let game={state:'Ready'}, info={}, config, labels, photo, start=0, cast=-1000, ptr=null, loading=false;
 const resource=id=>id.startsWith('assets/')?'https://assets.fisher.example/'+id:id;
@@ -25,6 +39,8 @@ function applyUiSettings(d){
  config.showPredictionRing=!!d.showPredictionRing;
  config.reduceMotion=!!d.reduceMotion;
  config.highContrastHints=!!d.highContrastHints;
+ config.soundEnabled=d.soundEnabled!==false;
+ config.soundVolume=typeof d.soundVolume==='number'?d.soundVolume:70;
  document.body.classList.toggle('reduce-motion',config.reduceMotion);
  document.body.classList.toggle('high-contrast',config.highContrastHints);
  if(!config.showOperationHints)$('#hint').hidden=true;
@@ -59,7 +75,7 @@ function releasePointer(){
 }
 function cancel(){releasePointer();send('cancel')}
 act.onpointerdown=e=>{
- if(e.button!==0||ptr!==null||card.open||menu.open||refusal.open||storyDialog.open||diaryDialog.open||loading)return;
+ if(e.button!==0||ptr!==null||card.open||menu.open||refusal.open||storyDialog.open||diaryDialog.open||modeDialog.open||loading)return;
  ptr=e.pointerId;act.setPointerCapture(ptr);send('down');
 };
 act.onpointerup=e=>{
@@ -89,8 +105,9 @@ $('#pause').onclick=()=>send(autoState.reason?'resume':'pause');
 $('#stop').onclick=()=>send('stop');
 function updateButton(){
  const busy=game.state!=='Ready'||game.held||game.confirm;
- for(const id of ['site','bait','rod'])if($('#'+id))$('#'+id).disabled=busy||autoState.running;
- if($('#auto'))$('#auto').disabled=busy||autoState.running||info.full||info.readOnly;
+ for(const id of ['site','bait','rod','mode'])if($('#'+id))$('#'+id).disabled=busy||autoState.running;
+ const modeAllowsAuto=info.mode?info.mode.allowsAuto!==false:true;
+ if($('#auto'))$('#auto').disabled=busy||autoState.running||info.full||info.readOnly||!modeAllowsAuto;
  if($('#book'))$('#book').disabled=busy||autoState.running;
  if($('#shop'))$('#shop').disabled=busy||(autoState.running&&!autoState.reason)||!!info.readOnly;
  if(!act)return;
@@ -271,17 +288,19 @@ function renderAuto(d){
  $('#session').hidden=!d.running;
  $('#pause').textContent=labels[d.reason?'继续':'暂停'];
  const owned=!!(info.device&&info.device.owned);
+ const modeAllowsAuto=d.allowsAuto!==false&&(info.mode?info.mode.allowsAuto!==false:true);
  let note;
- if(!owned)note=labels['未获得：完成湖畔第一章后发放。'];
+ if(!modeAllowsAuto)note=labels['当前钓鱼模式不支持自动钓鱼'];
+ else if(!owned)note=labels['未获得：完成湖畔第一章后发放。'];
  else if(d.available)note=labels['关闭钓场后继续'];
  else note=(d.reason||labels['无法读取桌宠状态']);
- $('#autoPreview').textContent=(d.roundsMin!=null&&owned)?fmt('预计 {0}–{1} 轮 · 按实际鱼种磨损结算',d.roundsMin,d.roundsMax):'';
+ $('#autoPreview').textContent=(d.roundsMin!=null&&owned&&modeAllowsAuto)?fmt('预计 {0}–{1} 轮 · 按实际鱼种磨损结算',d.roundsMin,d.roundsMax):'';
  $('#autoNote').textContent=note;
- const begin=$('#begin');begin.disabled=!d.available||!!info.full||!!info.readOnly||!owned;
+ const begin=$('#begin');begin.disabled=!d.available||!!info.full||!!info.readOnly||!owned||!modeAllowsAuto;
  const seconds=Math.ceil(d.remaining||0);
  const left=d.remaining===null||d.remaining===undefined?labels['不限时']:`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
  $('#timeLeft').textContent=d.running?left:'';
- $('#auto').title=d.running?`${labels['剩余']} ${left}`:labels['自动钓鱼'];
+ $('#auto').title=!modeAllowsAuto?labels['当前钓鱼模式不支持自动钓鱼']:(d.running?`${labels['剩余']} ${left}`:labels['自动钓鱼']);
  const tally=`${labels['尝试']} ${d.attempts} · ${labels['渔获']} ${d.caught} · ${labels['稀有及以上']} ${d.rare}`;
  $('#progress').textContent=[d.reason||d.notice,tally].filter(Boolean).join('\\n');
  $('#report').hidden=!d.report;
@@ -373,6 +392,67 @@ function renderShop(){
  }
  body.append(deviceSection);
 }
+const MODE_PRESETS=[
+ {id:'Story',nameKey:'剧情模式',wait:'5–13s',unhook:0,nibbles:'1',auto:true,bonus:''},
+ {id:'Easy',nameKey:'简单模式',wait:'6–18s',unhook:8,nibbles:'5',auto:true,bonus:''},
+ {id:'Hard',nameKey:'困难模式',wait:'10–30s',unhook:16,nibbles:'10',auto:false,bonus:'×1.10 / ×1.15'},
+ {id:'Nightmare',nameKey:'噩梦模式',wait:'15–45s',unhook:26,nibbles:null,auto:false,bonus:'×1.25 / ×1.30'},
+ {id:'Custom',nameKey:'自定义模式',wait:null,unhook:null,nibbles:null,auto:false,bonus:''}
+];
+function renderModeDialog(){
+ const list=$('#modeList');if(!list||!labels)return;
+ const cur=info.mode||{id:'Story',customWaitMin:8,customWaitMax:20,customUnhookBase:8};
+ list.replaceChildren();
+ for(const p of MODE_PRESETS){
+  const btn=document.createElement('button');
+  btn.className='modeOption'+(cur.id===p.id?' selected':'');
+  const head=el('div','modeOptionHead');
+  head.append(el('strong','',labels[p.nameKey]||p.nameKey));
+  const waitText=p.wait||`${cur.customWaitMin??8}–${cur.customWaitMax??20}s`;
+  head.append(el('span','badge soft',waitText));
+  const unhookVal=p.unhook!=null?p.unhook:(cur.customUnhookBase??8);
+  const nibText=p.nibbles!=null?p.nibbles:labels['不限'];
+  const autoText=labels[p.auto?'允许自动钓鱼':'禁止自动钓鱼'];
+  let desc=`${labels['脱钩基础值']} ${unhookVal} · ${labels['试探上限']} ${nibText} · ${autoText}`;
+  if(p.bonus)desc+=` · ${labels['渔币']}/${labels['经验']} ${p.bonus}`;
+  btn.append(head,el('small','',desc));
+  btn.onclick=()=>{
+   if(p.id==='Custom'){
+    $('#customModeBox').hidden=false;
+    $('#customMinInput').value=cur.customWaitMin??8;
+    $('#customMaxInput').value=cur.customWaitMax??20;
+    $('#customUnhookInput').value=String(cur.customUnhookBase??8);
+    list.querySelectorAll('.modeOption').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
+   }else{
+    send('mode '+p.id);
+    modeDialog.close();
+   }
+  };
+  list.append(btn);
+ }
+ const isCustom=cur.id==='Custom';
+ $('#customModeBox').hidden=!isCustom;
+ if(isCustom){
+  $('#customMinInput').value=cur.customWaitMin??8;
+  $('#customMaxInput').value=cur.customWaitMax??20;
+  $('#customUnhookInput').value=String(cur.customUnhookBase??8);
+ }
+}
+$('#mode').onclick=()=>{
+ if(!config||game.state!=='Ready'||game.held||autoState.running||storyDialog.open||diaryDialog.open)return;
+ renderModeDialog();
+ modeDialog.showModal();
+};
+$('#modeDialog .close').onclick=()=>modeDialog.close();
+$('#customApply').onclick=()=>{
+ let mn=Math.max(2,Math.min(120,parseInt($('#customMinInput').value,10)||8));
+ let mx=Math.max(2,Math.min(120,parseInt($('#customMaxInput').value,10)||20));
+ if(mn>mx){const t=mn;mn=mx;mx=t;}
+ const ub=Math.max(0,Math.min(40,parseInt($('#customUnhookInput').value,10)||0));
+ send(`custom ${mn} ${mx} ${ub}`);
+ modeDialog.close();
+};
 $('#shop').onclick=()=>{if(!config||!info.rods)return;shopDialog.showModal();renderShop();};
 $('#shopDialog .close').onclick=()=>shopDialog.close();
 function el(tag,cls,text){
@@ -646,6 +726,12 @@ host.addEventListener('message',({data:packet})=>{
   if(!noticeText&&d.device&&d.device.owned&&d.device.low)noticeText=labels['装备耐久预警']+' · '+labels['自动钓鱼装置']+' '+fmt('耐久 {0}/{1}',d.device.durability,d.device.max);
   $('#notice').textContent=noticeText;$('#notice').hidden=!noticeText;
   $('#coins').textContent=d.coins;$('#shop').title=fmt('当前余额 {0} 渔币',d.coins);
+  if(d.mode){
+   $('#modeName').textContent=d.mode.shortName||d.mode.name||'';
+   $('#modeMeta').textContent=`${d.mode.waitMin}–${d.mode.waitMax}s`;
+   $('#mode').title=`${labels['钓鱼模式']} · ${d.mode.name} · ${d.mode.waitMin}–${d.mode.waitMax}s`;
+   if(modeDialog.open)renderModeDialog();
+  }
   $('#total').textContent=d.unique+'/'+d.total;
   $('#bagCount').textContent=d.bag+'/'+d.capacity;
   updateDiaryBadge();applyStory(d.storyEvent);
@@ -666,14 +752,30 @@ host.addEventListener('message',({data:packet})=>{
  const {state,held,reason,result,test,tension,hp}=game;
  if(state==='Ready'&&held&&!old.held)start=performance.now();
  if(['NoBite','Waiting'].includes(state)&&old.state==='Ready')cast=performance.now();
+ if(state==='Fighting'&&old.state!=='Fighting')fightStartAt=performance.now();
+ if(state==='Caught'&&old.state!=='Caught'&&result!=null)playCatchAudio();
  updateChargeDom(performance.now());
  $('#gauge').hidden=state!=='Fighting';$('progress').value=Math.max(0,hp);$('i').style.left=tension+'%';
  if(d.edges)paintBand($('#range'),d.edges);
+ const unhookRow=$('#unhookRow');
+ if(unhookRow){
+  const showUnhook=state==='Fighting'&&!!d.unhookEnabled;
+  unhookRow.hidden=!showUnhook;
+  if(showUnhook){
+   const uVal=Math.max(0,Math.min(100,Number(d.unhook)||0));
+   $('#unhookFill').style.width=uVal.toFixed(1)+'%';
+   unhookRow.classList.toggle('danger',uVal>=70);
+  }
+ }
  let warningText='';
  if(state==='Fighting'&&d.warning)warningText=labels[d.warning==='sprint'?'将冲刺':'将卸力']||'';
  $('#warning').hidden=!warningText;if(warningText)$('#warning strong').textContent=warningText;
  act.textContent=labels[({Ready:'抛竿',NoBite:'收竿',Waiting:'等一等',Bite:'提竿！',Fighting:held?'按住收线':'按住收线'})[state]||'抛竿'];
  let hintText=d.guide||labels[({Ready:'按住蓄力，松开抛竿。',NoBite:'已收竿',Waiting:test?'鱼儿在试探':'浮漂下沉再提竿。',Bite:'咬钩了，快提竿！'})[state]]||'';
+ if(state==='Fighting'&&(d.hookQuality==='Perfect'||d.hookQuality==='Shallow')&&performance.now()-fightStartAt<1600){
+  const hq=labels[d.hookQuality==='Perfect'?'精准刺鱼':'浅钩'];
+  if(hq)hintText=hq+' · '+hintText;
+ }
  if(state==='Fighting'&&warningText)hintText=warningText+' · '+hintText;
  if(config?.showOperationHints===false)hintText='';
  $('#hint').textContent=hintText;$('#hint').hidden=!hintText;

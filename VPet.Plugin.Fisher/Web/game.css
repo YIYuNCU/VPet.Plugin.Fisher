@@ -166,6 +166,22 @@ body.high-contrast #warning{background:#000;border-width:3px}
 @keyframes storyBeam{0%,100%{transform:rotate(-8deg);opacity:.75}50%{transform:rotate(10deg);opacity:1}}
 @keyframes storyGlow{0%,100%{transform:scale(.92);opacity:.7}50%{transform:scale(1.06);opacity:1}}
 body.reduce-motion #storyStage::before,body.reduce-motion #storyStage::after,body.reduce-motion .storyFrame{animation:none!important;opacity:1}
+#unhookTrack{width:164px;height:8px;border-radius:6px;background:#dfe8ee;overflow:hidden}
+#unhookFill{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#44b78b,#f0b429 60%,#e04f4f);transition:width .06s linear}
+#unhookRow.danger span{color:#c93b3b;font-weight:700}
+#unhookRow.danger #unhookTrack{box-shadow:0 0 0 2px #e04f4f88}
+#mode{gap:8px}#mode small{margin-top:1px;font-size:11px;white-space:nowrap}
+#modeDialog{width:min(460px,92vw);max-height:92vh;overflow:auto}
+#modeBody{padding:14px 16px 18px;display:grid;gap:12px;text-align:left}
+#modeList{display:grid;gap:8px}
+.modeOption{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;background:white;border:2px solid transparent}
+.modeOption:hover{background:var(--light)}.modeOption.selected{border-color:var(--accent);background:var(--light)}
+.modeOptionHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.modeOption small{margin-top:0;line-height:1.45}
+#customModeBox{display:grid;gap:10px;padding:12px;border-radius:10px;background:white;border:1px solid #d6e6ef}
+#customModeBox label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+#customModeBox input,#customModeBox select{width:150px;padding:5px 8px;border:1px solid #b9cbd5;border-radius:7px;font:inherit}
+#customApply{padding:9px 14px;font-size:14px;min-width:0}
 body.reduce-motion .storyFrame+ .storyFrame{display:none}
 body.reduce-motion dialog[open]{animation:none}
 @media(prefers-reduced-motion:reduce){#storyStage::before,#storyStage::after,.storyFrame{animation:none!important;opacity:1}.storyFrame+.storyFrame{display:none}dialog[open]{animation:none}}

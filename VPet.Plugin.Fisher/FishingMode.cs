@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+
+namespace VPet.Plugin.Fisher;
+
+public enum FishingMode { Story, Easy, Hard, Nightmare, Custom }
+internal enum HookQuality { None, Normal, Perfect, Shallow }
+
+internal readonly record struct FishingModeConfig(
+    FishingMode Mode = FishingMode.Story,
+    int CustomWaitMin = 8,
+    int CustomWaitMax = 20,
+    int CustomUnhookBase = 8)
+{
+    public const int MinAllowedWait = 2;
+    public const int MaxAllowedWait = 120;
+    public const int MinAllowedUnhookBase = 0;
+    public const int MaxAllowedUnhookBase = 40;
+
+    public static FishingModeConfig Default => new();
+
+    public static FishingMode ParseMode(string value) =>
+        Enum.TryParse<FishingMode>(value, true, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : FishingMode.Story;
+
+    public FishingModeConfig Normalized()
+    {
+        int min = Math.Clamp(CustomWaitMin, MinAllowedWait, MaxAllowedWait);
+        int max = Math.Clamp(CustomWaitMax, MinAllowedWait, MaxAllowedWait);
+        if (min > max) (min, max) = (max, min);
+        int unhook = Math.Clamp(CustomUnhookBase, MinAllowedUnhookBase, MaxAllowedUnhookBase);
+        return new(Enum.IsDefined(Mode) ? Mode : FishingMode.Story, min, max, unhook);
+    }
+
+    public FishingModeProfile Profile => FishingModeProfile.For(this);
+}
+
+internal readonly record struct FishingModeProfile(
+    FishingMode Mode,
+    double WaitMin,
+    double WaitMax,
+    double UnhookBase,
+    double RecoverRate,
+    int MaxNibbles,
+    double DirectBiteChance,
+    double NibbleLambda,
+    double ShallowPenalty,
+    decimal CoinMultiplier,
+    double XpMultiplier,
+    bool AllowsAutoFishing)
+{
+    public static FishingModeProfile For(FishingMode mode) => For(new FishingModeConfig(mode));
+
+    public static FishingModeProfile For(FishingModeConfig raw)
+    {
+        var cfg = raw.Normalized();
+        return cfg.Mode switch
+        {
+            FishingMode.Story => new(
+                FishingMode.Story,
+                WaitMin: 5, WaitMax: 13,
+                UnhookBase: 0, RecoverRate: 0,
+                MaxNibbles: 1, DirectBiteChance: 0.40, NibbleLambda: 0,
+                ShallowPenalty: 0,
+                CoinMultiplier: 1.00m, XpMultiplier: 1.00,
+                AllowsAutoFishing: true),
+            FishingMode.Easy => new(
+                FishingMode.Easy,
+                WaitMin: 6, WaitMax: 18,
+                UnhookBase: 8, RecoverRate: 14,
+                MaxNibbles: 5, DirectBiteChance: 0.25, NibbleLambda: 0.11,
+                ShallowPenalty: 10,
+                CoinMultiplier: 1.00m, XpMultiplier: 1.00,
+                AllowsAutoFishing: true),
+            FishingMode.Hard => new(
+                FishingMode.Hard,
+                WaitMin: 10, WaitMax: 30,
+                UnhookBase: 16, RecoverRate: 10,
+                MaxNibbles: 10, DirectBiteChance: 0.18, NibbleLambda: 0.13,
+                ShallowPenalty: 18,
+                CoinMultiplier: 1.10m, XpMultiplier: 1.15,
+                AllowsAutoFishing: false),
+            FishingMode.Nightmare => new(
+                FishingMode.Nightmare,
+                WaitMin: 15, WaitMax: 45,
+                UnhookBase: 26, RecoverRate: 6,
+                MaxNibbles: int.MaxValue, DirectBiteChance: 0.12, NibbleLambda: 0.15,
+                ShallowPenalty: 25,
+                CoinMultiplier: 1.25m, XpMultiplier: 1.30,
+                AllowsAutoFishing: false),
+            FishingMode.Custom => BuildCustom(cfg),
+            _ => For(FishingMode.Story)
+        };
+    }
+
+    static FishingModeProfile BuildCustom(FishingModeConfig cfg)
+    {
+        double u = cfg.CustomUnhookBase;
+        double recover = u <= 0 ? 0 : u <= 8 ? 14 : u <= 16 ? 10 : 6;
+        double shallow = u <= 0 ? 0 : u <= 8 ? 10 : u <= 16 ? 18 : 25;
+        return new(
+            FishingMode.Custom,
+            WaitMin: cfg.CustomWaitMin, WaitMax: cfg.CustomWaitMax,
+            UnhookBase: u, RecoverRate: recover,
+            MaxNibbles: int.MaxValue, DirectBiteChance: 0.22, NibbleLambda: 0.12,
+            ShallowPenalty: shallow,
+            CoinMultiplier: 1.00m, XpMultiplier: 1.00,
+            AllowsAutoFishing: false);
+    }
+}
+
+internal static class UnhookMath
+{
+    public const double Threshold = 100.0;
+    public const double PerfectHookWindow = 0.40;
+    public const double ShallowHookWindow = 0.80;
+    public const double PerfectBuffSeconds = 1.50;
+    public const double PerfectBuffMultiplier = 0.50;
+
+    public static double TensionFactor(double tension, Bands bands)
+    {
+        if (tension >= bands.B && tension <= bands.C) return 0;
+        if (tension >= bands.A && tension < bands.B)
+        {
+            double d = (bands.B - tension) / Math.Max(1e-6, bands.B - bands.A);
+            return 0.35 + 0.65 * Math.Clamp(d, 0, 1);
+        }
+        if (tension > bands.C && tension <= bands.D)
+        {
+            double d = (tension - bands.C) / Math.Max(1e-6, bands.D - bands.C);
+            return 0.25 + 0.55 * Math.Clamp(d, 0, 1);
+        }
+        if (tension < bands.A)
+        {
+            double d = (bands.A - tension) / Math.Max(1e-6, bands.A);
+            return 1.60 + 1.40 * Math.Clamp(d, 0, 1);
+        }
+        double highD = (tension - bands.D) / Math.Max(1e-6, 100.0 - bands.D);
+        return 1.40 + 1.20 * Math.Clamp(highD, 0, 1);
+    }
+
+    public static double SpeciesFactor(FishDef fish)
+    {
+        if (fish == null) return 1.0;
+        double beh = fish.Behavior switch
+        {
+            FishBehavior.Gentle => 0.00,
+            FishBehavior.Drift => 0.05,
+            FishBehavior.Endurance => 0.05,
+            FishBehavior.Legacy => 0.05,
+            FishBehavior.Sprint => 0.15,
+            FishBehavior.StopGo => 0.20,
+            FishBehavior.Cunning => 0.25,
+            FishBehavior.King => 0.30,
+            _ => 0.05
+        };
+        return 0.75 + 0.13 * Math.Clamp(fish.Rank, 0, 5) + beh;
+    }
+
+    public static double WeightFactor(FishDef fish, int grams)
+    {
+        if (fish == null) return 1.0;
+        int span = fish.Max - fish.Min;
+        double q = span <= 0 ? 0.5 : Math.Clamp((grams - fish.Min) / (double)span, 0, 1);
+        double wRel = 0.85 + 0.30 * q;
+        double wAbs = 0.85 + 0.08 * Math.Log10(Math.Max(10.0, grams) / 10.0);
+        return wRel * wAbs;
+    }
+
+    public static double RodFactor(RodDef rod)
+    {
+        int yr = rod?.YellowRight ?? 15;
+        return Math.Clamp(1.00 - 0.05 * (yr - 15), 0.50, 1.25);
+    }
+
+    public static double RatePerSecond(FishingModeProfile profile, double tension, Bands bands,
+        FishDef fish, int grams, RodDef rod, HookQuality hook, double elapsed)
+    {
+        if (profile.UnhookBase <= 0) return 0;
+        double kt = TensionFactor(tension, bands);
+        if (kt <= 0) return 0;
+        double hookResist = hook == HookQuality.Perfect && elapsed <= PerfectBuffSeconds
+            ? PerfectBuffMultiplier
+            : 1.0;
+        return profile.UnhookBase * kt * SpeciesFactor(fish) * WeightFactor(fish, grams) * RodFactor(rod) * hookResist;
+    }
+}
+
+internal static class NibblePlanner
+{
+    public static double BehaviorMultiplier(FishBehavior behavior) => behavior switch
+    {
+        FishBehavior.Gentle => 0.70,
+        FishBehavior.Drift => 0.90,
+        FishBehavior.Endurance => 0.85,
+        FishBehavior.Legacy => 0.85,
+        FishBehavior.Sprint => 0.75,
+        FishBehavior.StopGo => 1.25,
+        FishBehavior.Cunning => 1.40,
+        FishBehavior.King => 1.15,
+        _ => 0.90
+    };
+
+    public static double RollWait(FishingModeProfile profile, Match pick, bool prefMatch, Random rng)
+    {
+        if (profile.Mode == FishingMode.Story)
+            return Math.Clamp(pick.Wait(rng), profile.WaitMin, profile.WaitMax);
+
+        double baseRatio = pick.Fish.BaseWait / Math.Max(0.1, pick.Rate);
+        double fFish = Math.Clamp((baseRatio - 6.0) / 10.0 - (prefMatch ? 0.15 : 0.0), 0.0, 1.0);
+        double alpha = 1.4 - 0.8 * fFish;
+        double u = Math.Pow(Math.Clamp(rng.NextDouble(), 0.0, 1.0), alpha);
+        return profile.WaitMin + (profile.WaitMax - profile.WaitMin) * u;
+    }
+
+    public static (double Start, double End)[] Build(FishingModeProfile profile, Match pick, double totalWait, bool prefMatch, Random rng)
+    {
+        if (profile.MaxNibbles <= 0 || totalWait < 3.0) return [];
+        double bm = BehaviorMultiplier(pick.Fish.Behavior);
+        double rate = Math.Max(0.1, pick.Rate);
+        double pDirect = Math.Clamp(
+            profile.DirectBiteChance * Math.Pow(bm, -0.7) * Math.Pow(rate, 0.6) * (prefMatch ? 1.15 : 1.0),
+            0.08, 0.65);
+        if (rng.NextDouble() < pDirect) return [];
+
+        if (profile.Mode == FishingMode.Story)
+        {
+            double dur = 0.48 + 0.16 * rng.NextDouble();
+            double hi = totalWait - 0.90 - dur;
+            if (hi <= 1.20) return [];
+            double start = 1.20 + (hi - 1.20) * rng.NextDouble();
+            return [(start, start + dur)];
+        }
+
+        double lambda = Math.Max(0.02, profile.NibbleLambda * bm * Math.Pow(rate, -0.7) * (prefMatch ? 0.85 : 1.0));
+        var list = new List<(double Start, double End)>();
+        double t = 1.50;
+        while (t < totalWait - 1.60 && list.Count < profile.MaxNibbles)
+        {
+            double u = Math.Max(1e-9, rng.NextDouble());
+            double gap = -Math.Log(u) / lambda;
+            t += Math.Max(2.20, gap);
+            double dur = 0.45 + 0.25 * rng.NextDouble();
+            if (t + dur <= totalWait - 0.80)
+            {
+                list.Add((t, t + dur));
+                t += dur;
+            }
+            else break;
+        }
+        return [.. list];
+    }
+}

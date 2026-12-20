@@ -193,13 +193,14 @@ internal static class Economy
         double q = Math.Clamp((grams - def.Min) / (double)(def.Max - def.Min), 0, 1);
         return q < .15 ? .7m : q < .70 ? 1m : q < .93 ? 1.4m : q < .99 ? 2m : 3m;
     }
-    public static long Price(FishDef def, int grams, bool shiny, FishOrigin origin)
+    public static long Price(FishDef def, int grams, bool shiny, FishOrigin origin, decimal modeMultiplier = 1m)
     {
         if (origin == FishOrigin.Legacy || def == null) return 0;
         decimal basePrice = def.PriceBase;
         decimal source = origin == FishOrigin.Automatic ? .65m : 1m;
         decimal shinyMult = shiny ? 5m : 1m;
-        return (long)Math.Floor(basePrice * SizeMultiplier(def, grams) * shinyMult * source);
+        decimal modeMult = origin == FishOrigin.Manual ? Math.Max(1m, modeMultiplier) : 1m;
+        return (long)Math.Floor(basePrice * SizeMultiplier(def, grams) * shinyMult * source * modeMult);
     }
 }
 

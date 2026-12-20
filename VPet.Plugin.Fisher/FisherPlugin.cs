@@ -82,6 +82,7 @@ public class FisherPlugin : MainPlugin
         MW.Set[PluginName] = Set;
         desktop = new DesktopActionPlayer(MW, CurrentPet, Store, Set);
         session = new FishingSession(Store, ReadPet, null, null, () => Set.TestFixture);
+        session.ConfigureMode(Set.ModeConfig());
         session.Changed += UpdateMenu;
         session.Changed += () => desktop?.OnSession(session);
         session.RareCaught += NotifyRare;
@@ -150,6 +151,7 @@ public class FisherPlugin : MainPlugin
         MW.Dispatcher.Invoke(() =>
         {
             MW.Set[PluginName] = Set;
+            session?.ConfigureMode(Set.ModeConfig());
             fishing?.NotifySettingsChanged();
         });
     }

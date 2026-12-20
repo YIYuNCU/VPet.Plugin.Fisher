@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using VPet.Plugin.Fisher;
+
+internal static class ModeTests
+{
+    static void R(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+
+    public static void Run(ContentSnapshot content)
+    {
+        var lake = new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 12 };
+        var coast = new Waters("coast", ContentSnapshot.Shrimp, 0, true, true) { Hour = 18 };
+        var bamboo = content.Rods[0];
+        var seaRod = content.Rods[^1];
+        var minnow = content.Fish[0];
+        var mandarin = content.Fish[5];
+        var sailfish = content.Fish[29];
+        var bread = content.Baits[0];
+        var shrimp = content.Baits[4];
+
+        // 1. Mode profiles, custom clamping and wait time ranges.
+        var storyP = FishingModeProfile.For(FishingMode.Story);
+        var easyP = FishingModeProfile.For(FishingMode.Easy);
+        var hardP = FishingModeProfile.For(FishingMode.Hard);
+        var nightP = FishingModeProfile.For(FishingMode.Nightmare);
+        var customCfg = new FishingModeConfig(FishingMode.Custom, 35, 12, 99).Normalized();
+        var customP = customCfg.Profile;
+
+        R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing, "Story profile");
+        R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing, "Easy profile");
+        R(hardP.WaitMin == 10 && hardP.WaitMax == 30 && hardP.UnhookBase == 16 && hardP.MaxNibbles == 10 && !hardP.AllowsAutoFishing, "Hard profile");
+        R(nightP.WaitMin == 15 && nightP.WaitMax == 45 && nightP.UnhookBase == 26 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing, "Nightmare profile");
+        R(hardP.CoinMultiplier == 1.10m && hardP.XpMultiplier == 1.15 && nightP.CoinMultiplier == 1.25m && nightP.XpMultiplier == 1.30, "Difficulty reward multipliers");
+        R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && !customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0, "Custom normalization");
+
+        // 2. Decoupled nibbles & per-mode wait/nibble bounds.
+        var mandarinPool = BaitResolver.Filter([mandarin], bread, lake);
+        var rng = new Random(2026072);
+        foreach (var (cfg, expectMax) in new[]
+        {
+            (new FishingModeConfig(FishingMode.Story), 1),
+            (new FishingModeConfig(FishingMode.Easy), 5),
+            (new FishingModeConfig(FishingMode.Hard), 10),
+            (new FishingModeConfig(FishingMode.Nightmare), int.MaxValue),
+            (new FishingModeConfig(FishingMode.Custom, 12, 24, 8), int.MaxValue)
+        })
+        {
+            int zeros = 0, maxSeen = 0;
+            var prof = cfg.Profile;
+            for (int i = 0; i < 400; i++)
+            {
+                var round = new FishingRound();
+                round.Cast(content, lake, bamboo, mandarinPool, rng, false, Landing.Mid, null, true, 0.5, cfg);
+                R(round.NibbleCount <= expectMax, $"{cfg.Mode} exceeded max nibbles: {round.NibbleCount} > {expectMax}");
+                if (round.NibbleCount == 0) zeros++;
+                if (round.NibbleCount > maxSeen) maxSeen = round.NibbleCount;
+                double waited = 0;
+                while (round.State == Phase.Waiting && waited < 130)
+                {
+                    round.Tick(0.05, false);
+                    waited += 0.05;
+                }
+                R(round.State == Phase.Bite, $"{cfg.Mode} should reach Bite");
+                R(waited >= prof.WaitMin - 0.1 && waited <= prof.WaitMax + 0.1,
+                    $"{cfg.Mode} wait out of range: {waited:F2} not in [{prof.WaitMin}, {prof.WaitMax}]");
+            }
+            R(zeros > 0, $"{cfg.Mode} must allow 0-nibble direct bite");
+            if (cfg.Mode == FishingMode.Story) R(maxSeen == 1, "Story mode should allow 1 nibble");
+            if (cfg.Mode == FishingMode.Easy) R(maxSeen >= 2 && maxSeen <= 5, $"Easy max nibbles expected 2..5, got {maxSeen}");
+            if (cfg.Mode == FishingMode.Hard) R(maxSeen >= 4 && maxSeen <= 10, $"Hard max nibbles expected 4..10, got {maxSeen}");
+            if (cfg.Mode == FishingMode.Nightmare) R(maxSeen >= 6, $"Nightmare expected unbounded nibbles, maxSeen={maxSeen}");
+        }
+
+        // Pressing during a nibble fails with FailureReason.Nibble.
+        bool nibbleTested = false;
+        for (int seed = 1; seed < 50 && !nibbleTested; seed++)
+        {
+            var r = new FishingRound();
+            r.Cast(content, lake, bamboo, mandarinPool, new Random(seed), false, Landing.Mid, null, true, 0.5, new FishingModeConfig(FishingMode.Hard));
+            if (r.NibbleCount == 0) continue;
+            for (int step = 0; step < 600 && r.State == Phase.Waiting; step++)
+            {
+                r.Tick(0.05, false);
+                if (r.TestingBait)
+                {
+                    r.Press();
+                    R(r.State == Phase.Escaped && r.Failure == FailureReason.Nibble, "Pressing during nibble must escape with Nibble");
+                    nibbleTested = true;
+                    break;
+                }
+            }
+        }
+        R(nibbleTested, "Failed to encounter nibble for press test");
+
+        // 3. Unhook factor monotonicity and threshold判定.
+        var sailBands = BandResolver.Resolve(Scene.From(content.SiteAt("coast")), bamboo, sailfish, sailfish.Max);
+        R(UnhookMath.TensionFactor(50, sailBands) == 0, "Green zone tension factor must be 0");
+        R(UnhookMath.TensionFactor(sailBands.A + 1, sailBands) > UnhookMath.TensionFactor(sailBands.D - 1, sailBands), "Left yellow higher risk than right yellow");
+        R(UnhookMath.TensionFactor(sailBands.A - 5, sailBands) > UnhookMath.TensionFactor(sailBands.A + 1, sailBands), "Red zone higher risk than yellow");
+        R(UnhookMath.SpeciesFactor(sailfish) > UnhookMath.SpeciesFactor(mandarin) &&
+          UnhookMath.SpeciesFactor(mandarin) > UnhookMath.SpeciesFactor(minnow), "Species factor ordering");
+        R(UnhookMath.WeightFactor(sailfish, sailfish.Max) > UnhookMath.WeightFactor(sailfish, sailfish.Min), "Heavier fish higher weight factor");
+        R(UnhookMath.RodFactor(bamboo) > UnhookMath.RodFactor(seaRod), "Better rod lowers rod factor");
+
+        // Story mode: UnhookProgress remains 0 even on shallow hook and outside green zone.
+        var sailPool = BaitResolver.Filter([sailfish], shrimp, coast);
+        FishingRound StartFight(FishingMode mode, RodDef rod, double reactionWaitRatio, int seed = 7)
+        {
+            var round = new FishingRound();
+            round.Cast(content, coast, rod, sailPool, new Random(seed), false, Landing.Mid, null, true, 0.5, new FishingModeConfig(mode));
+            while (round.State == Phase.Waiting) round.Tick(0.05, false);
+            R(round.State == Phase.Bite, "Expected Bite");
+            double delay = sailfish.Reaction * reactionWaitRatio;
+            if (delay > 0) round.Tick(delay, false);
+            round.Press();
+            R(round.State == Phase.Fighting, "Expected Fighting");
+            return round;
+        }
+
+        var storyShallow = StartFight(FishingMode.Story, bamboo, 0.85);
+        R(storyShallow.Hook == HookQuality.Shallow && storyShallow.UnhookProgress == 0, "Story shallow hook keeps 0 unhook");
+        storyShallow.Tick(0.4, false);
+        R(storyShallow.UnhookProgress == 0, "Story mode never accumulates unhook progress");
+
+        var nightPerfect = StartFight(FishingMode.Nightmare, seaRod, 0.15);
+        R(nightPerfect.Hook == HookQuality.Perfect && nightPerfect.UnhookProgress == 0, "Perfect hook quality");
+        var nightShallow = StartFight(FishingMode.Nightmare, seaRod, 0.85);
+        R(nightShallow.Hook == HookQuality.Shallow && nightShallow.UnhookProgress == 25, "Nightmare shallow hook starts at 25");
+
+        // Nightmare + bamboo + deliberate sloppy control (hovering near left yellow/red without hitting <10 slack for 1.5s) triggers Unhooked.
+        var sloppy = StartFight(FishingMode.Nightmare, bamboo, 0.85);
+        for (int i = 0; i < 600 && sloppy.State == Phase.Fighting; i++)
+            sloppy.Tick(0.02, sloppy.Tension < 22);
+        R(sloppy.State == Phase.Escaped && sloppy.Failure == FailureReason.Unhooked,
+            $"Expected Unhooked on sloppy Nightmare king fight, got {sloppy.State}/{sloppy.Failure} (unhook={sloppy.UnhookProgress:F1})");
+
+        // 4. Hard/Nightmare reward multipliers & Auto-fishing mode gating.
+        var testRoot = VPet_Simulator.Windows.Interface.ExtensionValue.Root;
+        VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot.CreateSubdirectory("mode_tests");
+        var store = new ContentStore();
+        ModStorage.Save(new Journal
+        {
+            Experience = 0,
+            Rods = [new(ContentSnapshot.Bamboo, 100)],
+            AutoDeviceDurability = 100,
+            BaitUses = new() { [ContentSnapshot.Bread] = 100 }
+        });
+        var pet = new PetStatus(new object(), "");
+        double clock = 0;
+        var session = new FishingSession(store, () => pet, new Random(11), () => clock, () => true);
+
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Story));
+        R(session.AllowsAutoFishing && session.Available, "Story allows auto fishing");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Easy));
+        R(session.AllowsAutoFishing && session.Available, "Easy allows auto fishing");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Hard));
+        R(!session.AllowsAutoFishing && !session.Available, "Hard disallows auto fishing");
+        session.Start(ContentSnapshot.Bread, 15, false);
+        R(!session.Running, "Hard mode must refuse auto Start");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Nightmare));
+        R(!session.AllowsAutoFishing && !session.Available, "Nightmare disallows auto fishing");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Custom, 5, 10, 0));
+        R(!session.AllowsAutoFishing && !session.Available, "Custom disallows auto fishing");
+
+        // Switching running auto session from Easy to Hard pauses with ModeDisallowed.
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Easy));
+        session.Start(ContentSnapshot.Bread, 15, false);
+        R(session.Running && session.Pause == PauseReason.None, "Easy mode starts auto fishing");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Hard));
+        R(session.Pause == PauseReason.ModeDisallowed, "Switching to Hard pauses running auto session");
+        session.Stop();
+
+        // Settlement reward multipliers on Hard & Nightmare vs Story.
+        var baseFish = content.Fish[5]; // Mandarin: PriceBase=45, XpBase=25
+        int midG = (baseFish.Min + baseFish.Max) / 2;
+        var fStory = session.Settlement.Commit(Guid.NewGuid(), baseFish, new Random(1), FishOrigin.Manual, midG, "lake", false, false, FishingMode.Story);
+        int xpStory = session.Settlement.LastXp;
+        var fHard = session.Settlement.Commit(Guid.NewGuid(), baseFish, new Random(1), FishOrigin.Manual, midG, "lake", false, false, FishingMode.Hard);
+        int xpHard = session.Settlement.LastXp;
+        var fNight = session.Settlement.Commit(Guid.NewGuid(), baseFish, new Random(1), FishOrigin.Manual, midG, "lake", false, false, FishingMode.Nightmare);
+        int xpNight = session.Settlement.LastXp;
+        R(xpStory == 25 && xpHard == 29 && xpNight == 33, $"Mode XP mismatch: {xpStory}/{xpHard}/{xpNight}");
+        R(fHard.PriceAtCatch > fStory.PriceAtCatch && fNight.PriceAtCatch > fHard.PriceAtCatch,
+            $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
+
+        VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
+        Console.WriteLine("PASS 0.7.2 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, reward multipliers and auto-mode gating");
+    }
+}

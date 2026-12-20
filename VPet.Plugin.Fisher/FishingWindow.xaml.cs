@@ -121,7 +121,10 @@ public partial class FishingWindow : Window
     static readonly string[] ExtraLabels = ["钓竿","收竿","更换鱼饵","仍然抛竿","当前场地和时段，使用【{0}】咬钩率为 0%。","已收竿","请选择鱼饵","基础容错","未安装的鱼种",
         "鱼篓","锁定","解锁","旧档","手动","自动","按时间","按重量","按鱼种","超出容量，仅限制新增","鱼篓已满，请先整理鱼篓。",
         "日记","远游渔记","跳过对话","当前章节","章节目标","章节进度","区域探索","旅途收集","传闻","回顾","信物","明信片","称号","航线图",
-        "已获得","未获得","已完成","未完成","已遭遇","已首获","未遭遇","钓法提示","生态线索","重量纪录","首次捕获","获得奖励","暂无记录","暂无传闻","首卷原生","本地名册"];
+        "已获得","未获得","已完成","未完成","已遭遇","已首获","未遭遇","钓法提示","生态线索","重量纪录","首次捕获","获得奖励","暂无记录","暂无传闻","首卷原生","本地名册",
+        "钓鱼模式","剧情模式","简单模式","困难模式","噩梦模式","自定义模式","剧情","简单","困难","噩梦","自定义",
+        "候鱼时间","最短候鱼时间（秒）","最长候鱼时间（秒）","脱钩基础值","自定义脱钩基础值","试探上限","不限","允许自动钓鱼","禁止自动钓鱼","当前钓鱼模式不支持自动钓鱼",
+        "脱钩风险","精准刺鱼","浅钩","应用自定义设置","0 · 无脱钩（剧情）","8 · 轻度（简单）","16 · 中度（困难）","26 · 极高（噩梦）"];
     static readonly string[] Labels = { "收起", "关闭", "钓鱼成功", "鱼儿跑了", "抛竿力度", "新纪录", "收线中", "鱼儿在试探", "钓场", "鱼饵", "闪光", "青竹竿", "未发现", "抛竿", "等一等", "提竿！", "按住收线", "鱼体力", "鱼线张力", "按住蓄力，松开抛竿。", "浮漂下沉再提竿。", "咬钩了，快提竿！", "绿色最佳，黄色有效，红色危险。", "图鉴", "已收集", "渔获", "渔获未保存" };
 
     public FishingWindow() : this(new ContentStore(), new Setting())
@@ -137,6 +140,7 @@ public partial class FishingWindow : Window
         InitializeComponent();
         store.Changed += OnContent;
         session = shared ?? new FishingSession(store, null, null, null, () => settings.TestFixture);
+        session.ConfigureMode(settings.ModeConfig());
         session.Changed += OnSession;
         watchdog.Tick += OnTimeout;
         ContentRendered += Start;
@@ -374,7 +378,10 @@ public partial class FishingWindow : Window
                 duration=settings.Duration, rareNotice=settings.RareNotice,
                 showChargePercent=settings.ShowChargePercent, chargeColorHint=settings.ChargeColorHint,
                 showOperationHints=settings.ShowOperationHints, showPredictionRing=settings.ShowPredictionRing,
-                reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints });
+                reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints,
+                soundEnabled=settings.SoundEnabled, soundVolume=settings.SoundVolume,
+                fishingMode=settings.FishingModeName, customWaitMin=settings.CustomWaitMin,
+                customWaitMax=settings.CustomWaitMax, customUnhookBase=settings.CustomUnhookBase });
             SendActions();
             Send(); UpdateVisibility();
             return;
@@ -507,6 +514,32 @@ public partial class FishingWindow : Window
             if (!session.RodSelectable(id)) { uiNotice = "尚未拥有该钓竿".Translate(); SendInfo(); return; }
             settings.Rod=id; uiNotice = "";
         }
+        else if (choice[0]=="mode")
+        {
+            var mode = FishingModeConfig.ParseMode(id);
+            settings.FishingMode = mode;
+            session.ConfigureMode(settings.ModeConfig());
+            uiNotice = "";
+            NotifySettingsChanged();
+            return;
+        }
+        else if (choice[0]=="custom")
+        {
+            var partsCustom = id.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (partsCustom.Length != 3 ||
+                !int.TryParse(partsCustom[0], out int cMin) ||
+                !int.TryParse(partsCustom[1], out int cMax) ||
+                !int.TryParse(partsCustom[2], out int cUnhook)) return;
+            var cfg = new FishingModeConfig(FishingMode.Custom, cMin, cMax, cUnhook).Normalized();
+            settings.FishingMode = FishingMode.Custom;
+            settings.CustomWaitMin = cfg.CustomWaitMin;
+            settings.CustomWaitMax = cfg.CustomWaitMax;
+            settings.CustomUnhookBase = cfg.CustomUnhookBase;
+            session.ConfigureMode(cfg);
+            uiNotice = "";
+            NotifySettingsChanged();
+            return;
+        }
         else return;
         SendInfo();
     }
@@ -580,11 +613,12 @@ public partial class FishingWindow : Window
         if (!round.Active) return true;
         var before=round.State;
         bool nibble=round.TestingBait;
+        int nibbleIdx=round.ActiveNibbleIndex;
         round.Tick(dt,held);
         if (before==Phase.Waiting && round.State==Phase.Bite) { session.OnManualBite(); SendInfo(); }
         if (before==Phase.Fighting && round.State==Phase.Broken) session.OnManualBroken();
         if (!round.Active) Finish();
-        if (before!=round.State || round.State==Phase.Fighting || nibble!=round.TestingBait) Send();
+        if (before!=round.State || round.State==Phase.Fighting || nibble!=round.TestingBait || nibbleIdx!=round.ActiveNibbleIndex) Send();
         return true;
     }
 
@@ -598,6 +632,7 @@ public partial class FishingWindow : Window
             FailureReason.Late => "错过了提竿时机，浮漂下沉时要快一点。".Translate(),
             FailureReason.Slack => "鱼线太松，鱼儿脱钩了。".Translate(),
             FailureReason.Overload => "鱼线断了，下次早点松手。".Translate(),
+            FailureReason.Unhooked => "鱼儿挣脱脱钩了，注意控线。".Translate(),
             _ => ""
         };
         if (round.State==Phase.Retrieved) reason="此处没有鱼会吃这种鱼饵。".Translate();
@@ -610,7 +645,10 @@ public partial class FishingWindow : Window
         var fish=session.Land();
         if (fish==null) { reason="渔获未保存".Translate(); SendInfo(); return; }
         bool record=session.LastRecord;
-        result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record, price=fish.PriceAtCatch, xp=f.XpBase };
+        int xpEarned = session.LastXp > 0 ? session.LastXp : f.XpBase;
+        result=new { id=f.Id, image=f.Image, name=Text(f.Name), rank=Ranks[f.Rank].Translate(), grams=fish.Grams, shiny=fish.Shiny, record,
+            price=fish.PriceAtCatch, xp=xpEarned, mode=round.Mode.ToString(),
+            coinMult=round.ModeProfile.CoinMultiplier, xpMult=round.ModeProfile.XpMultiplier };
         SendInfo();
     }
 
@@ -627,14 +665,19 @@ public partial class FishingWindow : Window
     }
     internal void NotifySettingsChanged()
     {
+        session.ConfigureMode(settings.ModeConfig());
         if (!ready || closed) return;
         Post(new
         {
             type="settings", duration=settings.Duration, rareNotice=settings.RareNotice,
             showChargePercent=settings.ShowChargePercent, chargeColorHint=settings.ChargeColorHint,
             showOperationHints=settings.ShowOperationHints, showPredictionRing=settings.ShowPredictionRing,
-            reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints
+            reduceMotion=settings.ReduceMotion, highContrastHints=settings.HighContrastHints,
+            soundEnabled=settings.SoundEnabled, soundVolume=settings.SoundVolume,
+            fishingMode=settings.FishingModeName, customWaitMin=settings.CustomWaitMin,
+            customWaitMax=settings.CustomWaitMax, customUnhookBase=settings.CustomUnhookBase
         });
+        SendInfo();
     }
 
     static string Tr(string text) => string.IsNullOrEmpty(text) ? "" : text.Translate();
@@ -948,9 +991,31 @@ public partial class FishingWindow : Window
             total=Data.Fish.Length,unique=Data.Fish.Count(f=>codex.TryGetValue(f.SaveId,out var ce)&&ce.Count>0),cards,missing,unsaved=session.Unsaved,
             inventory,bag=journal.BagCount,capacity=Journal.Capacity,full=journal.Full,
             story=BuildStory(),storyEvent=BuildStoryEvent(),bookHeader=BuildBookHeader(journal),sellGuide=BuildSellGuide(journal),
+            mode=BuildModeInfo(),
             readOnly=session.ReadOnly,readOnlyReason=session.ReadOnly ? session.JournalIssue.Translate() : ""});
         SendActions();
         SendAuto();
+    }
+    object BuildModeInfo()
+    {
+        var cfg = settings.ModeConfig();
+        var p = cfg.Profile;
+        static string ShortName(FishingMode m) => m switch
+        {
+            FishingMode.Easy => "简单", FishingMode.Hard => "困难", FishingMode.Nightmare => "噩梦", FishingMode.Custom => "自定义", _ => "剧情"
+        };
+        static string FullName(FishingMode m) => m switch
+        {
+            FishingMode.Easy => "简单模式", FishingMode.Hard => "困难模式", FishingMode.Nightmare => "噩梦模式", FishingMode.Custom => "自定义模式", _ => "剧情模式"
+        };
+        return new
+        {
+            id = cfg.Mode.ToString(), shortName = ShortName(cfg.Mode).Translate(), name = FullName(cfg.Mode).Translate(),
+            waitMin = p.WaitMin, waitMax = p.WaitMax, unhookBase = p.UnhookBase,
+            maxNibbles = p.MaxNibbles == int.MaxValue ? -1 : p.MaxNibbles,
+            allowsAuto = p.AllowsAutoFishing, coinMult = p.CoinMultiplier, xpMult = p.XpMultiplier,
+            customWaitMin = cfg.CustomWaitMin, customWaitMax = cfg.CustomWaitMax, customUnhookBase = cfg.CustomUnhookBase
+        };
     }
     static readonly string[] ShopLabels = ["商店","渔币","等级","经验","浅","中","深","落点","将冲刺","将卸力","耐久","耐久预警","未拥有","修理","免费领取","余量未用尽","余量","购买","出售","出售所选","默认选择普通重复鱼","售价","受保护","不可出售","旧档不可出售","取消","确认","确认出售","确认购买","确认修理","确认领取","未解锁","需要 Lv.{0}","还需完成前置章节","按实际鱼种磨损结算","自动钓鱼装置","未获得：完成湖畔第一章后发放。","耐久已满","装备耐久预警","每份 {0} 次","新增 {0} 次","购买后余量 {0} 次","将出售 {0} 条，总价 {1} 渔币；受保护 {2} 条。","当前余额 {0} 渔币","耐久 {0}/{1}","价格 {0}","余量 {0}","预计 {0}–{1} 轮 · 按实际鱼种磨损结算","出售成功","购买成功","修理完成","领取成功","没有可出售的鱼","旧档鱼不能出售","锁定的鱼不能出售","钓竿无效","已拥有该钓竿","渔币不足","鱼饵无效","面包屑还有剩余","正在钓鱼","装备已满耐久","保存失败","钓竿耐久不足","鱼饵不足","没有自动钓鱼装置","自动钓鱼装置耐久耗尽","钓场尚未解锁","尚未拥有该钓竿","从 0.6.0 备份恢复","普通重复","出售确认","价格与余量","钓竿耐久预警","装置耐久预警"];
     static readonly string[] AutoLabels = ["自动钓鱼","时长（分钟）","不限时","稀有渔获提醒","开始钓鱼","暂停","继续","停止自动钓鱼","已暂停","自动钓鱼结束","尝试","稀有及以上","剩余","关闭钓场后继续","无法读取桌宠状态"];
@@ -977,10 +1042,12 @@ public partial class FishingWindow : Window
             PauseReason.DeviceBroken => "自动钓鱼装置耐久耗尽",
             PauseReason.NoRod => "钓竿耐久不足",
             PauseReason.NoBait => "鱼饵不足",
+            PauseReason.ModeDisallowed => "当前钓鱼模式不支持自动钓鱼",
             _ => null
         };
         var preview=session.AutoRoundsPreview(Rod.Id,settings.Bait);
         Post(new { type="auto", running=session.Running, available=session.Running || (session.Available && !session.Full),
+            allowsAuto=session.AllowsAutoFishing,
             duration=session.AttemptDuration, elapsed=session.AttemptElapsed, landed=session.LastCatchImage,
             remaining=session.Remaining, reason=message?.Translate(), attempts=session.Attempts, caught=session.Caught,
             rare=session.Rare, report=session.HasReport, notice=session.Notice==null ? null : Text(session.Notice),
@@ -994,7 +1061,8 @@ public partial class FishingWindow : Window
         Post(new {type="state",state=round.State.ToString(),held,power,castPower=statePower,reason,result,tension=round.Tension,
         confirm=confirmation!=null,edges=round.State is Phase.Bite or Phase.Fighting ? round.Bands.Edges : null,
         guide=round.State==Phase.Fighting ? round.Bands.Hint(round.Tension).Translate() : "",
-        hp=round.Target==null?1:round.Stamina/round.MaxStamina,test=round.TestingBait,
+        hp=round.Target==null?1:round.Stamina/round.MaxStamina,test=round.TestingBait,nibbleIndex=round.ActiveNibbleIndex,
+        unhook=round.UnhookProgress,unhookEnabled=round.ModeProfile.UnhookBase>0,hookQuality=round.Hook.ToString(),
         warning=round.Warning, landing=(round.State==Phase.Ready?Waters.LandingFromPower(held?Math.Clamp(Now-castStart,0,1):0):round.Landing).ToString()});
     }
 }

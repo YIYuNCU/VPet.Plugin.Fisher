@@ -1,9 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https://assets.fisher.example; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https://assets.fisher.example; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="game.css"></head><body>
 <canvas></canvas><div class="shade"></div>
 <header>
  <button id="site" class="panel"><svg viewBox="0 0 32 32"><path d="M16 29S5 18 5 12a11 11 0 0 1 22 0q0 6-11 17Z"/><circle cx="16" cy="12" r="4"/></svg><span><strong></strong><small id="sky"></small></span><b>?</b></button>
+ <button id="mode" class="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4M4 12h12M20 12h0M16 10v4"/></svg><span><strong id="modeName"></strong><small id="modeMeta"></small></span></button>
  <button id="auto" class="panel" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2M3 12a9 9 0 1 0 9-9H5m3-3L5 3l3 3"/></svg><span data-t="自动钓鱼"></span><strong id="timeLeft"></strong></button>
  <button id="bag" class="panel"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12h22l-2 15H7ZM10 12Q16 3 22 12M11 17v6M16 17v6M21 17v6"/></svg><span data-t="鱼篓"></span><strong id="bagCount"></strong></button>
  <button id="book" class="panel"><svg viewBox="0 0 32 32"><path d="M16 9Q8 4 2 7V26Q8 23 16 28Q24 23 30 26V7Q24 4 16 9V28"/></svg><span data-t="图鉴"></span><strong id="total"></strong></button>
@@ -13,7 +14,11 @@
 <aside hidden></aside>
 <div id="charge" class="panel" hidden><span data-t="抛竿力度"></span><div id="chargeTrack"><span id="chargeFill"></span></div><strong id="chargeValue">0%</strong></div>
 <div id="warning" class="panel" hidden><svg viewBox="0 0 36 20" aria-hidden="true"><path d="M1 12q5-10 9 0t9 0 9 0 7 0"/></svg><strong></strong></div>
-<section id="gauge" class="panel" hidden><div><span data-t="鱼体力"></span><progress value="1" max="1"></progress></div><div><span data-t="鱼线张力"></span><div id="range"><i></i></div></div></section>
+<section id="gauge" class="panel" hidden>
+ <div><span data-t="鱼体力"></span><progress value="1" max="1"></progress></div>
+ <div><span data-t="鱼线张力"></span><div id="range"><i></i></div></div>
+ <div id="unhookRow" hidden><span data-t="脱钩风险"></span><div id="unhookTrack"><span id="unhookFill"></span></div></div>
+</section>
 <footer>
  <div id="gear">
   <div id="notice" role="status" hidden></div>
@@ -63,6 +68,25 @@
  <div id="storyLines"></div>
  <div id="storyRewards" hidden><strong data-t="获得奖励"></strong><ul id="storyRewardList"></ul></div>
  <div class="dialogActions storyActions"><button id="storySkipBtn" data-t="跳过对话"></button><button id="storyNext" class="action" data-t="继续"></button></div>
+</dialog>
+<dialog id="modeDialog" aria-labelledby="modeDialogTitle">
+ <div class="title"><strong id="modeDialogTitle" data-t="钓鱼模式"></strong><button class="close">×</button></div>
+ <div id="modeBody">
+  <div id="modeList"></div>
+  <div id="customModeBox" hidden>
+   <label><span data-t="最短候鱼时间（秒）"></span><input id="customMinInput" type="number" min="2" max="120" value="8"></label>
+   <label><span data-t="最长候鱼时间（秒）"></span><input id="customMaxInput" type="number" min="2" max="120" value="20"></label>
+   <label><span data-t="自定义脱钩基础值"></span>
+    <select id="customUnhookInput">
+     <option value="0" data-t="0 · 无脱钩（剧情）"></option>
+     <option value="8" data-t="8 · 轻度（简单）"></option>
+     <option value="16" data-t="16 · 中度（困难）"></option>
+     <option value="26" data-t="26 · 极高（噩梦）"></option>
+    </select>
+   </label>
+   <button id="customApply" class="action" data-t="应用自定义设置"></button>
+  </div>
+ </div>
 </dialog>
 <dialog id="card"><div class="title"><strong></strong><button class="close">×</button></div><img alt=""><h2></h2><p></p><button class="action" id="ok" data-t="收起"></button></dialog>
 <script src="game.js"></script><script src="Pet/vup/actions.js"></script><script src="scene.js"></script></body></html>

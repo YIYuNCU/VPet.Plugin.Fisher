@@ -42,6 +42,30 @@ namespace VPet.Plugin.Fisher
             CbReduceMotion.IsChecked = plugin.Set.ReduceMotion;
             CbHighContrast.IsChecked = plugin.Set.HighContrastHints;
             CbAllowExtensionWrites.IsChecked = plugin.Set.AllowExtensionWrites;
+            CbSoundEnabled.IsChecked = plugin.Set.SoundEnabled;
+            SlSoundVolume.Value = plugin.Set.SoundVolume;
+            LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
+            CbFishingMode.Items.Clear();
+            foreach (var (mode, label) in new[] {
+                (FishingMode.Story, "剧情模式"),
+                (FishingMode.Easy, "简单模式"),
+                (FishingMode.Hard, "困难模式"),
+                (FishingMode.Nightmare, "噩梦模式"),
+                (FishingMode.Custom, "自定义模式") })
+                CbFishingMode.Items.Add(new ComboBoxItem { Content = label.Translate(), Tag = mode.ToString() });
+            CbFishingMode.SelectedItem = CbFishingMode.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == plugin.Set.FishingModeName)
+                ?? CbFishingMode.Items[0];
+            CbCustomUnhook.Items.Clear();
+            foreach (var (val, label) in new[] {
+                (0, "0 · 无脱钩（剧情）"),
+                (8, "8 · 轻度（简单）"),
+                (16, "16 · 中度（困难）"),
+                (26, "26 · 极高（噩梦）") })
+                CbCustomUnhook.Items.Add(new ComboBoxItem { Content = label.Translate(), Tag = val });
+            CbCustomUnhook.SelectedItem = CbCustomUnhook.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == plugin.Set.CustomUnhookBase)
+                ?? CbCustomUnhook.Items[1];
+            SlCustomWaitMin.Value = plugin.Set.CustomWaitMin;
+            SlCustomWaitMax.Value = plugin.Set.CustomWaitMax;
             CbDefaultDuration.Items.Clear();
             foreach (string value in new[] { "15", "30", "60", "0" })
                 CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : value, Tag = value });
@@ -61,8 +85,27 @@ namespace VPet.Plugin.Fisher
             Bind(CbReduceMotion);
             Bind(CbHighContrast);
             Bind(CbAllowExtensionWrites);
+            Bind(CbSoundEnabled);
             ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
+            UpdateModeControls();
             loadingSettings = false;
+        }
+
+        void UpdateModeControls()
+        {
+            var cfg = plugin.Set.ModeConfig();
+            var profile = cfg.Profile;
+            CustomModePanel.Visibility = cfg.Mode == FishingMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+            LbCustomWaitMin.Text = cfg.CustomWaitMin + "s";
+            LbCustomWaitMax.Text = cfg.CustomWaitMax + "s";
+            LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
+            SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
+            string nibbles = profile.MaxNibbles == int.MaxValue ? "不限".Translate() : profile.MaxNibbles.ToString();
+            string autoText = profile.AllowsAutoFishing ? "允许自动钓鱼".Translate() : "禁止自动钓鱼".Translate();
+            string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
+                ? $" · {"渔币".Translate()} ×{profile.CoinMultiplier:0.##} · {"经验".Translate()} ×{profile.XpMultiplier:0.##}"
+                : "";
+            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}";
         }
 
         void SaveSettings()
@@ -77,13 +120,39 @@ namespace VPet.Plugin.Fisher
             plugin.Set.ReduceMotion = CbReduceMotion.IsChecked == true;
             plugin.Set.HighContrastHints = CbHighContrast.IsChecked == true;
             plugin.Set.AllowExtensionWrites = CbAllowExtensionWrites.IsChecked == true;
+            plugin.Set.SoundEnabled = CbSoundEnabled.IsChecked == true;
+            plugin.Set.SoundVolume = (int)Math.Round(SlSoundVolume.Value);
+            if (CbFishingMode.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string modeTag)
+                plugin.Set.FishingModeName = modeTag;
+            int wmin = (int)Math.Round(SlCustomWaitMin.Value);
+            int wmax = (int)Math.Round(SlCustomWaitMax.Value);
+            if (wmin > wmax) wmax = wmin;
+            plugin.Set.CustomWaitMin = wmin;
+            plugin.Set.CustomWaitMax = wmax;
+            if (CbCustomUnhook.SelectedItem is ComboBoxItem unhookItem && unhookItem.Tag is int unhookVal)
+                plugin.Set.CustomUnhookBase = unhookVal;
             if (CbDefaultDuration.SelectedItem is ComboBoxItem item && item.Tag is string duration)
                 plugin.Set.Duration = duration;
             ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
+            UpdateModeControls();
             plugin.NotifySettingsChanged();
         }
 
         private void DefaultDuration_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
+        private void FishingMode_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
+        private void CustomUnhook_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
+        private void SoundVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => SaveSettings();
+        private void CustomParam_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (loadingSettings) return;
+            loadingSettings = true;
+            if (ReferenceEquals(sender, SlCustomWaitMin) && SlCustomWaitMin.Value > SlCustomWaitMax.Value)
+                SlCustomWaitMax.Value = SlCustomWaitMin.Value;
+            else if (ReferenceEquals(sender, SlCustomWaitMax) && SlCustomWaitMax.Value < SlCustomWaitMin.Value)
+                SlCustomWaitMin.Value = SlCustomWaitMax.Value;
+            loadingSettings = false;
+            SaveSettings();
+        }
 
         private void ResetSettings_Click(object sender, RoutedEventArgs e)
         {
@@ -97,6 +166,12 @@ namespace VPet.Plugin.Fisher
             CbReduceMotion.IsChecked = false;
             CbHighContrast.IsChecked = false;
             CbAllowExtensionWrites.IsChecked = false;
+            CbSoundEnabled.IsChecked = true;
+            SlSoundVolume.Value = 70;
+            CbFishingMode.SelectedItem = CbFishingMode.Items[0];
+            SlCustomWaitMin.Value = 8;
+            SlCustomWaitMax.Value = 20;
+            CbCustomUnhook.SelectedItem = CbCustomUnhook.Items[1];
             CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == "30")
                 ?? CbDefaultDuration.Items[1];
             loadingSettings = false;

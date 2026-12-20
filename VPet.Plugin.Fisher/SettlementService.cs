@@ -22,6 +22,7 @@ internal sealed class SettlementService
     public bool HasRevisionBackup { get; private set; }
     public bool HasRev2Backup { get; private set; }
     public bool LastRecord { get; private set; }
+    public int LastXp { get; private set; }
     public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup;
     public bool Full => Journal.Full;
     public bool Fixture => fixture?.Invoke() ?? false;
@@ -206,13 +207,18 @@ internal sealed class SettlementService
 
     // The round ID is also the persisted catch ID. Only publish after atomic replacement succeeds.
     public FishInstance Commit(Guid round, FishDef target, Random rng, FishOrigin origin, int? grams = null,
-        string siteId = null, bool? highTide = null, bool forcedPity = false)
+        string siteId = null, bool? highTide = null, bool forcedPity = false, FishingMode mode = FishingMode.Story)
     {
         LastRecord = false;
+        LastXp = 0;
         var already = Journal?.Inventory?.FirstOrDefault(c => c.Id == round);
         if (already != null) return already;
         FishInstance committed = null;
         bool record = false;
+        var profile = FishingModeProfile.For(mode);
+        int xpEarned = origin == FishOrigin.Manual
+            ? (int)Math.Round(target.XpBase * profile.XpMultiplier, MidpointRounding.AwayFromZero)
+            : target.XpBase;
         Change(j =>
         {
             var existing = j.Inventory.FirstOrDefault(c => c.Id == round);
@@ -225,7 +231,7 @@ internal sealed class SettlementService
             bool first = prior == null || prior.Count == 0;
             record = first || caughtGrams > prior.MaxGrams;
             var caughtAt = DateTimeOffset.Now;
-            long price = Economy.Price(target, caughtGrams, shiny, origin);
+            long price = Economy.Price(target, caughtGrams, shiny, origin, profile.CoinMultiplier);
             var fish = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, origin,
                 FishLocation.FishBag, false, price, siteId ?? "");
             fish = fish with { Locked = JournalRules.DefaultLocked(target.Rank, fish, first, record) };
@@ -233,7 +239,7 @@ internal sealed class SettlementService
             j.Inventory.Add(fish);
             StoryEngine.RecordCatch(j, target, caughtGrams, shiny, caughtAt, siteId ?? "",
                 origin == FishOrigin.Manual, first, record, highTide);
-            j.Experience += target.XpBase;
+            j.Experience += xpEarned;
             if (origin == FishOrigin.Manual && !string.IsNullOrWhiteSpace(siteId) &&
                 target.Rank < 5 && !forcedPity)
                 StoryEngine.TryClaimKeepsake(j, siteId, rng, caughtAt);
@@ -241,12 +247,13 @@ internal sealed class SettlementService
             StoryEngine.Evaluate(j, data, caughtAt);
             JournalRules.SyncUnlocks(j, Fixture, data);
             if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
-            AddTransaction(j, "catch", round.ToString(), 0, target.XpBase, target.SaveId);
+            AddTransaction(j, "catch", round.ToString(), 0, xpEarned, target.SaveId);
             committed = fish;
             return true;
         }, false);
         if (committed == null) return null;
         LastRecord = record;
+        LastXp = xpEarned;
         return Journal.Inventory.FirstOrDefault(c => c.Id == round) ?? committed;
     }
 

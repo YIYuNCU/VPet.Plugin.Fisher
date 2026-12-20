@@ -12,7 +12,7 @@ public interface IAquarium
 }
 
 internal enum Phase { Ready, Waiting, Bite, Fighting, Caught, Escaped, Broken, NoBite, Retrieved }
-internal enum FailureReason { None, Early, Nibble, Late, Slack, Overload }
+internal enum FailureReason { None, Early, Nibble, Late, Slack, Overload, Unhooked }
 
 internal sealed class FishingRound
 {
@@ -21,31 +21,50 @@ internal sealed class FishingRound
     public Phase State { get; private set; }
     public double Tension { get; private set; }
     public double Stamina { get; private set; }
+    public double UnhookProgress { get; private set; }
+    public HookQuality Hook { get; private set; }
+    public FishingMode Mode { get; private set; } = FishingMode.Story;
+    public FishingModeProfile ModeProfile { get; private set; } = FishingModeProfile.For(FishingMode.Story);
     public int CatchCount { get; private set; }
     public Landing Landing { get; private set; } = Landing.Any;
     public double CastPower { get; private set; } = .5;
     public bool BossEligible { get; private set; }
     public bool ForcedPity { get; private set; }
     public string Warning { get; private set; }
-    private double remaining, slack, overload, elapsed, behaviorTime, accumulator;
+    public int NibbleCount => nibbles.Length;
+    public int ActiveNibbleIndex { get; private set; } = -1;
+    private double remaining, waitDuration, waitElapsed, biteDuration, slack, overload, elapsed, behaviorTime, accumulator;
     private int bossPhase;
+    private (double Start, double End)[] nibbles = [];
 
     public FishDef Target { get; private set; }
+    public RodDef Rod { get; private set; }
     public int Grams { get; private set; }
     public double MaxStamina => Target == null ? 1 : FishDifficulty.Energy(Target, Grams);
     public ContentSnapshot Snapshot { get; private set; }
     public Bands Bands { get; private set; }
     public Waters Water { get; private set; }
     public bool Active => State is Phase.Waiting or Phase.Bite or Phase.Fighting or Phase.NoBite;
-    public bool TestingBait => State == Phase.Waiting && remaining is > .5 and < 1.1;
+    public bool TestingBait => State == Phase.Waiting && ActiveNibbleIndex >= 0;
 
     public void Cast(ContentSnapshot snapshot, Waters water, RodDef rod, Pool pool, Random rng, bool confirmed = false,
-        Landing landing = Landing.Any, PityState pity = null, bool manual = false, double castPower = double.NaN)
+        Landing landing = Landing.Any, PityState pity = null, bool manual = false, double castPower = double.NaN,
+        FishingModeConfig? modeConfig = null)
     {
         ForcedPity = false;
         if (State != Phase.Ready || !(pool.CanStart || (confirmed && pool.Fit == Fit.Refused))) return;
         Snapshot = snapshot;
         Water = water;
+        Rod = rod;
+        ModeProfile = FishingModeProfile.For(modeConfig ?? FishingModeConfig.Default);
+        Mode = ModeProfile.Mode;
+        UnhookProgress = 0;
+        Hook = HookQuality.None;
+        nibbles = [];
+        ActiveNibbleIndex = -1;
+        waitElapsed = 0;
+        waitDuration = 0;
+        biteDuration = 0;
         CastPower = double.IsNaN(castPower)
             ? (landing == Landing.Shallow ? 1.0 / 6 : landing == Landing.Deep ? 5.0 / 6 : .5)
             : Math.Clamp(castPower, 0, 1);
@@ -69,8 +88,30 @@ internal sealed class FishingRound
         Grams = FishDifficulty.RollGrams(Target, rng);
         BossEligible = water.BossAllowed;
         Bands = BandResolver.Resolve(Scene.From(water.SiteDef ?? snapshot.SiteAt(water.SiteId)), rod, Target, Grams);
+        bool prefMatch = (Landing != Landing.Any && Target.LandingPref == Landing) || Target.ActiveWeight(water) > 1.0;
+        waitDuration = NibblePlanner.RollWait(ModeProfile, pick, prefMatch, rng);
+        nibbles = NibblePlanner.Build(ModeProfile, pick, waitDuration, prefMatch, rng);
         State = Phase.Waiting;
-        remaining = pick.Wait(rng);
+        remaining = waitDuration;
+        UpdateActiveNibble();
+    }
+
+    void UpdateActiveNibble()
+    {
+        if (State != Phase.Waiting || nibbles.Length == 0)
+        {
+            ActiveNibbleIndex = -1;
+            return;
+        }
+        for (int i = 0; i < nibbles.Length; i++)
+        {
+            if (waitElapsed >= nibbles[i].Start && waitElapsed <= nibbles[i].End)
+            {
+                ActiveNibbleIndex = i;
+                return;
+            }
+        }
+        ActiveNibbleIndex = -1;
     }
 
     public void Press()
@@ -80,9 +121,17 @@ internal sealed class FishingRound
             case Phase.NoBite: State = Phase.Retrieved; break;
             case Phase.Waiting:
                 Failure = TestingBait ? FailureReason.Nibble : FailureReason.Early;
+                ActiveNibbleIndex = -1;
                 State = Phase.Escaped;
                 break;
             case Phase.Bite:
+                double usedFraction = biteDuration > 1e-6 ? Math.Clamp(1.0 - remaining / biteDuration, 0, 1) : 0.5;
+                Hook = usedFraction <= UnhookMath.PerfectHookWindow ? HookQuality.Perfect
+                    : usedFraction >= UnhookMath.ShallowHookWindow ? HookQuality.Shallow
+                    : HookQuality.Normal;
+                UnhookProgress = ModeProfile.UnhookBase > 0 && Hook == HookQuality.Shallow
+                    ? ModeProfile.ShallowPenalty
+                    : 0;
                 State = Phase.Fighting;
                 Tension = 45;
                 Stamina = MaxStamina;
@@ -103,11 +152,18 @@ internal sealed class FishingRound
         }
         if (State is Phase.Waiting or Phase.Bite)
         {
+            if (State == Phase.Waiting) waitElapsed += seconds;
             remaining -= seconds;
-            if (remaining > 0) return;
+            if (remaining > 0)
+            {
+                if (State == Phase.Waiting) UpdateActiveNibble();
+                return;
+            }
             if (State == Phase.Waiting)
             {
+                ActiveNibbleIndex = -1;
                 State = Phase.Bite;
+                biteDuration = Target.Reaction;
                 remaining += Target.Reaction;
                 if (remaining <= 0) State = Phase.Escaped;
             }
@@ -143,6 +199,21 @@ internal sealed class FishingRound
                 Failure = State == Phase.Broken ? FailureReason.Overload : FailureReason.Slack;
                 Warning = null;
                 return;
+            }
+            if (ModeProfile.UnhookBase > 0)
+            {
+                double slipRate = UnhookMath.RatePerSecond(ModeProfile, Tension, Bands, Target, Grams, Rod, Hook, elapsed);
+                if (slipRate <= 0)
+                    UnhookProgress = Math.Max(0, UnhookProgress - ModeProfile.RecoverRate * dt);
+                else
+                    UnhookProgress = Math.Min(UnhookMath.Threshold, UnhookProgress + slipRate * dt);
+                if (UnhookProgress >= UnhookMath.Threshold - 1e-9)
+                {
+                    State = Phase.Escaped;
+                    Failure = FailureReason.Unhooked;
+                    Warning = null;
+                    return;
+                }
             }
             int drain = Bands.Drain(Tension);
             Stamina -= dt * drain;

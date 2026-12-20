@@ -25,6 +25,38 @@ namespace VPet.Plugin.Fisher
         public bool KeepAutoOnWindowClose { get => DefaultTrue("KeepAutoOnWindowClose"); set => SetBool("KeepAutoOnWindowClose", value); }
         public bool ReduceMotion { get => GetBool("ReduceMotion"); set => SetBool("ReduceMotion", value); }
         public bool HighContrastHints { get => GetBool("HighContrastHints"); set => SetBool("HighContrastHints", value); }
+        public string FishingModeName
+        {
+            get => FishingModeConfig.ParseMode(GetString("FishingMode", "Story")).ToString();
+            set => SetString("FishingMode", FishingModeConfig.ParseMode(value).ToString());
+        }
+        public FishingMode FishingMode
+        {
+            get => FishingModeConfig.ParseMode(GetString("FishingMode", "Story"));
+            set => SetString("FishingMode", value.ToString());
+        }
+        public int CustomWaitMin
+        {
+            get => System.Math.Clamp(GetInt("CustomWaitMin", 8), FishingModeConfig.MinAllowedWait, FishingModeConfig.MaxAllowedWait);
+            set => SetInt("CustomWaitMin", System.Math.Clamp(value, FishingModeConfig.MinAllowedWait, FishingModeConfig.MaxAllowedWait));
+        }
+        public int CustomWaitMax
+        {
+            get => System.Math.Clamp(GetInt("CustomWaitMax", 20), FishingModeConfig.MinAllowedWait, FishingModeConfig.MaxAllowedWait);
+            set => SetInt("CustomWaitMax", System.Math.Clamp(value, FishingModeConfig.MinAllowedWait, FishingModeConfig.MaxAllowedWait));
+        }
+        public int CustomUnhookBase
+        {
+            get => System.Math.Clamp(GetInt("CustomUnhookBase", 8), FishingModeConfig.MinAllowedUnhookBase, FishingModeConfig.MaxAllowedUnhookBase);
+            set => SetInt("CustomUnhookBase", System.Math.Clamp(value, FishingModeConfig.MinAllowedUnhookBase, FishingModeConfig.MaxAllowedUnhookBase));
+        }
+        public bool SoundEnabled { get => DefaultTrue("SoundEnabled"); set => SetBool("SoundEnabled", value); }
+        public int SoundVolume
+        {
+            get => System.Math.Clamp(Contains("SoundVolume") ? GetInt("SoundVolume", 70) : 70, 0, 100);
+            set => SetInt("SoundVolume", System.Math.Clamp(value, 0, 100));
+        }
+        internal FishingModeConfig ModeConfig() => new FishingModeConfig(FishingMode, CustomWaitMin, CustomWaitMax, CustomUnhookBase).Normalized();
         public string DisabledPacks { get => GetString("DisabledPacks", ""); set => SetString("DisabledPacks",value); }
         public string PreferredAction(string pet) => GetString(ActionKey(pet), "");
         public void PreferAction(string pet,string id) => SetString(ActionKey(pet),id);

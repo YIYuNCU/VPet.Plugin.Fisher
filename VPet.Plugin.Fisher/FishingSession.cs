@@ -6,7 +6,7 @@ using System.Windows.Threading;
 
 namespace VPet.Plugin.Fisher;
 
-internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait }
+internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait, ModeDisallowed }
 internal record PetStatus(object Save, string Prefix, PauseReason Activity = PauseReason.None, double? Energy = null);
 
 // Owned by the plugin's dispatcher, never by a browser. No catch-up queue or offline timestamp.
@@ -30,6 +30,9 @@ internal sealed class FishingSession
     string bait = ContentSnapshot.Bread;
     string rod = ContentSnapshot.Bamboo;
     public FishingRound Manual { get; private set; } = new();
+    public FishingModeConfig ModeConfig { get; private set; } = FishingModeConfig.Default;
+    public FishingMode Mode => ModeConfig.Mode;
+    public bool AllowsAutoFishing => ModeConfig.Profile.AllowsAutoFishing;
     public Journal Journal => settlement.Journal;
     internal SettlementService Settlement => settlement;
     internal void NotifyChanged() => Changed?.Invoke();
@@ -54,6 +57,7 @@ internal sealed class FishingSession
     public double AttemptElapsed => AttemptDuration > 0 ? fullWait - wait : 0;
     public string LastCatchImage { get; private set; }
     public bool LastRecord { get; private set; }
+    public int LastXp { get; private set; }
     public double? Remaining { get; private set; }
     public bool HasReport { get; private set; }
     public LocalName Notice { get; private set; }
@@ -130,13 +134,23 @@ internal sealed class FishingSession
         return (min, max);
     }
 
+    public void ConfigureMode(FishingModeConfig config)
+    {
+        var normalized = config.Normalized();
+        if (normalized == ModeConfig) return;
+        ModeConfig = normalized;
+        if (Running && !AllowsAutoFishing)
+            Suspend(PauseReason.ModeDisallowed);
+        Changed?.Invoke();
+    }
+
     public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any, double castPower = double.NaN)
     {
         if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
         if (!SiteUnlocked(water.SiteId) || !RodUsable(rodDef.Id) || BaitUses(water.Bait) <= 0) return;
         owner = status?.Invoke();
         var useLanding = landing == Landing.Any ? Landing.Mid : landing;
-        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower);
+        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower, ModeConfig);
         if (Manual.State == Phase.Waiting &&
             !settlement.BeginManualRound(Manual.Id, rodDef.Id, water.Bait, Manual.BossEligible))
         {
@@ -163,8 +177,9 @@ internal sealed class FishingSession
         if (owner != null && !SameSave(status())) { manualLost = true; return null; }
         if (settlement.Full) return null;
         var fish = settlement.Commit(Manual.Id, Manual.Target, rng, FishOrigin.Manual, Manual.Grams, SiteId,
-            Manual.Water.HighTide, Manual.ForcedPity);
+            Manual.Water.HighTide, Manual.ForcedPity, Manual.Mode);
         LastRecord = fish != null && settlement.LastRecord;
+        LastXp = fish != null ? settlement.LastXp : 0;
         return fish;
     }
 
@@ -174,6 +189,7 @@ internal sealed class FishingSession
         Manual = new();
         manualLost = false;
         LastRecord = false;
+        LastXp = 0;
         owner = null;
         settlement.ClearActiveRound();
         store.Publish();
@@ -250,12 +266,12 @@ internal sealed class FishingSession
         return ok;
     }
 
-    public bool Available => !settlement.ReadOnly && status?.Invoke()?.Save != null &&
+    public bool Available => !settlement.ReadOnly && AllowsAutoFishing && status?.Invoke()?.Save != null &&
         settlement.Journal.AutoDeviceDurability != null;
 
     public void Start(string selectedBait, int minutes, bool rareNotice, string rodId = null)
     {
-        if (Running || Manual.State != Phase.Ready || minutes is not (0 or 15 or 30 or 60) ||
+        if (Running || !AllowsAutoFishing || Manual.State != Phase.Ready || minutes is not (0 or 15 or 30 or 60) ||
             settlement.ReadOnly) return;
         if (rodId != null) rod = rodId;
         owner = status?.Invoke();
@@ -334,6 +350,7 @@ internal sealed class FishingSession
     PauseReason Check()
     {
         if (settlement.ReadOnly) return PauseReason.Save;
+        if (!AllowsAutoFishing) return PauseReason.ModeDisallowed;
         var pet = status?.Invoke();
         if (pet?.Save == null) return PauseReason.Unavailable;
         if (!SameSave(pet)) return PauseReason.Switched;
@@ -383,7 +400,7 @@ internal sealed class FishingSession
         if (dt < 0 || dt > 3) { wait = fullWait; Changed?.Invoke(); return; }
         if (Pause != PauseReason.None)
         {
-            if (Pause is PauseReason.User or PauseReason.Save or PauseReason.Switched or PauseReason.Unavailable) return;
+            if (Pause is PauseReason.User or PauseReason.Save or PauseReason.Switched or PauseReason.Unavailable or PauseReason.ModeDisallowed) return;
             if ((retry -= dt) > 0) return;
             BeginAttempt();
         }

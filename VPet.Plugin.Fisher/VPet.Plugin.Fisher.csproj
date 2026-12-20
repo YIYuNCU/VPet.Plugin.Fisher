@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
     
     <UseWPF>true</UseWPF>
-    <Version>0.7.1</Version>
+    <Version>0.7.2</Version>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>
@@ -14,6 +14,7 @@
     <Content Include="../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <Content Include="Web\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Web\Audio\*" Link="Web\Audio\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Web\Pet\**\*" Link="Web\Pet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Web\Story\**\*" Link="Web\Story\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png" Link="Web\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

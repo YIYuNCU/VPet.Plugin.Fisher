@@ -72,6 +72,72 @@
                         ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
             </Grid>
         </TabItem>
+        <TabItem Header="{ll:Str 模式与音效}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{DynamicResource PrimaryLighter}">
+                <StackPanel Margin="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="3*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="44" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="44" />
+                            <RowDefinition Height="44" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{ll:Str 钓鱼模式}" VerticalAlignment="Center" Margin="10,0" />
+                        <ComboBox x:Name="CbFishingMode" Grid.Row="0" Grid.Column="2" Margin="5,6"
+                                Style="{DynamicResource StandardComboBoxStyle}" FontSize="15" SelectionChanged="FishingMode_Changed" />
+                        <TextBlock x:Name="ModeSummary" Grid.Row="1" Grid.ColumnSpan="3" Margin="10,2,10,10"
+                                TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource DARKPrimaryDark}" />
+                        <StackPanel x:Name="CustomModePanel" Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="3*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="{ll:Str 最短候鱼时间（秒）}" VerticalAlignment="Center" Margin="10,0" />
+                                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0">
+                                    <Slider x:Name="SlCustomWaitMin" Minimum="2" Maximum="120" Width="200" IsSnapToTickEnabled="True" TickFrequency="1"
+                                            VerticalAlignment="Center" ValueChanged="CustomParam_Changed" />
+                                    <TextBlock x:Name="LbCustomWaitMin" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="36" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" Text="{ll:Str 最长候鱼时间（秒）}" VerticalAlignment="Center" Margin="10,0" />
+                                <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0">
+                                    <Slider x:Name="SlCustomWaitMax" Minimum="2" Maximum="120" Width="200" IsSnapToTickEnabled="True" TickFrequency="1"
+                                            VerticalAlignment="Center" ValueChanged="CustomParam_Changed" />
+                                    <TextBlock x:Name="LbCustomWaitMax" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="36" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="2" Text="{ll:Str 自定义脱钩基础值}" VerticalAlignment="Center" Margin="10,0" />
+                                <ComboBox x:Name="CbCustomUnhook" Grid.Row="2" Grid.Column="2" Margin="5,4"
+                                        Style="{DynamicResource StandardComboBoxStyle}" FontSize="14" SelectionChanged="CustomUnhook_Changed" />
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Text="{ll:Str 钓鱼音效}" VerticalAlignment="Center" Margin="10,0" />
+                        <pu:Switch x:Name="CbSoundEnabled" Grid.Row="3" Grid.Column="2" Margin="5,0"
+                                BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                                CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                                BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                                ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                        <TextBlock Grid.Row="4" Text="{ll:Str 音效音量}" VerticalAlignment="Center" Margin="10,0" />
+                        <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0">
+                            <Slider x:Name="SlSoundVolume" Minimum="0" Maximum="100" Width="200" IsSnapToTickEnabled="True" TickFrequency="5"
+                                    VerticalAlignment="Center" ValueChanged="SoundVolume_Changed" />
+                            <TextBlock x:Name="LbSoundVolume" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="42" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
         <TabItem Header="{ll:Str 自动钓鱼}">
             <Grid Margin="8" Background="{DynamicResource PrimaryLighter}">
                 <Grid.ColumnDefinitions>

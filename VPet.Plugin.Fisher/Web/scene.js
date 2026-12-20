@@ -85,14 +85,15 @@ function petFrame(key,index){
  const i=Math.max(0,Math.min(action.frames.length-1,index|0));
  return {key,index:i,frame:action.frames[i]};
 }
-let petLastState='',petLastHeld=false,petLastTest=false,petStateAt=0,petCastAt=-2000,petTestAt=-2000;
-function petTrack(ms,state,held,test,auto){
+let petLastState='',petLastHeld=false,petLastTest=false,petLastNibbleIndex=-1,petStateAt=0,petCastAt=-2000,petTestAt=-2000;
+function petTrack(ms,state,held,test,auto,nibbleIndex){
  if(state!==petLastState||held!==petLastHeld){
   if(!auto&&petLastState==='Ready'&&state!=='Ready')petCastAt=ms;
   petLastState=state;petLastHeld=held;petStateAt=ms;
  }
- if(test&&!petLastTest)petTestAt=ms;
- petLastTest=test;
+ const ni=typeof nibbleIndex==='number'?nibbleIndex:-1;
+ if(test&&(!petLastTest||ni!==petLastNibbleIndex))petTestAt=ms;
+ petLastTest=test;petLastNibbleIndex=ni;
 }
 function petChoiceBuiltin(ms,state,held,test,tension,auto){
  if(auto)return petLoop('P10',ms);
@@ -202,7 +203,7 @@ function draw(ms){
  if(ms-lastFrame<interval)return;
  lastFrame=ms;
  if(!photo||loading)return;
- const t=ms/1000,{state,held,tension,test,power,lift=0}=pose||game;
+ const t=ms/1000,{state,held,tension,test,power,lift=0,nibbleIndex=-1}=pose||game;
  if(typeof updateChargeDom==='function')updateChargeDom(ms);
  // Keep both the pier and the landing area visible even at extreme aspect ratios.
  const scale=Math.max(canvas.width/1536,canvas.height/1024);
@@ -242,7 +243,7 @@ function draw(ms){
  const autoActive=typeof autoState!=='undefined'&&autoState.running;
  let choice=null;
  if(petReady){
-  petTrack(ms,state,held,test,autoActive);
+  petTrack(ms,state,held,test,autoActive,nibbleIndex);
   if(petMode==='external'){
    choice=petExternalChoice(ms,state,held,test,tension,autoActive,pose);
    if(!choice&&externalPet==='vup'&&builtinReady)choice=petChoiceBuiltin(ms,state,held,test,tension,autoActive);

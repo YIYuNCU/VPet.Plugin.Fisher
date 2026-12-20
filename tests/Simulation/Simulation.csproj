@@ -4,6 +4,7 @@
     <Compile Include="../../VPet.Plugin.Fisher/Content/*.cs" Link="Content/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../VPet.Plugin.Fisher/FishingMode.cs" Link="FishingMode.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Journal.cs" Link="Journal.cs"/>
