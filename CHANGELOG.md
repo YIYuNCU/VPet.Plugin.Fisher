@@ -6,6 +6,7 @@
 - [实现、性能对照、验证与回退](docs/0.7.2/WPF.md)。本地包改为 `Fisher-local-WPF.zip`（119 文件，1/1 DLL 扫描无阻止项，不含 WebView2 依赖）。
 - 2026-12-20 Steam VPet 部署：基于 `d014891` 重建并生成 `Fisher-local-WPF.zip`（80,134,493 字节，SHA-256 `b212314a48d83e9eb4f921fe694dc80a04f007749716b9e142b843992df75073`，DLL `0.7.2+d014891`）；备份原 0.7.1 模组至 `artifacts/backup/Fisher-0.7.1-steam-mod-before-0.7.2-wpf-20261220-212010` 后干净解压覆盖至 `mod/1350_桌宠钓鱼日记`（119/119 文件逐项 SHA-256 一致，未改动 `ModData/Fisher`），已启动 Steam VPet（PID 18316，Responding=True）。
 - 2026-12-21 文档收尾：同步 [WPF.md](docs/0.7.2/WPF.md) 的交付包来源/SHA-256/部署状态与 [HANDOFF.md](docs/HANDOFF.md) 当前版本说明，打本地标签 `v0.7.2`（未推送远端）。
+- 2026-12-21 预览发布包：基于标签 `v0.7.2`（`962ffb0`）Rebuild（0 警告 0 错误）、Smoke 33 项与 `check.py` 通过后打包，归档 `artifacts/releases/Fisher-0.7.2-962ffb0-preview-WPF.zip`（119 文件，80,134,496 字节，1/1 DLL 扫描通过，DLL `0.7.2+962ffb044ab736ded4cc5a6b15152b5432ec7f28`，SHA-256 `90e6ca9e45e5c10238763ab788f0419f74b1843b284a538e7a2dcc3920bd4114`）；仅本地预览包，未替换 Steam VPet 已部署版本（仍为 `d014891` 包）。
 
 ## 0.7.2 · 钓鱼模式、脱钩、试探解耦与钓鱼音效（2026-12-20，本地实现并完成自动化验证，未部署、未打标签、未推送）
 
