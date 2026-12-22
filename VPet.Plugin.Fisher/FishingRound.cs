@@ -40,7 +40,7 @@ internal sealed class FishingRound
     public FishDef Target { get; private set; }
     public RodDef Rod { get; private set; }
     public int Grams { get; private set; }
-    public double MaxStamina => Target == null ? 1 : FishDifficulty.Energy(Target, Grams);
+    public double MaxStamina => Target == null ? 1 : FishDifficulty.Energy(Target, Grams) * NightmareDifficulty.StaminaScale(ModeProfile, Target);
     public ContentSnapshot Snapshot { get; private set; }
     public Bands Bands { get; private set; }
     public Waters Water { get; private set; }
@@ -87,7 +87,7 @@ internal sealed class FishingRound
         Target = pick.Fish;
         Grams = FishDifficulty.RollGrams(Target, rng);
         BossEligible = water.BossAllowed;
-        Bands = BandResolver.Resolve(Scene.From(water.SiteDef ?? snapshot.SiteAt(water.SiteId)), rod, Target, Grams);
+        Bands = BandResolver.Resolve(Scene.From(water.SiteDef ?? snapshot.SiteAt(water.SiteId)), rod, Target, Grams, ModeProfile);
         bool prefMatch = (Landing != Landing.Any && Target.LandingPref == Landing) || Target.ActiveWeight(water) > 1.0;
         waitDuration = NibblePlanner.RollWait(ModeProfile, pick, prefMatch, rng);
         nibbles = NibblePlanner.Build(ModeProfile, pick, waitDuration, prefMatch, rng);

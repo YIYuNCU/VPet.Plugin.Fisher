@@ -33,7 +33,8 @@ internal static class ModeTests
         R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing, "Story profile");
         R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing, "Easy profile");
         R(hardP.WaitMin == 10 && hardP.WaitMax == 30 && hardP.UnhookBase == 16 && hardP.MaxNibbles == 10 && !hardP.AllowsAutoFishing, "Hard profile");
-        R(nightP.WaitMin == 15 && nightP.WaitMax == 45 && nightP.UnhookBase == 26 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing, "Nightmare profile");
+        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 40 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing, "Nightmare profile");
+        R(nightP.RecoverRate == 3 && nightP.ShallowPenalty == 40 && nightP.DirectBiteChance == 0.08 && nightP.NibbleLambda == 0.20, "Nightmare 0.7.3 baseline");
         R(hardP.CoinMultiplier == 1.10m && hardP.XpMultiplier == 1.15 && nightP.CoinMultiplier == 1.25m && nightP.XpMultiplier == 1.30, "Difficulty reward multipliers");
         R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && !customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0, "Custom normalization");
 
@@ -103,6 +104,19 @@ internal static class ModeTests
         R(UnhookMath.TensionFactor(sailBands.A - 5, sailBands) > UnhookMath.TensionFactor(sailBands.A + 1, sailBands), "Red zone higher risk than yellow");
         R(UnhookMath.SpeciesFactor(sailfish) > UnhookMath.SpeciesFactor(mandarin) &&
           UnhookMath.SpeciesFactor(mandarin) > UnhookMath.SpeciesFactor(minnow), "Species factor ordering");
+        R(UnhookMath.SpeciesFactor(minnow, FishingMode.Nightmare) == 1.875 &&
+          UnhookMath.SpeciesFactor(minnow, FishingMode.Nightmare) == UnhookMath.SpeciesFactor(minnow) * 2.5,
+          "Nightmare lifts ordinary fish pressure");
+        R(UnhookMath.SpeciesFactor(sailfish, FishingMode.Nightmare) > UnhookMath.SpeciesFactor(sailfish) * 1.4,
+          "Nightmare scales high-rank fish too");
+        R(NightmareDifficulty.StaminaScale(nightP, minnow) == 2.6 && NightmareDifficulty.BandScale(nightP, minnow) == 0.58m &&
+          NightmareDifficulty.StaminaScale(nightP, sailfish) == 1.0 && NightmareDifficulty.BandScale(nightP, sailfish) == 1.0m &&
+          NightmareDifficulty.StaminaScale(hardP, minnow) == 1.0 && NightmareDifficulty.BandScale(hardP, minnow) == 1m,
+          "Nightmare ordinary-fish stamina/band modifiers");
+        var hardBand = BandResolver.Resolve(Scene.From(content.SiteAt("lake")), bamboo, minnow, minnow.Min, hardP);
+        var nightBand = BandResolver.Resolve(Scene.From(content.SiteAt("lake")), bamboo, minnow, minnow.Min, nightP);
+        R(nightBand.C - nightBand.B < hardBand.C - hardBand.B && nightBand.B > hardBand.B && nightBand.C < hardBand.C,
+          "Nightmare narrows common fish bands");
         R(UnhookMath.WeightFactor(sailfish, sailfish.Max) > UnhookMath.WeightFactor(sailfish, sailfish.Min), "Heavier fish higher weight factor");
         R(UnhookMath.RodFactor(bamboo) > UnhookMath.RodFactor(seaRod), "Better rod lowers rod factor");
 
@@ -129,7 +143,7 @@ internal static class ModeTests
         var nightPerfect = StartFight(FishingMode.Nightmare, seaRod, 0.15);
         R(nightPerfect.Hook == HookQuality.Perfect && nightPerfect.UnhookProgress == 0, "Perfect hook quality");
         var nightShallow = StartFight(FishingMode.Nightmare, seaRod, 0.85);
-        R(nightShallow.Hook == HookQuality.Shallow && nightShallow.UnhookProgress == 25, "Nightmare shallow hook starts at 25");
+        R(nightShallow.Hook == HookQuality.Shallow && nightShallow.UnhookProgress == 40, "Nightmare shallow hook starts at 40");
 
         // Nightmare + bamboo + deliberate sloppy control (hovering near left yellow/red without hitting <10 slack for 1.5s) triggers Unhooked.
         var sloppy = StartFight(FishingMode.Nightmare, bamboo, 0.85);
@@ -188,6 +202,6 @@ internal static class ModeTests
             $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
 
         VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
-        Console.WriteLine("PASS 0.7.2 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, reward multipliers and auto-mode gating");
+        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, reward multipliers and auto-mode gating");
     }
 }

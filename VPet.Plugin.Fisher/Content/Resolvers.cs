@@ -21,9 +21,10 @@ internal static class BandResolver
         decimal k = fish?.BandFactor ?? 1m;
         return Build(scene, rod, k);
     }
-    public static Bands Resolve(Scene scene, RodDef rod, FishDef fish, int grams)
+    public static Bands Resolve(Scene scene, RodDef rod, FishDef fish, int grams, FishingModeProfile? profile = null)
     {
         decimal k = fish == null ? 1m : (decimal)FishDifficulty.BandFactor(fish, grams);
+        if (profile is { } mode) k *= NightmareDifficulty.BandScale(mode, fish);
         return Build(scene, rod, k);
     }
     static Bands Build(Scene scene, RodDef rod, decimal k) =>

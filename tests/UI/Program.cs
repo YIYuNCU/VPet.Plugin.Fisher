@@ -92,9 +92,17 @@ class Program
     {
         Assert(window.PanelTitle.Text==StoryCatalog.PrologueTitle && Body<Image>().Count(i=>i.Source!=null)==2,"Prologue");
         await Shot("story-prologue",1100);
-        foreach (var line in StoryCatalog.PrologueLines)
+        var prologue = StoryCatalog.PrologueLines;
+        Assert(prologue.Length >= 2,"Prologue lines");
+        Assert(Body<TextBlock>().Any(t=>t.Text==prologue[0]),"Prologue first line");
+        Select("继续");
+        Assert(Body<TextBlock>().Any(t=>t.Text==prologue[1]),"Prologue second line");
+        Select("上一幕");
+        Assert(Body<TextBlock>().Any(t=>t.Text==prologue[0]),"Prologue previous line");
+        Select("继续");
+        for (int i=1;i<prologue.Length;i++)
         {
-            Assert(Body<TextBlock>().Any(t=>t.Text==line),"Story line");
+            Assert(Body<TextBlock>().Any(t=>t.Text==prologue[i]),"Story line "+i);
             Select("继续");
         }
         Assert(Body<Image>().Length==1 && Body<Image>()[0].Source!=null,"chapter illustration");
@@ -105,6 +113,17 @@ class Program
         Assert(labels.Count(t=>t=="未获得")==11 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
         Assert(!labels.Any(t=>t.Contains(StoryCatalog.Chapters[1].Title)),"Spoiler");
         await Shot("story-diary");
+        int seenCount=session.Journal.Story?.SeenEvents.Count??0;
+        int rewardCount=session.Journal.Story?.ClaimedRewards.Count??0;
+        var replay=Body<Button>().FirstOrDefault(b=>(b.Content as string)==StoryCatalog.PrologueTitle);
+        Assert(replay!=null,"Replay button");
+        Click(replay);
+        Assert(window.PanelTitle.Text==StoryCatalog.PrologueTitle && Body<Image>().Length==2,"Replay prologue");
+        Assert(Body<TextBlock>().Any(t=>t.Text==prologue[0]),"Replay first line");
+        Assert(Body<Button>().Any(b=>(b.Content as string)=="上一幕" && !b.IsEnabled),"Replay previous disabled");
+        Select("跳过对话");
+        Assert(window.PanelTitle.Text=="远游渔记","Back to diary after replay");
+        Assert((session.Journal.Story?.SeenEvents.Count??0)==seenCount && (session.Journal.Story?.ClaimedRewards.Count??0)==rewardCount,"Replay side effects");
         Click(window.ClosePanel);
         Click(window.BookButton);
         Assert(Body<TextBlock>().Count(t=>t.Text=="未发现")==10,"Book stage zero");

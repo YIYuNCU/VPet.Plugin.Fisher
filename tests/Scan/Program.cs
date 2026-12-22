@@ -6,8 +6,8 @@ using Mono.Cecil;
 var mod = new DirectoryInfo(args.Single());
 var dll = Path.Combine(mod.FullName,"plugin","VPet.Plugin.Fisher.dll");
 using var module = ModuleDefinition.ReadModule(dll);
-if (module.Assembly.Name.Version.ToString() != "0.7.2.0" || !File.Exists(Path.Combine(mod.FullName,"plugin","pack.schema.json")))
-    throw new InvalidDataException("Expected Fisher 0.7.2 with API 1 schema");
+if (module.Assembly.Name.Version.ToString() != "0.7.3.0" || !File.Exists(Path.Combine(mod.FullName,"plugin","pack.schema.json")))
+    throw new InvalidDataException("Expected Fisher 0.7.3 with API 1 schema");
 foreach (var resource in module.Resources) Console.WriteLine("Resource: " + resource.Name);
 var host = Assembly.Load("VPet-Simulator.Windows");
 var scanner = host.GetType("VPet_Simulator.Windows.WorkshopProbablyCheck", true);

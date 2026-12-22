@@ -49,6 +49,37 @@ public partial class FishingWindow
             foreach (string line in StoryCatalog.EpilogueLines) Body.Children.Add(Label(Tr(line)));
         }
         else Body.Children.Add(Card(Label(Join(Tr("未解锁"),Tr("暂无记录")))));
+        var seen = Journal.Story?.SeenEvents ?? new HashSet<string>();
+        var replay = new List<(string Id, string Label)>();
+        if (seen.Contains(StoryCatalog.PrologueEvent))
+            replay.Add((StoryCatalog.PrologueEvent, Tr(StoryCatalog.PrologueTitle)));
+        foreach (var chapter in StoryCatalog.Chapters)
+        {
+            if (seen.Contains(chapter.IntroEventId))
+                replay.Add((chapter.IntroEventId, Join(Tr(chapter.Title), Tr("开场"))));
+            if (seen.Contains(chapter.CompleteEventId))
+                replay.Add((chapter.CompleteEventId, Join(Tr(chapter.Title), Tr("完成"))));
+        }
+        if (seen.Contains(StoryCatalog.EpilogueEvent))
+            replay.Add((StoryCatalog.EpilogueEvent, Tr(StoryCatalog.EpilogueTitle)));
+        foreach (var item in StoryCatalog.Collectibles)
+        {
+            if (!seen.Contains(item.Id)) continue;
+            string kind = Tr(item.Kind switch { "keepsake"=>"信物", "postcard"=>"明信片", _=>"称号" });
+            replay.Add((item.Id, Join(Tr(item.Name), kind)));
+        }
+        if (replay.Count > 0)
+        {
+            Body.Children.Add(Label(Tr("复看剧情"),17,true));
+            var list = new WrapPanel();
+            foreach (var (id, label) in replay)
+            {
+                var button = ButtonFor(label, () => ReplayStory(id));
+                button.Margin = new Thickness(4);
+                list.Children.Add(button);
+            }
+            Body.Children.Add(list);
+        }
         Body.Children.Add(Label(Tr("旅途收集"),17,true));
         var items=new UniformGrid { Columns=3 };
         Body.Children.Add(items);
@@ -116,9 +147,25 @@ public partial class FishingWindow
 
 
     string storyId;
+    bool replayingStory;
+
+    void ReplayStory(string id)
+    {
+        if (panel != "Diary" || string.IsNullOrWhiteSpace(id)) return;
+        if (Journal.Story?.SeenEvents?.Contains(id) != true) return;
+        ShowStory(id, true);
+    }
+
     void EndStory(bool skipped)
     {
+        bool replay = replayingStory;
+        replayingStory = false;
         HidePanel();
+        if (replay)
+        {
+            ShowPanel("Diary");
+            return;
+        }
         if (session.MarkStoryEventSeen(storyId,skipped)) TryStory();
         else RefreshInfo();
     }
@@ -128,7 +175,13 @@ public partial class FishingWindow
         if (panel != null || held || round.State!=Phase.Ready || confirmation!=null || session.ReadOnly) return;
         var id = session.NextStoryEvent();
         if (string.IsNullOrEmpty(id) || id==storyId) return;
+        ShowStory(id, false);
+    }
+
+    void ShowStory(string id, bool replay)
+    {
         storyId=id;
+        replayingStory=replay;
         string title = "", npc = "";
         string anim = "card";
         var lines = new List<string>();
@@ -249,13 +302,26 @@ public partial class FishingWindow
         var dialogue=Label(lines.FirstOrDefault() ?? "",16);
         dialogue.Margin=new Thickness(10,16,10,12);
         Body.Children.Add(dialogue);
-        if (rewards.Count>0) Body.Children.Add(Card(Label(Join(Tr("获得奖励"),Join(rewards.ToArray())),14,true)));
-        var next=ButtonFor(Tr("继续"),()=>
+        if (!replay && rewards.Count>0) Body.Children.Add(Card(Label(Join(Tr("获得奖励"),Join(rewards.ToArray())),14,true)));
+        Button previous=null, next=null;
+        void ShowLine()
         {
-            if (++index<lines.Count) dialogue.Text=lines[index];
+            dialogue.Text = lines.Count == 0 ? "" : lines[Math.Clamp(index, 0, lines.Count - 1)];
+            if (previous != null) previous.IsEnabled = index > 0;
+        }
+        previous=ButtonFor(Tr("上一幕"),()=>
+        {
+            if (index <= 0) return;
+            index--;
+            ShowLine();
+        });
+        next=ButtonFor(Tr("继续"),()=>
+        {
+            if (++index<lines.Count) ShowLine();
             else EndStory(false);
         },true);
-        Body.Children.Add(Row(ButtonFor(Tr("跳过对话"),()=>EndStory(true)),next));
+        ShowLine();
+        Body.Children.Add(Row(previous,ButtonFor(Tr("跳过对话"),()=>EndStory(true)),next));
         next.Focus();
     }
 }

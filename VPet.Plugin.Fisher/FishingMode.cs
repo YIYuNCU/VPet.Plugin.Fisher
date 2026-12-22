@@ -83,10 +83,10 @@ internal readonly record struct FishingModeProfile(
                 AllowsAutoFishing: false),
             FishingMode.Nightmare => new(
                 FishingMode.Nightmare,
-                WaitMin: 15, WaitMax: 45,
-                UnhookBase: 26, RecoverRate: 6,
-                MaxNibbles: int.MaxValue, DirectBiteChance: 0.12, NibbleLambda: 0.15,
-                ShallowPenalty: 25,
+                WaitMin: 20, WaitMax: 60,
+                UnhookBase: 40, RecoverRate: 3,
+                MaxNibbles: int.MaxValue, DirectBiteChance: 0.08, NibbleLambda: 0.20,
+                ShallowPenalty: 40,
                 CoinMultiplier: 1.25m, XpMultiplier: 1.30,
                 AllowsAutoFishing: false),
             FishingMode.Custom => BuildCustom(cfg),
@@ -108,6 +108,21 @@ internal readonly record struct FishingModeProfile(
             CoinMultiplier: 1.00m, XpMultiplier: 1.00,
             AllowsAutoFishing: false);
     }
+}
+
+internal static class NightmareDifficulty
+{
+    static int Rank(FishDef fish) => Math.Clamp(fish?.Rank ?? 0, 0, 5);
+
+    public static decimal BandScale(FishingModeProfile profile, FishDef fish) =>
+        profile.Mode != FishingMode.Nightmare || fish == null
+            ? 1m
+            : Rank(fish) switch { 0 => 0.58m, 1 => 0.66m, 2 => 0.76m, 3 => 0.85m, 4 => 0.92m, _ => 1.00m };
+
+    public static double StaminaScale(FishingModeProfile profile, FishDef fish) =>
+        profile.Mode != FishingMode.Nightmare || fish == null
+            ? 1.0
+            : Rank(fish) switch { 0 => 2.6, 1 => 2.3, 2 => 1.9, 3 => 1.55, 4 => 1.25, _ => 1.0 };
 }
 
 internal static class UnhookMath
@@ -140,7 +155,7 @@ internal static class UnhookMath
         return 1.40 + 1.20 * Math.Clamp(highD, 0, 1);
     }
 
-    public static double SpeciesFactor(FishDef fish)
+    public static double SpeciesFactor(FishDef fish, FishingMode mode = FishingMode.Story)
     {
         if (fish == null) return 1.0;
         double beh = fish.Behavior switch
@@ -155,7 +170,14 @@ internal static class UnhookMath
             FishBehavior.King => 0.30,
             _ => 0.05
         };
-        return 0.75 + 0.13 * Math.Clamp(fish.Rank, 0, 5) + beh;
+        double factor = 0.75 + 0.13 * Math.Clamp(fish.Rank, 0, 5) + beh;
+        if (mode == FishingMode.Nightmare)
+        {
+            // Nightmare raises the baseline for every fish and lifts the low-rank floor,
+            // so ordinary fish are no longer trivial compared with rare or king fish.
+            factor = Math.Max(factor, 1.25) * 1.50;
+        }
+        return factor;
     }
 
     public static double WeightFactor(FishDef fish, int grams)
@@ -183,7 +205,7 @@ internal static class UnhookMath
         double hookResist = hook == HookQuality.Perfect && elapsed <= PerfectBuffSeconds
             ? PerfectBuffMultiplier
             : 1.0;
-        return profile.UnhookBase * kt * SpeciesFactor(fish) * WeightFactor(fish, grams) * RodFactor(rod) * hookResist;
+        return profile.UnhookBase * kt * SpeciesFactor(fish, profile.Mode) * WeightFactor(fish, grams) * RodFactor(rod) * hookResist;
     }
 }
 
