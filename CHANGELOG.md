@@ -1,5 +1,15 @@
 # Fisher 开发记录
 
+## 0.7.3 · 剧情复看与噩梦强化（2026-12-22，本地实现并完成自动化验证，未部署、未打标签、未推送）
+
+- 版本与配置：工程版本升级至 `0.7.3`、清单 `ver#703`、DLL `0.7.3.0`；存档维持 `Version=2, Revision=3`，无存档迁移。
+- 剧情复看：日记新增「复看剧情」区，只列出 `SeenEvents` 中已看过的序幕、章节开场/完结、尾声与收集品事件；复看以 `replay: true` 走独立播放路径，不调用 `MarkStoryEventSeen` / `Evaluate`、不重复发奖、不显示奖励卡片，结束/跳过后返回日记。
+- 回到上一幕：剧情对话新增「上一幕」按钮，首幕禁用，随后续幕可回退并再次「继续」，首次播放与复看共用同一套行索引逻辑。
+- 噩梦难度：候鱼 20–60 s、脱钩基础值 40、绿区回落 3/s、浅钩初值 40、直咬 0.08、试探强度 0.20；新增 `NightmareDifficulty`，噩梦模式下鱼种脱钩系数 `max(base, 1.25) × 1.50`（普通白条鱼 0.75→1.875），并按稀有度收窄色带（Rank0–5 `0.58/0.66/0.76/0.85/0.92/1.00`）、提高体力（`2.6/2.3/1.9/1.55/1.25/1.00`）；奖励倍率与禁止自动钓鱼不变。
+- 四语与版本：四语 `.lps` 新增「复看剧情」「上一幕」「开场」键至各 **533 键** 对齐；`package.py`、`Scan` 与 `info.lps` 同步 `0.7.3` / `ver#703`。详见 [0.7.3 验收记录](docs/0.7.3/RESULTS.md)。
+- 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项、`docs/0.3.2/check.py`、四语 533 键逐键对齐、`Simulation`/`Check`/`Scan` 编译通过；`Check.exe --story-only`、`--story-gallery`、`--interaction-only` 全部 PASS；`tools/package.py` 产出 `artifacts/build/Fisher-local-WPF.zip`（119 文件，80,135,454 字节，扫描 1/1 DLL 无阻止项，DLL `0.7.3+f274d43a15ddc569c7c0bbd2bc9ad04d13ffc582`，SHA-256 `b93f8fd3d272d18925efcb2cd5587a1ab281e24ecb0cbc447b890cf843e4c904`）。
+- 状态：未部署 Steam VPet（线上仍为 0.7.2 设置热修 `bebb828`），未打标签或推送；真实宿主人工复看/上一幕手感与噩梦实战难度待人工验收。回退可直接回退源码至 `8cd713e` 重新构建，存档无需迁移。
+
 ## 0.7.2 · 纯 WPF 钓场（2026-12-20，本地实现并部署到 Steam VPet 内部试玩）
 
 - 2026-12-22 修复并部署设置面板启动崩溃：`winSetting.InitializeComponent` 加载自定义候鱼时间滑块时，`Slider` 最小值强制转换提前触发 `CustomParam_Changed`，此时 `SlCustomWaitMax` 尚未赋值导致 `NullReferenceException`。现于 XAML 加载及 `InitSettings` 期间保持 `loadingSettings = true` 阻止早期保存，并在 `CustomParam_Changed` 中对两个滑块字段判空；不改版本、存档与规则。Release Rebuild 0 警告 0 错误、Smoke 全项、`docs/0.3.2/check.py` 与临时 WPF 探针构造/关闭 `winSetting` 均通过。随后以 `bebb828` 重新打包（`Fisher-local-WPF.zip` 119 文件，80,134,496 字节，SHA-256 `ee3d5b319d571c181ae06c4e332873edd10d3e6b1e5a3359ea3b797d1f34bbdc`，DLL `0.7.2+bebb828`），原 Steam 模组备份至 `artifacts/backup/Fisher-0.7.2-steam-mod-before-settings-hotfix-20261222-125249` 后干净部署至 Steam VPet `mod/1350_桌宠钓鱼日记`（119/119 文件逐项 SHA-256 一致，`ModData/Fisher` 未触碰），已启动 Steam VPet（PID 11028，`Responding=True`）；未做真实宿主内人工设置面板点击验收。已推送 `master` 与标签 `v0.7.2-settings-hotfix` 至远端。详见 [WPF.md](docs/0.7.2/WPF.md)。
