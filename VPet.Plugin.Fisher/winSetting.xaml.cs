@@ -13,7 +13,7 @@ namespace VPet.Plugin.Fisher
     {
         private readonly FisherPlugin plugin;
         private MediaPlayer previewPlayer;
-        private bool loadingSettings;
+        private bool loadingSettings = true; // XAML 加载期间滑块等控件的早期事件不应保存设置
         public winSetting(FisherPlugin p)
         {
             plugin = p;
@@ -173,7 +173,7 @@ namespace VPet.Plugin.Fisher
         }
         private void CustomParam_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
-            if (loadingSettings) return;
+            if (loadingSettings || SlCustomWaitMin == null || SlCustomWaitMax == null) return;
             loadingSettings = true;
             if (ReferenceEquals(sender, SlCustomWaitMin) && SlCustomWaitMin.Value > SlCustomWaitMax.Value)
                 SlCustomWaitMax.Value = SlCustomWaitMin.Value;
