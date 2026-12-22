@@ -1,6 +1,6 @@
 # Fisher 开发记录
 
-## 0.9.0 · 公开测试 / 发布候选：终局收集与三鱼王展示插画（2026-12-23，本地实现、自动化验证与候选 ZIP 打包；未部署 Steam VPet、未打标签、未推送）
+## 0.9.0 · 公开测试 / 发布候选：终局收集与三鱼王展示插画（2026-12-23，本地实现、自动化验证、候选 ZIP 打包并部署 Steam VPet PID 49944；未打标签、未推送）
 
 - 版本与存档：工程版本 `0.9.0`、清单 `ver#900`、DLL `0.9.0.0`；存档维持 `Version=2, Revision=4`，无新增字段、无迁移。
 - **终局收集**：日记面板新增「终局收集」区，显示「首卷原生鱼 {0}/30 · 三鱼王 {1}/3」进度与「三鱼王拓印」插画槽；按历史图鉴解锁 09/19/29 三鱼王展示插画，未记录仅显示「未记录」占位、不泄露鱼名/不剧透；新增终局收集称号「远游执笔人」（`title:vol1_complete`），集齐首卷 30 种原生鱼并完成隐藏尾声「旧船票的背面」后由 `StoryEngine.Evaluate` 幂等发放（一次性待播通知，不重复发奖、不发渔币），写入现有 `Story.Collectibles`/`ClaimedRewards`；收集品总数 13→14。
@@ -9,7 +9,8 @@
 - **版本/打包**：`VPet.Plugin.Fisher.csproj` 版本 `0.9.0`、`GameAssets` 加入 `Art\Endgame\*.png`；`tools/package.py` 白名单与 `tests/Scan/Program.cs` 同步 `ver#900` / `0.9.0.0`；候选包 123 文件（120→123）。
 - **测试**：Smoke 新增终局称号门控/一次性通知/重复稳定/缺一不可/旧档防御性发放断言，`EconomyTests` 收集品 14 项与映射断言；UI `--story-only` 新增日记终局锁定态（0/30、0/3、3 个未记录）、全收集后 3 张插画与「远游执笔人」断言及 `story-endgame.png` 截图。
 - **验证（最终候选构建 `a0027f0`）**：Release Rebuild 0 警告 0 错误；Smoke 全部 PASS；`docs/0.3.2/check.py` PASS；Simulation 重跑 164 行仅生成日期行不同、数值零漂移；`Simulation`/`Scan`/`Check` 编译 0/0；真实 WPF `Check.exe` 默认两轮（`20 reopens, peers=0, alive=0` 两次）、`--story-only`、`--story-gallery`（11 events / 13 frames）、`--interaction-only`、`--auto`、`--hold-peers`（`peers=40, alive=0`）、`--perf`（DPI=2、CPU=38.4%、WS=168.2 MiB、private=161.6 MiB、无 WebView）全部 EXIT=0 PASS；`tools/package.py` 生成 `artifacts/build/Fisher-local-WPF.zip` **123 文件**，85,835,222 字节，1/1 DLL 扫描无阻止项，DLL `0.9.0+a0027f0f30273b20f1bc018f8135e16399672a9e`（SHA-256 `c0d5d3dc57e42f3433e9e60cb0e31f752d9bec2274671f9935b77b3f87f2cfbe`），ZIP SHA-256 `d048b64cbe386ea9a984c43745188953fae8453c04bbc1c41dae7c824d37985d`，候选归档 `artifacts/releases/Fisher-0.9.0-a0027f0-WPF.zip`。
-- **未做/待办**：两小时自动回归按负责人 2026-12-23 指示不做；未部署 Steam VPet、未打标签/推送/上架；真实宿主人工验收、高 DPI/物理多屏视觉待负责人执行；详见 [0.9.0 验收记录](docs/0.9.0/RESULTS.md)。
+- **部署（2026-12-23）**：备份原 120 文件 0.8.0 模组至 `artifacts/backup/Fisher-0.8.0-steam-mod-before-0.9.0-20261223-005010`（逐项 SHA-256 一致），停止原 VPet PID 18352，清空 `mod/1350_桌宠钓鱼日记` 并从候选 ZIP 完整解压（123/123 文件逐项 SHA-256 一致、0 差异，DLL `0.9.0+a0027f0…`、清单 `ver#900`，`ModData/Fisher` 288 文件部署前后一致未手动触碰），重启 VPet PID **49944**、`Responding=True`，启动后部署目录仍 123/123 与 ZIP 一致。
+- **未做/待办**：两小时自动回归按负责人 2026-12-23 指示不做；未打标签/推送/上架；真实宿主人工验收、高 DPI/物理多屏视觉待负责人执行；详见 [0.9.0 验收记录](docs/0.9.0/RESULTS.md)。
 
 ## 0.8.0 · 每日订单与委托（2026-12-22，本地实现、自动化验证、人工验收并部署 Steam VPet，已打 `v0.8.0` 标签并推送）
 
