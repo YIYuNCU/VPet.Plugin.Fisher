@@ -161,7 +161,9 @@ internal sealed class ContentSnapshot
             {
                 double rate = f.Rank == 5
                     ? (rule.PreferredBait == bait ? 1.3 : 0)
-                    : (bait == Bread ? 1.0 : (rule.PreferredBait == bait ? 1.3 : 0));
+                    : (bait == Bread
+                        ? (BuiltinRules.BreadAllowed(f.Index) ? 1.0 : 0)
+                        : (rule.PreferredBait == bait ? 1.3 : 0));
                 rates[bait] = rate;
             }
             fish.Add(new("core:"+f.Id, new(f.Name), $"Fish/{f.Id}.png", [f.SiteId], f.Rank, 1, f.Min, f.Max, rule.Energy,

@@ -287,6 +287,22 @@ internal static class EconomyTests
             customAuto is { Origin: FishOrigin.Custom, Grams: 1500 } &&
             customSvc.Journal.Codex.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0,
             "Custom auto catch skips story and codex");
+
+        // Rod stress: bamboo rod takes extra durability loss on a heavy creek fish.
+        Fresh(root, "rod-stress", out folder);
+        Seed(folder, new Journal
+        {
+            Rods = [new(ContentSnapshot.Bamboo, 60)],
+            BaitUses = new() { [ContentSnapshot.Bread] = 30 }
+        });
+        var stressSvc = new SettlementService(() => content, () => false);
+        var stressRound = Guid.NewGuid();
+        var creekHeavy = content.Fish.First(f => f.SaveId == "17");
+        R(stressSvc.BeginManualRound(stressRound, ContentSnapshot.Bamboo, ContentSnapshot.Bread, false) &&
+            stressSvc.OnManualBite(stressRound, creekHeavy, "creek", FishingMode.Story, creekHeavy.Max),
+            "Rod stress bite");
+        R(stressSvc.Journal.Rods[0].Durability == 56,
+            $"Bamboo should take extra stress wear, durability={stressSvc.Journal.Rods[0].Durability}");
         Console.WriteLine("PASS manual/auto phase accounting, idempotency, early retrieve, free bread, round preview and encounter weight");
     }
 

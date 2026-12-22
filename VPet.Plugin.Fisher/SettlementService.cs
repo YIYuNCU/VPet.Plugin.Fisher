@@ -286,18 +286,24 @@ internal sealed class SettlementService
         }, false);
     }
 
-    public bool OnManualBite(Guid roundId, FishDef target, string siteId = null, FishingMode mode = FishingMode.Story)
+    public bool OnManualBite(Guid roundId, FishDef target, string siteId = null, FishingMode mode = FishingMode.Story,
+        int? grams = null)
     {
         if (Journal?.ActiveRound == null || Journal.ActiveRound.RoundId != roundId || Journal.ActiveRound.PityApplied)
             return true;
         return Change(j =>
         {
             if (j.ActiveRound == null || j.ActiveRound.RoundId != roundId || j.ActiveRound.PityApplied) return true;
-            int rod = EnsureRod(j, content?.Invoke(), j.ActiveRound.RodId);
+            var data = content?.Invoke();
+            int rod = EnsureRod(j, data, j.ActiveRound.RodId);
             if (rod >= 0)
             {
                 int extra = Math.Max(0, target.Wear - 1);
-                SetRod(j, rod, j.Rods[rod].Durability - extra);
+                var rodDef = data?.Rods.FirstOrDefault(r => r.Id == j.ActiveRound.RodId);
+                string site = siteId ?? target.Sites.FirstOrDefault() ?? "";
+                int stress = RodStress.ExtraWear(rodDef, target, grams ?? (target.Min + target.Max) / 2,
+                    data?.SiteAt(site));
+                SetRod(j, rod, j.Rods[rod].Durability - extra - stress);
             }
             j.ActiveRound = j.ActiveRound with
             {
@@ -384,6 +390,9 @@ internal sealed class SettlementService
                     FishLocation.FishBag, false, price, siteId ?? "");
                 item = item with { Locked = JournalRules.DefaultLocked(target.Rank, item, first, record) };
                 j.Inventory.Add(item);
+                int stress = RodStress.ExtraWear(data?.Rods.FirstOrDefault(r => r.Id == rodId), target, caughtGrams,
+                    data?.SiteAt(siteId ?? target.Sites.FirstOrDefault() ?? ""));
+                if (stress > 0) SetRod(j, rod, j.Rods[rod].Durability - stress);
                 if (!sandbox)
                 {
                     StoryEngine.RecordCatch(j, target, caughtGrams, shiny, caughtAt, siteId ?? "",

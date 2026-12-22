@@ -80,6 +80,16 @@ internal static class BuiltinRules
 
     public static FishRule Rule(int index) => Fish[index];
     public static FishRule Rule(string saveId) => Fish[Parse(saveId)];
+
+    // Volume bread eligibility (ordinary native fish): Vol1 100% (9/9), Vol2 5/9 (~50%), Vol3 2/9 (~25%).
+    // The other native fish are exclusive to their preferred non-bread bait; kings remain clue-bait only.
+    public static bool BreadAllowed(int index) => index switch
+    {
+        < 10 => index is >= 0 and <= 8,
+        < 20 => index is 10 or 11 or 12 or 13 or 15,
+        < 30 => index is 20 or 22,
+        _ => false
+    };
     public static bool TryParse(string saveId, out int index)
     {
         index = -1;
@@ -117,6 +127,25 @@ internal static class FishDifficulty
             (Pull(fish, grams) * scene.Pull - 5) / 2.0 +
             10 * (1 - BandFactor(fish, grams)) +
             3 * fish.Amplitude);
+    }
+}
+
+internal static class RodStress
+{
+    public const double BaseCapacity = 8.5;
+    public const double CapacityPerYellow = 0.8;
+
+    public static double Capacity(RodDef rod) =>
+        BaseCapacity + (Math.Clamp(rod?.YellowRight ?? 15, 10, 30) - 15) * CapacityPerYellow;
+
+    public static double Load(FishDef fish, int grams, SiteDef site) =>
+        fish == null ? 0 : FishDifficulty.Pull(fish, Math.Max(1, grams)) * (site?.PullFactor ?? 1.0);
+
+    public static int ExtraWear(RodDef rod, FishDef fish, int grams, SiteDef site)
+    {
+        double excess = Load(fish, grams, site) - Capacity(rod);
+        if (excess <= 0) return 0;
+        return Math.Min(6, (int)Math.Ceiling(excess / 2.0));
     }
 }
 

@@ -70,7 +70,9 @@ internal static class RulesTests
             {
                 double expected = fish.Rank == 5
                     ? (rule.PreferredBait == bait.Id ? 1.3 : 0)
-                    : (bait.Id == ContentSnapshot.Bread ? 1.0 : (rule.PreferredBait == bait.Id ? 1.3 : 0));
+                    : (bait.Id == ContentSnapshot.Bread
+                        ? (BuiltinRules.BreadAllowed(i) ? 1.0 : 0)
+                        : (rule.PreferredBait == bait.Id ? 1.3 : 0));
                 R(Near(BaitResolver.Rate(fish, bait), expected), $"Bait table {i}/{bait.Id}");
                 if (i == 0) R(Near(ContentSnapshot.Bread == bait.Id ? 1.0 : 0, expected), "Bait table mismatch");
             }
@@ -89,6 +91,27 @@ internal static class RulesTests
         }
         R(expectedBaitCounts.All(p => baitCounts[p.Key] == p.Value), "Preferred bait counts " +
             string.Join(",", baitCounts.Select(p => p.Key + "=" + p.Value)));
+
+        // Bread eligibility by volume: Vol1 100% (9/9 non-kings), Vol2 5/9 (~50%), Vol3 2/9 (~25%).
+        R(Enumerable.Range(0, 9).All(i => content.Fish[i].BaitRates[ContentSnapshot.Bread] == 1.0) &&
+            content.Fish[9].BaitRates[ContentSnapshot.Bread] == 0, "Lake bread eligibility 100%");
+        R(Enumerable.Range(10, 9).Count(i => content.Fish[i].BaitRates[ContentSnapshot.Bread] > 0) == 5 &&
+            content.Fish[19].BaitRates[ContentSnapshot.Bread] == 0, "Creek bread eligibility 50%");
+        R(Enumerable.Range(20, 9).Count(i => content.Fish[i].BaitRates[ContentSnapshot.Bread] > 0) == 2 &&
+            content.Fish[29].BaitRates[ContentSnapshot.Bread] == 0, "Coast bread eligibility 25%");
+        R(Enumerable.Range(0, 30).Where(i => i % 10 != 9 && !BuiltinRules.BreadAllowed(i))
+            .All(i => content.Fish[i].BaitRates[ContentSnapshot.Bread] == 0 &&
+                content.Fish[i].BaitRates[content.Fish[i].PreferredBait] == 1.3),
+            "Non-bread fish are exclusive to their preferred bait");
+        var bambooRod = content.Rods[0];
+        var seabreezeRod = content.Rods[^1];
+        var creekSite = content.SiteAt("creek");
+        var creekHeavy = content.Fish[17];
+        R(RodStress.ExtraWear(bambooRod, content.Fish[0], content.Fish[0].Max, content.SiteAt("lake")) == 0 &&
+            RodStress.ExtraWear(bambooRod, creekHeavy, creekHeavy.Max, creekSite) > 0 &&
+            RodStress.ExtraWear(bambooRod, content.Fish[24], content.Fish[24].Max, content.SiteAt("coast")) > 0 &&
+            RodStress.ExtraWear(seabreezeRod, creekHeavy, creekHeavy.Max, creekSite) == 0,
+            "Rod stress gradient punishes low-tier rods in later volumes");
 
         // Individual weight scales built-in difficulty from 0.90 (min) to 1.10 (max).
         var weighted = content.Fish.First(f => f.SaveId == "03");

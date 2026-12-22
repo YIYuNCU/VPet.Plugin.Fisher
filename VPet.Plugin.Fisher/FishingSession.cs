@@ -164,7 +164,7 @@ internal sealed class FishingSession
     public void OnManualBite()
     {
         if (Running || Manual.State != Phase.Bite || Manual.Target == null) return;
-        settlement.OnManualBite(Manual.Id, Manual.Target, SiteId, Manual.Mode);
+        settlement.OnManualBite(Manual.Id, Manual.Target, SiteId, Manual.Mode, Manual.Grams);
     }
 
     public void OnManualBroken()

@@ -24,7 +24,7 @@ internal static class SessionTests
         var pet=new PetStatus(new object(),"");
         ModStorage.Save(new Journal
         {
-            Experience = 410, Rods = [new(ContentSnapshot.Bamboo, 60)],
+            Experience = 410, Rods = [new(ContentSnapshot.Bamboo, 360)],
             AutoDeviceDurability = 120, BaitUses = new()
         });
         var s=new FishingSession(store,()=>pet,new Fixed(),()=>time,()=>true);

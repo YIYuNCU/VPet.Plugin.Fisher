@@ -228,6 +228,16 @@ public partial class FishingWindow
                     if (entry?.Encountered==true)
                         box.Children.Add(Label(Tr("已遭遇")+" "+new string('★',Math.Max(1,fish.Star)),12));
                 }
+                if (fish.Builtin && fish.BaitRates.TryGetValue(ContentSnapshot.Bread, out var breadRate) && breadRate <= 0)
+                {
+                    if (entry?.Count > 0 || entry?.Encountered == true)
+                    {
+                        var preferred = Data.Baits.FirstOrDefault(b => b.Id == fish.PreferredBait);
+                        if (preferred != null)
+                            box.Children.Add(Label(Format("面包屑无法引它开口，只对{0}感兴趣。", Text(preferred.Name)),12));
+                    }
+                    else box.Children.Add(Label(Tr("传闻它对面包屑不屑一顾，或许只肯吃别的饵料。"),12));
+                }
                 if (entry?.Encountered==true || entry?.Count>0) box.Children.Add(Label(Join(Tr("钓法提示"),Tr(guide.Hint)),12));
             }
             foreach (var missing in Journal.Codex.Where(c=>c.Count>0 && !Data.Fish.Any(f=>f.SaveId==c.SpeciesId)))
