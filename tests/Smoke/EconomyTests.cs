@@ -237,6 +237,56 @@ internal static class EconomyTests
         R(wa && weightedAuto != null && weightedAuto.Grams == chosenGrams &&
             weightedAuto.PriceAtCatch == Economy.Price(weighted, chosenGrams, false, FishOrigin.Automatic),
             "Automatic commit keeps encounter weight");
+
+        // Bread refill opens below 15 remaining instead of only at zero.
+        Fresh(root, "bread-threshold", out folder);
+        Seed(folder, new Journal { BaitUses = new() { [ContentSnapshot.Bread] = ContentSnapshot.BreadRefillThreshold } });
+        var breadSvc = new SettlementService(() => content, () => false);
+        long breadSeq = breadSvc.Journal.Sequence;
+        R(!breadSvc.ClaimBread().Ok && breadSvc.Journal.Sequence == breadSeq &&
+            breadSvc.Journal.BaitUses[ContentSnapshot.Bread] == ContentSnapshot.BreadRefillThreshold,
+            "Bread refill stays locked at 15");
+        ModStorage.Update(j => { j.BaitUses[ContentSnapshot.Bread] = ContentSnapshot.BreadRefillThreshold - 1; return true; });
+        breadSvc.Reload();
+        var breadClaim = breadSvc.ClaimBread();
+        R(breadClaim.Ok && breadClaim.Amount == 30 && breadSvc.Journal.BaitUses[ContentSnapshot.Bread] == 30,
+            "Bread refill opens below 15");
+
+        // Custom mode catches stay in the bag but do not unlock codex/story progress.
+        Fresh(root, "custom-sandbox", out folder);
+        Seed(folder, new Journal
+        {
+            Rods = [new(ContentSnapshot.Bamboo, 60)],
+            AutoDeviceDurability = 120,
+            BaitUses = new() { [ContentSnapshot.Bread] = 30 }
+        });
+        var customSvc = new SettlementService(() => content, () => false);
+        var customDef = content.Fish.First(f => f.SaveId == "03");
+        var customRound = Guid.NewGuid();
+        R(customSvc.BeginManualRound(customRound, ContentSnapshot.Bamboo, ContentSnapshot.Bread, false) &&
+            customSvc.OnManualBite(customRound, customDef, "lake", FishingMode.Custom) &&
+            customSvc.Journal.Codex.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0,
+            "Custom bite does not record encounter");
+        customSvc.ClearActiveRound();
+        var customId = Guid.NewGuid();
+        var customFish = customSvc.Commit(customId, customDef, new FixedRandom(), FishOrigin.Manual, null, "lake",
+            null, false, FishingMode.Custom);
+        R(customFish != null && customFish.Origin == FishOrigin.Custom && customSvc.Journal.Inventory.Count == 1 &&
+            customSvc.Journal.Codex.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0 &&
+            customSvc.Journal.Story.CompletedChapters.Count == 0, "Custom catch skips story and codex");
+        var customReloaded = ModStorage.Load(content);
+        R(customReloaded.Inventory.Single().Origin == FishOrigin.Custom && customReloaded.Codex.Count == 0,
+            "Custom fish persists without codex entry");
+        var customSale = customSvc.Sell([customId], out _);
+        R(customSale.Ok && customSvc.Journal.Inventory.Count == 0 &&
+            customSvc.Journal.Story.SiteProgress.Count == 0 && customSvc.Journal.Story.CompletedChapters.Count == 0,
+            "Selling custom fish does not advance story");
+        var customAutoRound = Guid.NewGuid();
+        R(customSvc.CompleteAuto(customAutoRound, customDef, ContentSnapshot.Bamboo, ContentSnapshot.Bread,
+              new FixedRandom(), true, out var customAuto, 1500, "lake", false, FishingMode.Custom) &&
+            customAuto is { Origin: FishOrigin.Custom, Grams: 1500 } &&
+            customSvc.Journal.Codex.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0,
+            "Custom auto catch skips story and codex");
         Console.WriteLine("PASS manual/auto phase accounting, idempotency, early retrieve, free bread, round preview and encounter weight");
     }
 

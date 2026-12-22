@@ -184,7 +184,7 @@ internal static class ExtensionTests
     public static void StableSiteIds()
     {
         var local = new DateTime(2026, 12, 12, 17, 12, 0);
-        int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
+        int slot = (int)(local.Ticks / TimeSpan.FromHours(Waters.WeatherBlockHours).Ticks);
         int ExpectedWeather(int seed) => new Random(slot * 3 + seed).Next(100) switch
         {
             < 35 => 0, < 60 => 1, < 80 => 2, < 90 => 3, < 97 => 4, _ => 5
@@ -193,6 +193,19 @@ internal static class ExtensionTests
             Waters.At("creek", ContentSnapshot.Bread, local).Weather == ExpectedWeather(1) &&
             Waters.At("coast", ContentSnapshot.Bread, local).Weather == ExpectedWeather(2),
             "Built-in weather streams preserved");
+        var blockStart = new DateTime(2026, 12, 12, 15, 0, 0);
+        var blockEnd = new DateTime(2026, 12, 12, 17, 59, 59);
+        var nextBlock = new DateTime(2026, 12, 12, 18, 0, 0);
+        R(Waters.At("lake", ContentSnapshot.Bread, blockStart).Weather ==
+            Waters.At("lake", ContentSnapshot.Bread, blockEnd).Weather &&
+            Waters.At("lake", ContentSnapshot.Bread, blockStart).Slot ==
+            Waters.At("lake", ContentSnapshot.Bread, blockEnd).Slot &&
+            Waters.At("lake", ContentSnapshot.Bread, nextBlock).Slot !=
+            Waters.At("lake", ContentSnapshot.Bread, blockStart).Slot,
+            "Weather persists for a 3-hour block");
+        R(Waters.At("lake", ContentSnapshot.Bread, local, new WeatherOdds(0, 0, 0, 0, 0, 100)).Weather == 5 &&
+            Waters.At("lake", ContentSnapshot.Bread, local, new WeatherOdds(100, 0, 0, 0, 0, 0)).Weather == 0,
+            "Custom weather odds select deterministic weather");
 
         var normal = SiteOrderSnapshot(false);
         var reversed = SiteOrderSnapshot(true);

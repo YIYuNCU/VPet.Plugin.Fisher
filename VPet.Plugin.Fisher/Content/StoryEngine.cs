@@ -124,6 +124,10 @@ internal static class StoryEngine
     public static bool EpilogueCompleted(Journal journal) =>
         ChapterCompleted(journal, StoryCatalog.EpilogueEvent);
 
+    public static bool AutoFishingUnlocked(Journal journal) =>
+        StoryCatalog.Chapters.Length > 0 &&
+        StoryCatalog.Chapters.All(chapter => ChapterCompleted(journal, chapter.Id));
+
     static bool SpeciesDiscovered(Journal journal, string speciesId) =>
         journal?.Codex != null &&
         journal.Codex.Any(c => c != null && c.SpeciesId == speciesId && c.Count > 0);
@@ -154,7 +158,8 @@ internal static class StoryEngine
                 if (!lakeFish && string.IsNullOrEmpty(fish.CaughtSiteId) && fish.Origin != FishOrigin.Legacy)
                     lakeFish = IsBuiltinLakeSpecies(fish.SpeciesId);
                 if (!lakeFish) continue;
-                if (fish.Location == FishLocation.FishBag && fish.Origin != FishOrigin.Legacy && !fish.Locked)
+                if (fish.Location == FishLocation.FishBag && fish.Origin != FishOrigin.Legacy &&
+                    fish.Origin != FishOrigin.Custom && !fish.Locked)
                 {
                     sellable = true;
                     break;
@@ -228,7 +233,7 @@ internal static class StoryEngine
         if (journal == null || sold == null) return;
         foreach (var fish in sold)
         {
-            if (fish == null) continue;
+            if (fish == null || fish.Origin == FishOrigin.Custom) continue;
             string siteId = fish.CaughtSiteId;
             if (string.IsNullOrEmpty(siteId) && fish.Origin != FishOrigin.Legacy &&
                 BuiltinRules.TryParse(fish.SpeciesId, out var index))

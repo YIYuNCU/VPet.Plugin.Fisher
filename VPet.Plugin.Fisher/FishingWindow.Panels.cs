@@ -250,7 +250,7 @@ public partial class FishingWindow
             var option = new StackPanel();
             option.Children.Add(Label($"{Tr(ModeNames[(int)mode]+"模式")}    {p.WaitMin}–{p.WaitMax}s",16,true));
             option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase}",Tr("力度速度")+$" ×{p.BarSpeed:0.00}",Tr("试探上限")+" "+(p.MaxNibbles==int.MaxValue ? Tr("不限") : p.MaxNibbles.ToString()),
-                Tr(p.AllowsAutoFishing ? "允许自动钓鱼" : "禁止自动钓鱼"),p.CoinMultiplier>1 ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:F2} / ×{p.XpMultiplier:F2}" : ""),12));
+                Tr(p.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼"),p.CoinMultiplier>1 ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:F2} / ×{p.XpMultiplier:F2}" : ""),12));
             var button = ButtonFor(option,()=>
             {
                 if (mode == FishingMode.Custom)
@@ -278,14 +278,37 @@ public partial class FishingWindow
         if (risk.SelectedIndex<0) { risk.Items.Add(settings.CustomUnhookBase.ToString()); risk.SelectedIndex=4; }
         custom.Children.Add(Row(Label(Tr("最短候鱼时间（秒）")),min,Label(Tr("最长候鱼时间（秒）")),max));
         custom.Children.Add(Row(Label(Tr("自定义脱钩基础值")),risk));
+        string[] weatherNames = ["晴天","多云","小雨","大雨","大雾","特殊天气"];
+        int[] weatherValues = [settings.WeatherSunny,settings.WeatherCloudy,settings.WeatherLightRain,
+            settings.WeatherHeavyRain,settings.WeatherFog,settings.WeatherSpecial];
+        var weatherBoxes = new TextBox[weatherNames.Length];
+        var weatherRow = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < weatherNames.Length; i++)
+        {
+            weatherBoxes[i] = new TextBox { Text = weatherValues[i].ToString(), Width = 42, MaxLength = 3 };
+            weatherRow.Children.Add(Label(Tr(weatherNames[i])));
+            weatherRow.Children.Add(weatherBoxes[i]);
+        }
+        custom.Children.Add(Row(Label(Tr("天气概率")),weatherRow));
         custom.Children.Add(ButtonFor(Tr("应用自定义设置"),()=>
         {
             if (!int.TryParse(min.Text,out int a) || !int.TryParse(max.Text,out int b)) return;
-            var cfg = new FishingModeConfig(FishingMode.Custom,a,b,risk.SelectedIndex==4 ? settings.CustomUnhookBase : values[risk.SelectedIndex]).Normalized();
+            int WeatherValue(int index) => int.TryParse(weatherBoxes[index].Text, out int v)
+                ? Math.Clamp(v, 0, 100) : weatherValues[index];
+            var odds = new WeatherOdds(WeatherValue(0),WeatherValue(1),WeatherValue(2),
+                WeatherValue(3),WeatherValue(4),WeatherValue(5));
+            var cfg = new FishingModeConfig(FishingMode.Custom,a,b,
+                risk.SelectedIndex==4 ? settings.CustomUnhookBase : values[risk.SelectedIndex],odds).Normalized();
             HidePanel();
             settings.CustomWaitMin=cfg.CustomWaitMin;
             settings.CustomWaitMax=cfg.CustomWaitMax;
             settings.CustomUnhookBase=cfg.CustomUnhookBase;
+            settings.WeatherSunny=cfg.Weather.Sunny;
+            settings.WeatherCloudy=cfg.Weather.Cloudy;
+            settings.WeatherLightRain=cfg.Weather.LightRain;
+            settings.WeatherHeavyRain=cfg.Weather.HeavyRain;
+            settings.WeatherFog=cfg.Weather.Fog;
+            settings.WeatherSpecial=cfg.Weather.Special;
             settings.FishingMode=cfg.Mode;
             NotifySettingsChanged();
         },true));
@@ -315,6 +338,8 @@ public partial class FishingWindow
         bool available=session.Available && !session.Full && !session.ReadOnly;
         if (!available || settings.KeepAutoOnWindowClose)
             Body.Children.Add(Label(Tr(!owned ? "未获得：完成湖畔第一章后发放。" :
+                !session.ModeAllowsAutoFishing ? "当前钓鱼模式不支持自动钓鱼" :
+                !session.AutoFishingUnlocked ? "完成三章剧情后解锁自动钓鱼" :
                 available ? "关闭钓场后继续" : "无法读取桌宠状态")));
         var begin = ButtonFor(Tr("开始钓鱼"),()=>
         {
@@ -427,7 +452,7 @@ public partial class FishingWindow
             var meta=new StackPanel();
             meta.Children.Add(Label(def==null ? Join(Tr("未安装的鱼种"),fish.SpeciesId) : Text(def.Name),14,true));
             meta.Children.Add(Label(Join($"{fish.Grams} g",def==null ? "" : Tr(Ranks[def.Rank]),fish.Shiny ? Tr("闪光") : "",
-                Tr(fish.Origin switch {FishOrigin.Legacy=>"旧档",FishOrigin.Automatic=>"自动",_=>"手动"})),12));
+                Tr(fish.Origin switch {FishOrigin.Legacy=>"旧档",FishOrigin.Automatic=>"自动",FishOrigin.Custom=>"自定义",_=>"手动"})),12));
             meta.Children.Add(Label(Sellable(fish) ? $"{Tr("售价")} {fish.PriceAtCatch}" : Tr(fish.Origin==FishOrigin.Legacy ? "旧档不可出售" : "不可出售"),12));
             row.Children.Add(meta);
             grid.Children.Add(Card(row));
@@ -487,8 +512,13 @@ public partial class FishingWindow
             string detail=Join(Format("余量 {0}",uses),Format("每份 {0} 次",bait.UsesPerPortion));
             string added=Format("新增 {0} 次",bait.UsesPerPortion);
             if (bait.FreeRefill)
-                Item(name,bait.Icon,detail,Tr(uses>0 ? "余量未用尽" : "免费领取"),0,uses>0 ? null :
-                    ()=>Confirm("确认领取",Join(name,added),()=>session.ClaimFreeBait(bait.Id),"领取成功",true));
+            {
+                int threshold = bait.Id == ContentSnapshot.Bread ? ContentSnapshot.BreadRefillThreshold : 1;
+                detail = Join(detail, Format("低于 {0} 份可领取", threshold));
+                bool available = uses < threshold;
+                Item(name, bait.Icon, detail, Tr(available ? "免费领取" : "余量未用尽"), 0, available ?
+                    ()=>Confirm("确认领取",Join(name,added),()=>session.ClaimFreeBait(bait.Id),"领取成功",true) : null);
+            }
             else Item(name,bait.Icon,detail,Tr("购买"),bait.Price,
                 ()=>Confirm("确认购买",Join(name,Format("价格 {0}",bait.Price),added,Format("购买后余量 {0} 次",uses+bait.UsesPerPortion)),
                     ()=>session.BuyBait(bait.Id),"购买成功"));

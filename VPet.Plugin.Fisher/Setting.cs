@@ -50,13 +50,20 @@ namespace VPet.Plugin.Fisher
             get => System.Math.Clamp(GetInt("CustomUnhookBase", 8), FishingModeConfig.MinAllowedUnhookBase, FishingModeConfig.MaxAllowedUnhookBase);
             set => SetInt("CustomUnhookBase", System.Math.Clamp(value, FishingModeConfig.MinAllowedUnhookBase, FishingModeConfig.MaxAllowedUnhookBase));
         }
+        public int WeatherSunny { get => System.Math.Clamp(GetInt("WeatherSunny", 35), 0, 100); set => SetInt("WeatherSunny", System.Math.Clamp(value, 0, 100)); }
+        public int WeatherCloudy { get => System.Math.Clamp(GetInt("WeatherCloudy", 25), 0, 100); set => SetInt("WeatherCloudy", System.Math.Clamp(value, 0, 100)); }
+        public int WeatherLightRain { get => System.Math.Clamp(GetInt("WeatherLightRain", 20), 0, 100); set => SetInt("WeatherLightRain", System.Math.Clamp(value, 0, 100)); }
+        public int WeatherHeavyRain { get => System.Math.Clamp(GetInt("WeatherHeavyRain", 10), 0, 100); set => SetInt("WeatherHeavyRain", System.Math.Clamp(value, 0, 100)); }
+        public int WeatherFog { get => System.Math.Clamp(GetInt("WeatherFog", 7), 0, 100); set => SetInt("WeatherFog", System.Math.Clamp(value, 0, 100)); }
+        public int WeatherSpecial { get => System.Math.Clamp(GetInt("WeatherSpecial", 3), 0, 100); set => SetInt("WeatherSpecial", System.Math.Clamp(value, 0, 100)); }
+        internal WeatherOdds Weather => new(WeatherSunny, WeatherCloudy, WeatherLightRain, WeatherHeavyRain, WeatherFog, WeatherSpecial);
         public bool SoundEnabled { get => DefaultTrue("SoundEnabled"); set => SetBool("SoundEnabled", value); }
         public int SoundVolume
         {
             get => System.Math.Clamp(Contains("SoundVolume") ? GetInt("SoundVolume", 70) : 70, 0, 100);
             set => SetInt("SoundVolume", System.Math.Clamp(value, 0, 100));
         }
-        internal FishingModeConfig ModeConfig() => new FishingModeConfig(FishingMode, CustomWaitMin, CustomWaitMax, CustomUnhookBase).Normalized();
+        internal FishingModeConfig ModeConfig() => new FishingModeConfig(FishingMode, CustomWaitMin, CustomWaitMax, CustomUnhookBase, Weather).Normalized();
         public string DisabledPacks { get => GetString("DisabledPacks", ""); set => SetString("DisabledPacks",value); }
         public string PreferredAction(string pet) => GetString(ActionKey(pet), "");
         public void PreferAction(string pet,string id) => SetString(ActionKey(pet),id);

@@ -70,6 +70,12 @@ namespace VPet.Plugin.Fisher
                 ?? CbCustomUnhook.Items[1];
             SlCustomWaitMin.Value = plugin.Set.CustomWaitMin;
             SlCustomWaitMax.Value = plugin.Set.CustomWaitMax;
+            SetWeather(SlWeatherSunny, LbWeatherSunny, plugin.Set.WeatherSunny);
+            SetWeather(SlWeatherCloudy, LbWeatherCloudy, plugin.Set.WeatherCloudy);
+            SetWeather(SlWeatherLightRain, LbWeatherLightRain, plugin.Set.WeatherLightRain);
+            SetWeather(SlWeatherHeavyRain, LbWeatherHeavyRain, plugin.Set.WeatherHeavyRain);
+            SetWeather(SlWeatherFog, LbWeatherFog, plugin.Set.WeatherFog);
+            SetWeather(SlWeatherSpecial, LbWeatherSpecial, plugin.Set.WeatherSpecial);
             CbDefaultDuration.Items.Clear();
             foreach (string value in new[] { "15", "30", "60", "0" })
                 CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : value, Tag = value });
@@ -95,6 +101,21 @@ namespace VPet.Plugin.Fisher
             loadingSettings = false;
         }
 
+        void SetWeather(Slider slider, TextBlock label, int value)
+        {
+            slider.Value = Math.Clamp(value, 0, 100);
+            label.Text = slider.Value + "%";
+        }
+        void UpdateWeatherLabels()
+        {
+            LbWeatherSunny.Text = SlWeatherSunny.Value + "%";
+            LbWeatherCloudy.Text = SlWeatherCloudy.Value + "%";
+            LbWeatherLightRain.Text = SlWeatherLightRain.Value + "%";
+            LbWeatherHeavyRain.Text = SlWeatherHeavyRain.Value + "%";
+            LbWeatherFog.Text = SlWeatherFog.Value + "%";
+            LbWeatherSpecial.Text = SlWeatherSpecial.Value + "%";
+        }
+
         void UpdateModeControls()
         {
             var cfg = plugin.Set.ModeConfig();
@@ -106,11 +127,14 @@ namespace VPet.Plugin.Fisher
             SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
             BtnTestSound.IsEnabled = plugin.Set.SoundEnabled && plugin.Set.SoundVolume > 0;
             string nibbles = profile.MaxNibbles == int.MaxValue ? "不限".Translate() : profile.MaxNibbles.ToString();
-            string autoText = profile.AllowsAutoFishing ? "允许自动钓鱼".Translate() : "禁止自动钓鱼".Translate();
+            string autoText = profile.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）".Translate() : "禁止自动钓鱼".Translate();
             string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
                 ? $" · {"渔币".Translate()} ×{profile.CoinMultiplier:0.##} · {"经验".Translate()} ×{profile.XpMultiplier:0.##}"
                 : "";
-            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"力度速度".Translate()} ×{profile.BarSpeed:0.00} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}";
+            string weather = profile.Mode == FishingMode.Custom
+                ? $" · {"天气概率".Translate()} {profile.Weather.Sunny}/{profile.Weather.Cloudy}/{profile.Weather.LightRain}/{profile.Weather.HeavyRain}/{profile.Weather.Fog}/{profile.Weather.Special}"
+                : "";
+            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"力度速度".Translate()} ×{profile.BarSpeed:0.00} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}{weather}";
         }
 
         void SaveSettings()
@@ -136,6 +160,12 @@ namespace VPet.Plugin.Fisher
             plugin.Set.CustomWaitMax = wmax;
             if (CbCustomUnhook.SelectedItem is ComboBoxItem unhookItem && unhookItem.Tag is int unhookVal)
                 plugin.Set.CustomUnhookBase = unhookVal;
+            plugin.Set.WeatherSunny = (int)Math.Round(SlWeatherSunny.Value);
+            plugin.Set.WeatherCloudy = (int)Math.Round(SlWeatherCloudy.Value);
+            plugin.Set.WeatherLightRain = (int)Math.Round(SlWeatherLightRain.Value);
+            plugin.Set.WeatherHeavyRain = (int)Math.Round(SlWeatherHeavyRain.Value);
+            plugin.Set.WeatherFog = (int)Math.Round(SlWeatherFog.Value);
+            plugin.Set.WeatherSpecial = (int)Math.Round(SlWeatherSpecial.Value);
             if (CbDefaultDuration.SelectedItem is ComboBoxItem item && item.Tag is string duration)
                 plugin.Set.Duration = duration;
             ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
@@ -183,6 +213,13 @@ namespace VPet.Plugin.Fisher
             SaveSettings();
         }
 
+        private void WeatherOdds_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (loadingSettings) return;
+            UpdateWeatherLabels();
+            SaveSettings();
+        }
+
         private void ResetSettings_Click(object sender, RoutedEventArgs e)
         {
             loadingSettings = true;
@@ -200,6 +237,12 @@ namespace VPet.Plugin.Fisher
             CbFishingMode.SelectedItem = CbFishingMode.Items[0];
             SlCustomWaitMin.Value = 8;
             SlCustomWaitMax.Value = 20;
+            SetWeather(SlWeatherSunny, LbWeatherSunny, 35);
+            SetWeather(SlWeatherCloudy, LbWeatherCloudy, 25);
+            SetWeather(SlWeatherLightRain, LbWeatherLightRain, 20);
+            SetWeather(SlWeatherHeavyRain, LbWeatherHeavyRain, 10);
+            SetWeather(SlWeatherFog, LbWeatherFog, 7);
+            SetWeather(SlWeatherSpecial, LbWeatherSpecial, 3);
             CbCustomUnhook.SelectedItem = CbCustomUnhook.Items[1];
             CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == "30")
                 ?? CbDefaultDuration.Items[1];

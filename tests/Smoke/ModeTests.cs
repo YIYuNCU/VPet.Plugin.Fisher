@@ -31,14 +31,26 @@ internal static class ModeTests
         var nightP = FishingModeProfile.For(FishingMode.Nightmare);
         var customCfg = new FishingModeConfig(FishingMode.Custom, 35, 12, 99).Normalized();
         var customP = customCfg.Profile;
+        var customOdds = new WeatherOdds(10, 20, 30, 0, 5, 35);
+        var customWeatherCfg = new FishingModeConfig(FishingMode.Custom, 8, 20, 8, customOdds).Normalized();
 
         R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing && storyP.BarSpeed == 0.90, "Story profile");
         R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing && easyP.BarSpeed == 1.00, "Easy profile");
-        R(hardP.WaitMin == 10 && hardP.WaitMax == 30 && hardP.UnhookBase == 16 && hardP.MaxNibbles == 10 && !hardP.AllowsAutoFishing && hardP.BarSpeed == 1.12, "Hard profile");
-        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 40 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing && nightP.BarSpeed == 1.35, "Nightmare profile");
-        R(nightP.RecoverRate == 3 && nightP.ShallowPenalty == 40 && nightP.DirectBiteChance == 0.08 && nightP.NibbleLambda == 0.20, "Nightmare 0.7.3 baseline");
+        R(hardP.WaitMin == 18 && hardP.WaitMax == 52 && hardP.UnhookBase == 36 && hardP.MaxNibbles == 12 && !hardP.AllowsAutoFishing && hardP.BarSpeed == 1.28, "Hard profile");
+        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 60 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing && nightP.BarSpeed == 1.35, "Nightmare profile");
+        R(hardP.RecoverRate == 4 && hardP.ShallowPenalty == 36 && hardP.DirectBiteChance == 0.10 && hardP.NibbleLambda == 0.18, "Hard 0.7.4 tuning");
+        R(nightP.RecoverRate == 1 && nightP.ShallowPenalty == 40 && nightP.DirectBiteChance == 0.08 && nightP.NibbleLambda == 0.20, "Nightmare 0.7.4 tuning");
         R(hardP.CoinMultiplier == 1.10m && hardP.XpMultiplier == 1.15 && nightP.CoinMultiplier == 1.25m && nightP.XpMultiplier == 1.30, "Difficulty reward multipliers");
-        R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && !customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0 && Near(customP.BarSpeed, 1.40), "Custom normalization");
+        R(new WeatherOdds(100, 0, 0, 0, 0, 0).Roll(99) == 0 &&
+          new WeatherOdds(0, 0, 0, 0, 0, 100).Roll(0) == 5 &&
+          Enumerable.Range(0, 50).All(r => new WeatherOdds(50, 50, 0, 0, 0, 0).Roll(r) == 0) &&
+          Enumerable.Range(50, 50).All(r => new WeatherOdds(50, 50, 0, 0, 0, 0).Roll(r) == 1) &&
+          new WeatherOdds(0, 0, 0, 0, 0, 0).Roll(0) == 0,
+          "Weather odds roll boundaries and zero fallback");
+        R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0 && Near(customP.BarSpeed, 1.40), "Custom normalization");
+        R(customP.Weather == WeatherOdds.Default && customWeatherCfg.Profile.Weather == customOdds &&
+          new FishingModeConfig(FishingMode.Custom, 8, 20, 8, new WeatherOdds(0, 0, 0, 0, 0, 0)).Normalized().Profile.Weather == WeatherOdds.Default,
+          "Custom weather odds normalization");
 
         // 2. Decoupled nibbles & per-mode wait/nibble bounds.
         var mandarinPool = BaitResolver.Filter([mandarin], bread, lake);
@@ -47,7 +59,7 @@ internal static class ModeTests
         {
             (new FishingModeConfig(FishingMode.Story), 1),
             (new FishingModeConfig(FishingMode.Easy), 5),
-            (new FishingModeConfig(FishingMode.Hard), 10),
+            (new FishingModeConfig(FishingMode.Hard), 12),
             (new FishingModeConfig(FishingMode.Nightmare), int.MaxValue),
             (new FishingModeConfig(FishingMode.Custom, 12, 24, 8), int.MaxValue)
         })
@@ -74,7 +86,7 @@ internal static class ModeTests
             R(zeros > 0, $"{cfg.Mode} must allow 0-nibble direct bite");
             if (cfg.Mode == FishingMode.Story) R(maxSeen == 1, "Story mode should allow 1 nibble");
             if (cfg.Mode == FishingMode.Easy) R(maxSeen >= 2 && maxSeen <= 5, $"Easy max nibbles expected 2..5, got {maxSeen}");
-            if (cfg.Mode == FishingMode.Hard) R(maxSeen >= 4 && maxSeen <= 10, $"Hard max nibbles expected 4..10, got {maxSeen}");
+            if (cfg.Mode == FishingMode.Hard) R(maxSeen >= 4 && maxSeen <= 12, $"Hard max nibbles expected 4..12, got {maxSeen}");
             if (cfg.Mode == FishingMode.Nightmare) R(maxSeen >= 6, $"Nightmare expected unbounded nibbles, maxSeen={maxSeen}");
         }
 
@@ -197,12 +209,28 @@ internal static class ModeTests
         session.ConfigureMode(new FishingModeConfig(FishingMode.Nightmare));
         R(!session.AllowsAutoFishing && !session.Available, "Nightmare disallows auto fishing");
         session.ConfigureMode(new FishingModeConfig(FishingMode.Custom, 5, 10, 0));
-        R(!session.AllowsAutoFishing && !session.Available, "Custom disallows auto fishing");
+        R(session.AllowsAutoFishing && session.Available, "Custom allows auto fishing");
+        var unlockJournal = new Journal();
+        R(!StoryEngine.AutoFishingUnlocked(unlockJournal), "Auto fishing locked before chapters");
+        unlockJournal.Story = new StoryState();
+        unlockJournal.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+        unlockJournal.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+        R(!StoryEngine.AutoFishingUnlocked(unlockJournal), "Auto fishing still locked after two chapters");
+        unlockJournal.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+        R(StoryEngine.AutoFishingUnlocked(unlockJournal), "Auto fishing unlocks after three chapters");
+        var lockedSession = new FishingSession(store, () => pet, new Random(11), () => clock, () => false);
+        lockedSession.ConfigureMode(new FishingModeConfig(FishingMode.Story));
+        R(!lockedSession.AllowsAutoFishing && !lockedSession.Available && lockedSession.AutoFishingUnlocked == false,
+            "Non-fixture save needs three chapters for auto fishing");
+        lockedSession.Start(ContentSnapshot.Bread, 15, false);
+        R(!lockedSession.Running, "Locked auto fishing refuses start");
 
-        // Switching running auto session from Easy to Hard pauses with ModeDisallowed.
+        // Switching running auto session from Easy to Custom keeps it, then Hard pauses with ModeDisallowed.
         session.ConfigureMode(new FishingModeConfig(FishingMode.Easy));
         session.Start(ContentSnapshot.Bread, 15, false);
         R(session.Running && session.Pause == PauseReason.None, "Easy mode starts auto fishing");
+        session.ConfigureMode(new FishingModeConfig(FishingMode.Custom, 5, 10, 0));
+        R(session.Running && session.Pause == PauseReason.None, "Switching to Custom keeps auto running");
         session.ConfigureMode(new FishingModeConfig(FishingMode.Hard));
         R(session.Pause == PauseReason.ModeDisallowed, "Switching to Hard pauses running auto session");
         session.Stop();

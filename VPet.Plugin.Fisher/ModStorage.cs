@@ -156,7 +156,7 @@ internal static class ModStorage
                 throw new InvalidDataException();
             codex[entry.SpeciesId] = entry;
         }
-        foreach (var group in journal.Inventory.GroupBy(f => f.SpeciesId))
+        foreach (var group in journal.Inventory.Where(f => f.Origin != FishOrigin.Custom).GroupBy(f => f.SpeciesId))
         {
             if (!codex.TryGetValue(group.Key, out var entry) || entry.Count < group.Count() ||
                 entry.MaxGrams < group.Max(f => f.Grams) || entry.ShinyCount < group.Count(f => f.Shiny))
@@ -243,7 +243,7 @@ internal static class ModStorage
                 throw new InvalidDataException();
             codex[entry.SpeciesId] = entry;
         }
-        foreach (var group in journal.Inventory.GroupBy(f => f.SpeciesId))
+        foreach (var group in journal.Inventory.Where(f => f.Origin != FishOrigin.Custom).GroupBy(f => f.SpeciesId))
         {
             if (!codex.TryGetValue(group.Key, out var entry) || entry.Count < group.Count() ||
                 entry.MaxGrams < group.Max(f => f.Grams) || entry.ShinyCount < group.Count(f => f.Shiny))
@@ -391,7 +391,7 @@ internal static class ModStorage
                 throw new InvalidDataException();
             codex[entry.SpeciesId] = entry;
         }
-        foreach (var group in journal.Inventory.GroupBy(f => f.SpeciesId))
+        foreach (var group in journal.Inventory.Where(f => f.Origin != FishOrigin.Custom).GroupBy(f => f.SpeciesId))
         {
             if (!codex.TryGetValue(group.Key, out var entry) || entry.Count < group.Count() ||
                 entry.MaxGrams < group.Max(f => f.Grams) || entry.ShinyCount < group.Count(f => f.Shiny))

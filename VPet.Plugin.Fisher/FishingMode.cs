@@ -10,7 +10,8 @@ internal readonly record struct FishingModeConfig(
     FishingMode Mode = FishingMode.Story,
     int CustomWaitMin = 8,
     int CustomWaitMax = 20,
-    int CustomUnhookBase = 8)
+    int CustomUnhookBase = 8,
+    WeatherOdds Weather = default)
 {
     public const int MinAllowedWait = 2;
     public const int MaxAllowedWait = 120;
@@ -30,7 +31,7 @@ internal readonly record struct FishingModeConfig(
         int max = Math.Clamp(CustomWaitMax, MinAllowedWait, MaxAllowedWait);
         if (min > max) (min, max) = (max, min);
         int unhook = Math.Clamp(CustomUnhookBase, MinAllowedUnhookBase, MaxAllowedUnhookBase);
-        return new(Enum.IsDefined(Mode) ? Mode : FishingMode.Story, min, max, unhook);
+        return new(Enum.IsDefined(Mode) ? Mode : FishingMode.Story, min, max, unhook, Weather.Normalized());
     }
 
     public FishingModeProfile Profile => FishingModeProfile.For(this);
@@ -49,7 +50,8 @@ internal readonly record struct FishingModeProfile(
     decimal CoinMultiplier,
     double XpMultiplier,
     bool AllowsAutoFishing,
-    double BarSpeed)
+    double BarSpeed,
+    WeatherOdds Weather)
 {
     public static FishingModeProfile For(FishingMode mode) => For(new FishingModeConfig(mode));
 
@@ -65,7 +67,7 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: 1, DirectBiteChance: 0.40, NibbleLambda: 0,
                 ShallowPenalty: 0,
                 CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-                AllowsAutoFishing: true, BarSpeed: 0.90),
+                AllowsAutoFishing: true, BarSpeed: 0.90, Weather: WeatherOdds.Default),
             FishingMode.Easy => new(
                 FishingMode.Easy,
                 WaitMin: 6, WaitMax: 18,
@@ -73,23 +75,23 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: 5, DirectBiteChance: 0.25, NibbleLambda: 0.11,
                 ShallowPenalty: 10,
                 CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-                AllowsAutoFishing: true, BarSpeed: 1.00),
+                AllowsAutoFishing: true, BarSpeed: 1.00, Weather: WeatherOdds.Default),
             FishingMode.Hard => new(
                 FishingMode.Hard,
-                WaitMin: 10, WaitMax: 30,
-                UnhookBase: 16, RecoverRate: 10,
-                MaxNibbles: 10, DirectBiteChance: 0.18, NibbleLambda: 0.13,
-                ShallowPenalty: 18,
+                WaitMin: 18, WaitMax: 52,
+                UnhookBase: 36, RecoverRate: 4,
+                MaxNibbles: 12, DirectBiteChance: 0.10, NibbleLambda: 0.18,
+                ShallowPenalty: 36,
                 CoinMultiplier: 1.10m, XpMultiplier: 1.15,
-                AllowsAutoFishing: false, BarSpeed: 1.12),
+                AllowsAutoFishing: false, BarSpeed: 1.28, Weather: WeatherOdds.Default),
             FishingMode.Nightmare => new(
                 FishingMode.Nightmare,
                 WaitMin: 20, WaitMax: 60,
-                UnhookBase: 40, RecoverRate: 3,
+                UnhookBase: 60, RecoverRate: 1,
                 MaxNibbles: int.MaxValue, DirectBiteChance: 0.08, NibbleLambda: 0.20,
                 ShallowPenalty: 40,
                 CoinMultiplier: 1.25m, XpMultiplier: 1.30,
-                AllowsAutoFishing: false, BarSpeed: 1.35),
+                AllowsAutoFishing: false, BarSpeed: 1.35, Weather: WeatherOdds.Default),
             FishingMode.Custom => BuildCustom(cfg),
             _ => For(FishingMode.Story)
         };
@@ -107,7 +109,7 @@ internal readonly record struct FishingModeProfile(
             MaxNibbles: int.MaxValue, DirectBiteChance: 0.22, NibbleLambda: 0.12,
             ShallowPenalty: shallow,
             CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-            AllowsAutoFishing: false, BarSpeed: 0.90 + 0.0125 * u);
+            AllowsAutoFishing: true, BarSpeed: 0.90 + 0.0125 * u, Weather: cfg.Weather.Normalized());
     }
 }
 

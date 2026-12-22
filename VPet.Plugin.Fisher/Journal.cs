@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 namespace VPet.Plugin.Fisher;
 
 // Legacy is assigned only when migrating v1 (0.5.0 and earlier) saves into v2.
-// Fish caught in 0.7.1+ are Manual/Automatic and every future revision migration must preserve Origin.
-public enum FishOrigin { Legacy, Manual, Automatic }
+// Fish caught in 0.7.1+ keep Manual/Automatic through every future revision migration;
+// Custom marks sandbox catches made in Custom mode that do not advance story or codex progress.
+public enum FishOrigin { Legacy, Manual, Automatic, Custom }
 public enum FishLocation { FishBag, Aquarium }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

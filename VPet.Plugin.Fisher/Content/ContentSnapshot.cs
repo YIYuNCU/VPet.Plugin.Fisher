@@ -99,7 +99,7 @@ internal sealed class ContentSnapshot
 {
     public const string Bamboo = "core:bamboo", Bread = "core:bread", Worm = "core:worm", Nectar = "core:nectar", Corn = "core:corn", Shrimp = "core:shrimp";
     public const string WoodRod = "core:lightwood", FiberRod = "core:fiberglass", CarbonRod = "core:carbon", SeaRod = "core:seabreeze";
-    public const int AutoDeviceMax = 120, AutoDeviceRepair = 120;
+    public const int AutoDeviceMax = 120, AutoDeviceRepair = 120, BreadRefillThreshold = 15;
     // Built-in site IDs retained for old saves and compatibility tests.
     public static readonly ImmutableArray<string> Sites = ["lake", "creek", "coast"];
     static readonly string[] Ranks = ["common", "fine", "rare", "epic", "legendary", "king"];

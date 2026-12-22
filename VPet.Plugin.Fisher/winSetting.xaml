@@ -121,6 +121,39 @@
                                 <ComboBox x:Name="CbCustomUnhook" Grid.Row="2" Grid.Column="2" Margin="5,4"
                                         Style="{DynamicResource StandardComboBoxStyle}" FontSize="14" SelectionChanged="CustomUnhook_Changed" />
                             </Grid>
+                            <TextBlock Text="{ll:Str 天气概率}" VerticalAlignment="Center" Margin="10,6,10,2" />
+                            <WrapPanel Margin="10,0,10,2">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 晴天}" Width="48" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherSunny" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherSunny" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 多云}" Width="48" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherCloudy" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherCloudy" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 小雨}" Width="48" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherLightRain" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherLightRain" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 大雨}" Width="48" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherHeavyRain" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherHeavyRain" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 大雾}" Width="48" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherFog" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherFog" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                    <TextBlock Text="{ll:Str 特殊天气}" Width="56" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherSpecial" Width="78" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherSpecial" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </WrapPanel>
                         </StackPanel>
                         <TextBlock Grid.Row="3" Text="{ll:Str 钓鱼音效}" VerticalAlignment="Center" Margin="10,0" />
                         <pu:Switch x:Name="CbSoundEnabled" Grid.Row="3" Grid.Column="2" Margin="5,0"

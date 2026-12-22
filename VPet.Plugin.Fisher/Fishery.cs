@@ -209,8 +209,40 @@ internal static class FishBehaviorMath
     static double Phase(double t, double period) { double u = t / period % 1; return u < 0 ? u + 1 : u; }
 }
 
+internal readonly record struct WeatherOdds(int Sunny, int Cloudy, int LightRain, int HeavyRain, int Fog, int Special)
+{
+    public static WeatherOdds Default => new(35, 25, 20, 10, 7, 3);
+
+    public WeatherOdds Normalized()
+    {
+        var clamped = new WeatherOdds(
+            Math.Clamp(Sunny, 0, 100), Math.Clamp(Cloudy, 0, 100),
+            Math.Clamp(LightRain, 0, 100), Math.Clamp(HeavyRain, 0, 100),
+            Math.Clamp(Fog, 0, 100), Math.Clamp(Special, 0, 100));
+        return clamped.Total > 0 ? clamped : Default;
+    }
+
+    public int Total => Sunny + Cloudy + LightRain + HeavyRain + Fog + Special;
+
+    // Maps a 0..99 roll onto the six weather ids (0 sunny, 1 cloudy, 2 light rain,
+    // 3 heavy rain, 4 fog, 5 special) using normalized relative weights.
+    public int Roll(int percentRoll)
+    {
+        var odds = Normalized();
+        int target = Math.Clamp(percentRoll, 0, 99) * odds.Total / 100;
+        int acc = 0;
+        if ((acc += odds.Sunny) > target) return 0;
+        if ((acc += odds.Cloudy) > target) return 1;
+        if ((acc += odds.LightRain) > target) return 2;
+        if ((acc += odds.HeavyRain) > target) return 3;
+        if ((acc += odds.Fog) > target) return 4;
+        return 5;
+    }
+}
+
 internal readonly record struct Waters(string SiteId, string Bait, int Weather, bool DawnOrDusk, bool HighTide, long Slot = 0)
 {
+    public const int WeatherBlockHours = 3;
     public int Hour { get; init; } = 12;
     public SiteDef SiteDef { get; init; }
     internal static int WeatherSlotSeed(string siteId, int slot)
@@ -231,16 +263,17 @@ internal readonly record struct Waters(string SiteId, string Bait, int Weather, 
         int seed = (int)(hash & 0x3fffffff);
         return seed < 3 ? seed + 3 : seed;
     }
-    public static Waters At(string siteId, string bait, DateTime local)
+    public static Waters At(string siteId, string bait, DateTime local, WeatherOdds? odds = null)
     {
-        int slot = (int)(local.Ticks / TimeSpan.FromMinutes(30).Ticks);
+        long weatherSlot = local.Ticks / TimeSpan.FromHours(WeatherBlockHours).Ticks;
+        int slot = (int)(weatherSlot % int.MaxValue);
         int roll = new Random(WeatherSlotSeed(siteId, slot)).Next(100);
-        int weather = roll switch { <35 => 0, <60 => 1, <80 => 2, <90 => 3, <97 => 4, _ => 5 };
-        return new(siteId,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, slot) { Hour = local.Hour };
+        int weather = (odds ?? WeatherOdds.Default).Roll(roll);
+        return new(siteId,bait,weather,local.Hour is >=5 and <8 or >=17 and <20, local.Minute < 30, weatherSlot) { Hour = local.Hour };
     }
-    public static Waters At(ContentSnapshot data, string siteId, string bait, DateTime local)
+    public static Waters At(ContentSnapshot data, string siteId, string bait, DateTime local, WeatherOdds? odds = null)
     {
-        var water = At(siteId, bait, local);
+        var water = At(siteId, bait, local, odds);
         var site = data?.SiteAt(siteId);
         return site != null ? water with { SiteDef = site } : water;
     }

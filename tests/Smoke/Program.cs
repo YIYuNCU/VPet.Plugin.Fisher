@@ -92,7 +92,7 @@ if (!new Waters("coast",ContentSnapshot.Shrimp,0,true,true).BossAllowed ||
     Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,20,0,0)).DawnOrDusk != false ||
     Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,7,59,0)).DawnOrDusk != true ||
     Waters.At("coast",ContentSnapshot.Shrimp,new DateTime(2026,12,12,8,0,0)).DawnOrDusk != false ||
-    Waters.At("creek",bread.Id,local) != Waters.At("creek",bread.Id,local.AddMinutes(29))) throw new Exception("Tide, dusk or weather");
+    Waters.At("creek",bread.Id,new DateTime(2026,12,12,15,0,0)).Slot != Waters.At("creek",bread.Id,new DateTime(2026,12,12,17,59,0)).Slot) throw new Exception("Tide, dusk or weather block");
 if (Species.All.Length!=30 || Species.All.Select(f=>f.Id).Distinct().Count()!=30) throw new Exception("Catalog");
 
 DesktopTests.Run();

@@ -87,7 +87,6 @@ public partial class FishingWindow : Window
         session.Changed += OnSession;
 
         timer.Tick += OnTick;
-        soundDelay.Tick += (_, _) => { soundDelay.Stop(); Play(ref caught,"fish_caught.mp3"); };
         Loaded += (_, _) => UpdateVisibility();
         Deactivated += (_, _) => CancelInput();
         StateChanged += (_, _) => UpdateVisibility();
@@ -98,7 +97,6 @@ public partial class FishingWindow : Window
         {
             closed = true;
             timer.Stop();
-            soundDelay.Stop();
             splash?.Close();
             caught?.Close();
             Actions.Cancel();
@@ -329,7 +327,7 @@ public partial class FishingWindow : Window
     void TryCast(bool force)
     {
         if (!force) castPower = Math.Clamp((Now-castStart) * session.ModeConfig.Profile.BarSpeed,0,1);
-        var water = Waters.At(Data,SiteId,settings.Bait,DateTime.Now);
+        var water = Waters.At(Data,SiteId,settings.Bait,DateTime.Now,session.ModeConfig.Profile.Weather);
         var pool = BaitResolver.Resolve(Data,water);
         var original = confirmation;
         confirmation = null;
@@ -385,14 +383,20 @@ public partial class FishingWindow : Window
         if (dt > 2) { CancelInput(); return false; }
         if (DateTime.Now.Ticks/TimeSpan.TicksPerMinute!=minute || Actions.Current?.PetId != (currentPet?.Invoke() ?? ""))
         {
-            if (confirmation!=null && confirmation!=Waters.At(Data,SiteId,settings.Bait,DateTime.Now)) CancelInput();
+            if (confirmation!=null && confirmation!=Waters.At(Data,SiteId,settings.Bait,DateTime.Now,session.ModeConfig.Profile.Weather)) CancelInput();
             RefreshInfo();
         }
         if (!round.Active) return true;
         var before=round.State;
         int nibbleIdx=round.ActiveNibbleIndex;
         round.Tick(dt,held);
-        if (before==Phase.Waiting && round.State==Phase.Bite) { session.OnManualBite(); RefreshInfo(); return true; }
+        if (before==Phase.Waiting && round.State==Phase.Bite)
+        {
+            Play(ref splash,"fish_surface.mp3");
+            session.OnManualBite();
+            RefreshInfo();
+            return true;
+        }
         if (before==Phase.Fighting && round.State==Phase.Broken) session.OnManualBroken();
         if (!round.Active) { Finish(); return true; }
         if (before!=round.State || nibbleIdx!=round.ActiveNibbleIndex) RefreshState();
@@ -420,18 +424,13 @@ public partial class FishingWindow : Window
         {
             result = session.Land();
             if (result == null) reason = Tr("渔获未保存");
-            else if (settings.SoundEnabled && settings.SoundVolume > 0)
-            {
-                Play(ref splash,"fish_surface.mp3");
-                soundDelay.Start();
-            }
+            else Play(ref caught,"fish_caught.mp3");
         }
         RefreshInfo();
         ShowPanel("Result");
     }
 
     MediaPlayer splash, caught;
-    readonly DispatcherTimer soundDelay = new() { Interval = TimeSpan.FromMilliseconds(220) };
 
     void Play(ref MediaPlayer player, string file)
     {
@@ -469,7 +468,7 @@ public partial class FishingWindow : Window
         if (Site == null) session.SiteId = Data.SiteIds[0];
         var now = DateTime.Now;
         minute = now.Ticks/TimeSpan.TicksPerMinute;
-        var w = round.Active ? round.Water : Waters.At(Data,SiteId,settings.Bait,now);
+        var w = round.Active ? round.Water : Waters.At(Data,SiteId,settings.Bait,now,session.ModeConfig.Profile.Weather);
         var fit = BaitResolver.Resolve(Data,w).Fit;
         Lake.Configure(Data,Site,w.Weather,currentPet?.Invoke() ?? "vup",settings,Actions);
         SiteName.Text = Text(Site.Name);
@@ -544,6 +543,7 @@ public partial class FishingWindow : Window
             PauseReason.NoRod => "钓竿耐久不足",
             PauseReason.NoBait => "鱼饵不足",
             PauseReason.ModeDisallowed => "当前钓鱼模式不支持自动钓鱼",
+            PauseReason.AutoLocked => "完成三章剧情后解锁自动钓鱼",
             _ => null
         };
 
@@ -583,8 +583,9 @@ public partial class FishingWindow : Window
         bool auto = session.Running;
         SiteButton.IsEnabled = ModeButton.IsEnabled = RodButton.IsEnabled = BaitButton.IsEnabled = BookButton.IsEnabled = Idle;
         ShopButton.IsEnabled = CanTrade;
-        AutoButton.IsEnabled = Idle && !session.Full && !session.ReadOnly && session.AllowsAutoFishing;
-        AutoButton.ToolTip = Tr(session.AllowsAutoFishing ? "自动钓鱼" : "当前钓鱼模式不支持自动钓鱼");
+        AutoButton.IsEnabled = Idle && !session.Full && !session.ReadOnly && session.ModeAllowsAutoFishing;
+        AutoButton.ToolTip = Tr(session.AllowsAutoFishing ? "自动钓鱼" :
+            !session.ModeAllowsAutoFishing ? "当前钓鱼模式不支持自动钓鱼" : "完成三章剧情后解锁自动钓鱼");
         Act.Visibility = ShowIf(!auto);
         Act.IsEnabled = !auto && confirmation==null && (round.Active || (round.State==Phase.Ready && canCast));
         AutoControls.Visibility = ShowIf(auto);
@@ -616,26 +617,33 @@ public partial class FishingWindow : Window
         Hint.Visibility = ShowIf(auto || (settings.ShowOperationHints && HintText.Text.Length>0));
     }
 
-    void UpdateGauge()
-    {
-        Hp.Width = 164*Math.Clamp(round.Stamina/round.MaxStamina,0,1);
-        Needle.X = 1.64*round.Tension-2;
-        RiskBar.Width = 1.64*Math.Clamp(round.UnhookProgress,0,100);
-        RiskBar.Background = round.UnhookProgress >= 70 ? Brushes.IndianRed : Brushes.Orange;
-        Warning.Visibility = ShowIf(!string.IsNullOrEmpty(round.Warning));
-        if (round.Warning == null)
-            WarningText.Text = "";
-        else
+        string WarningLabel(FishingMode mode, string warning)
         {
-            bool sprint = round.Warning == "sprint";
-            WarningText.Text = Tr(sprint ? "冲刺！松线" : "卸力！补线");
-            if (!settings.HighContrastHints)
-                Warning.Background = sprint ? SprintWarning : ReleaseWarning;
+            if (string.IsNullOrEmpty(warning) || mode == FishingMode.Nightmare) return "";
+            bool sprint = warning == "sprint";
+            return mode == FishingMode.Story
+                ? Tr(sprint ? "冲刺！松线" : "卸力！补线")
+                : Tr(sprint ? "冲刺" : "卸力");
         }
-        string hook = Now-Lake.StateAt < 1.6 ? Tr(round.Hook switch
+
+        void UpdateGauge()
         {
-            HookQuality.Perfect => "精准刺鱼", HookQuality.Shallow => "浅钩", _ => ""
-        }) : "";
-        HintText.Text = Join(WarningText.Text, hook, Tr(round.Bands.Hint(round.Tension)));
-    }
+            Hp.Width = 164*Math.Clamp(round.Stamina/round.MaxStamina,0,1);
+            Needle.X = 1.64*round.Tension-2;
+            RiskBar.Width = 1.64*Math.Clamp(round.UnhookProgress,0,100);
+            RiskBar.Background = round.UnhookProgress >= 70 ? Brushes.IndianRed : Brushes.Orange;
+            bool hasWarning = !string.IsNullOrEmpty(round.Warning);
+            Warning.Visibility = ShowIf(hasWarning);
+            string warningLabel = WarningLabel(round.ModeProfile.Mode, round.Warning);
+            WarningText.Text = warningLabel;
+            WarningText.Visibility = ShowIf(warningLabel.Length > 0);
+            if (hasWarning && !settings.HighContrastHints)
+                Warning.Background = round.Warning == "sprint" ? SprintWarning : ReleaseWarning;
+            string hook = Now-Lake.StateAt < 1.6 ? Tr(round.Hook switch
+            {
+                HookQuality.Perfect => "精准刺鱼",
+                HookQuality.Shallow => "浅钩", _ => ""
+            }) : "";
+            HintText.Text = Join(warningLabel, hook, Tr(round.Bands.Hint(round.Tension)));
+        }
 }

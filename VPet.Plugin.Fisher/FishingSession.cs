@@ -6,7 +6,7 @@ using System.Windows.Threading;
 
 namespace VPet.Plugin.Fisher;
 
-internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait, ModeDisallowed }
+internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait, ModeDisallowed, AutoLocked }
 internal record PetStatus(object Save, string Prefix, PauseReason Activity = PauseReason.None, double? Energy = null);
 
 // Owned by the plugin's dispatcher, never by a browser. No catch-up queue or offline timestamp.
@@ -32,7 +32,9 @@ internal sealed class FishingSession
     public FishingRound Manual { get; private set; } = new();
     public FishingModeConfig ModeConfig { get; private set; } = FishingModeConfig.Default;
     public FishingMode Mode => ModeConfig.Mode;
-    public bool AllowsAutoFishing => ModeConfig.Profile.AllowsAutoFishing;
+    public bool ModeAllowsAutoFishing => ModeConfig.Profile.AllowsAutoFishing;
+    public bool AutoFishingUnlocked => fixture() || StoryEngine.AutoFishingUnlocked(settlement.Journal);
+    public bool AllowsAutoFishing => ModeAllowsAutoFishing && AutoFishingUnlocked;
     public Journal Journal => settlement.Journal;
     internal SettlementService Settlement => settlement;
     internal void NotifyChanged() => Changed?.Invoke();
@@ -140,7 +142,7 @@ internal sealed class FishingSession
         if (normalized == ModeConfig) return;
         ModeConfig = normalized;
         if (Running && !AllowsAutoFishing)
-            Suspend(PauseReason.ModeDisallowed);
+            Suspend(ModeAllowsAutoFishing ? PauseReason.AutoLocked : PauseReason.ModeDisallowed);
         Changed?.Invoke();
     }
 
@@ -162,7 +164,7 @@ internal sealed class FishingSession
     public void OnManualBite()
     {
         if (Running || Manual.State != Phase.Bite || Manual.Target == null) return;
-        settlement.OnManualBite(Manual.Id, Manual.Target, SiteId);
+        settlement.OnManualBite(Manual.Id, Manual.Target, SiteId, Manual.Mode);
     }
 
     public void OnManualBroken()
@@ -358,7 +360,7 @@ internal sealed class FishingSession
     PauseReason Check()
     {
         if (settlement.ReadOnly) return PauseReason.Save;
-        if (!AllowsAutoFishing) return PauseReason.ModeDisallowed;
+        if (!AllowsAutoFishing) return ModeAllowsAutoFishing ? PauseReason.AutoLocked : PauseReason.ModeDisallowed;
         var pet = status?.Invoke();
         if (pet?.Save == null) return PauseReason.Unavailable;
         if (!SameSave(pet)) return PauseReason.Switched;
@@ -379,7 +381,7 @@ internal sealed class FishingSession
     {
         var reason = Check();
         if (reason != PauseReason.None) { Suspend(reason); return; }
-        var water = Waters.At(store.Current, SiteId, bait, DateTime.Now);
+        var water = Waters.At(store.Current, SiteId, bait, DateTime.Now, ModeConfig.Profile.Weather);
         var pool = BaitResolver.Resolve(store.Current, water, automatic:true);
         if (!pool.CanStart)
         {
@@ -441,7 +443,7 @@ internal sealed class FishingSession
         Attempts++;
         LastCatchImage = null;
         bool success = rng.NextDouble() * 100 < AutoSuccess(target, grams);
-        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish, grams, siteId, highTide))
+        if (!settlement.CompleteAuto(RoundId, target, rod, bait, rng, success, out var fish, grams, siteId, highTide, Mode))
         {
             Suspend(settlement.Full ? PauseReason.Full : PauseReason.Save);
             return;
