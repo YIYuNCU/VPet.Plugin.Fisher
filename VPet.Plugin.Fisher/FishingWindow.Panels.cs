@@ -224,7 +224,12 @@ public partial class FishingWindow
                     ? Tr("不限")
                     : Join(Format("余量 {0}",session.BaitUses(bait.Id)),bait.Price>0 ? Format("价格 {0}",bait.Price) : "");
                 Option(Text(bait.Name),bait.Icon,detail,
-                    bait.Id==settings.Bait,()=>settings.Bait=bait.Id);
+                    bait.Id==settings.Bait,()=>
+                    {
+                        if (bait.Id == ContentSnapshot.BareHook && !settings.BareHookNoticeSeen)
+                            ShowBareHookNotice(true);
+                        else settings.Bait = bait.Id;
+                    });
             }
         }
         else
@@ -408,6 +413,33 @@ public partial class FishingWindow
         },true);
         begin.IsEnabled=available;
         Body.Children.Add(begin);
+    }
+
+    bool bareHookNoticeFromBait;
+
+    void ShowBareHookNotice(bool fromBait)
+    {
+        bareHookNoticeFromBait = fromBait;
+        BeginPanel("BareHookNotice", Tr("空竿直钩"), 460);
+        Body.Children.Add(Label(Tr("空竿直钩不消耗鱼饵，仅限噩梦模式。抛竿后会持续等待鱼儿挂钩，等待时间没有上限、全凭运气，期间可随时提前收竿。"), 15));
+        Body.Children.Add(Row(
+            ButtonFor(Tr("取消"), () =>
+            {
+                if (bareHookNoticeFromBait) ShowPanel("Bait");
+                else
+                {
+                    settings.Bait = ContentSnapshot.Bread;
+                    HidePanel();
+                    RefreshInfo();
+                }
+            }),
+            ButtonFor(Tr("确认"), () =>
+            {
+                settings.BareHookNoticeSeen = true;
+                settings.Bait = ContentSnapshot.BareHook;
+                HidePanel();
+                RefreshInfo();
+            }, true)));
     }
 
     void Confirm(string title, string details, Func<TradeResult> execute, string done, bool income=false)

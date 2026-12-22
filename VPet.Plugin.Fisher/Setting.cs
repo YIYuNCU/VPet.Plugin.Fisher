@@ -25,6 +25,7 @@ namespace VPet.Plugin.Fisher
         public bool KeepAutoOnWindowClose { get => DefaultTrue("KeepAutoOnWindowClose"); set => SetBool("KeepAutoOnWindowClose", value); }
         public bool ReduceMotion { get => GetBool("ReduceMotion"); set => SetBool("ReduceMotion", value); }
         public bool HighContrastHints { get => GetBool("HighContrastHints"); set => SetBool("HighContrastHints", value); }
+        public bool BareHookNoticeSeen { get => GetBool("BareHookNoticeSeen"); set => SetBool("BareHookNoticeSeen", value); }
         public string FishingModeName
         {
             get => FishingModeConfig.ParseMode(GetString("FishingMode", "Story")).ToString();

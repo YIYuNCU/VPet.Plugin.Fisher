@@ -86,14 +86,15 @@ internal sealed class FishingRound
         Match pick;
         if (pool.BareHook)
         {
-            pick = BareHookMath.Choose(pool, water, rng);
-            if (pick == null)
+            var fish = BareHookMath.Pick(pool, water, rng);
+            if (fish == null)
             {
                 Target = null;
                 State = Phase.NoBite;
                 remaining = 1.5;
                 return;
             }
+            pick = new Match(fish, 1.0);
         }
         else
         {
@@ -108,8 +109,17 @@ internal sealed class FishingRound
         BossEligible = water.BossAllowed;
         Bands = BandResolver.Resolve(Scene.From(water.SiteDef ?? snapshot.SiteAt(water.SiteId)), rod, Target, Grams, ModeProfile);
         bool prefMatch = (Landing != Landing.Any && Target.LandingPref == Landing) || Target.ActiveWeight(water) > 1.0;
-        waitDuration = NibblePlanner.RollWait(ModeProfile, pick, prefMatch, rng);
-        nibbles = NibblePlanner.Build(ModeProfile, pick, waitDuration, prefMatch, rng);
+        if (pool.BareHook)
+        {
+            // Bare hook waits with no upper limit; only luck decides when a fish hooks.
+            waitDuration = BareHookMath.RollWaitSeconds(rng);
+            nibbles = [];
+        }
+        else
+        {
+            waitDuration = NibblePlanner.RollWait(ModeProfile, pick, prefMatch, rng);
+            nibbles = NibblePlanner.Build(ModeProfile, pick, waitDuration, prefMatch, rng);
+        }
         State = Phase.Waiting;
         remaining = waitDuration;
         UpdateActiveNibble();
@@ -139,6 +149,14 @@ internal sealed class FishingRound
         {
             case Phase.NoBite: State = Phase.Retrieved; break;
             case Phase.Waiting:
+                if (BareHook)
+                {
+                    // The player may stop waiting and retrieve the bare hook at any time.
+                    ActiveNibbleIndex = -1;
+                    Failure = FailureReason.None;
+                    State = Phase.Retrieved;
+                    break;
+                }
                 Failure = TestingBait ? FailureReason.Nibble : FailureReason.Early;
                 ActiveNibbleIndex = -1;
                 State = Phase.Escaped;

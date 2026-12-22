@@ -6,6 +6,13 @@ using VPet.Plugin.Fisher;
 
 internal static class RulesTests
 {
+    sealed class BareRng(double value) : Random
+    {
+        public override double NextDouble() => value;
+        public override int Next(int maxValue) => 0;
+        public override int Next(int minValue, int maxValue) => minValue;
+    }
+
     static void R(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
@@ -120,6 +127,35 @@ internal static class RulesTests
             Near(BareHookMath.Chance(content.Fish[9], new Waters("lake", ContentSnapshot.BareHook, 4, false, false) { Hour = 12 }),
                 BareHookMath.OutsideTimeChance),
             "Bare hook chance tiers");
+        R(Near(BareHookMath.LuckPerSecond, 0.01) &&
+            Near(BareHookMath.ProbabilityWithin(60), 1 - Math.Pow(0.99, 60), 1e-9) &&
+            BareHookMath.ProbabilityWithin(0) == 0 &&
+            Near(BareHookMath.RollWaitSeconds(new BareRng(0.0)), 0) &&
+            BareHookMath.RollWaitSeconds(new BareRng(0.999999)) > 600,
+            "Bare hook pure-luck wait math (P60 ≈ 45.28%, unbounded)");
+        var bareWaitWater = new Waters("lake", ContentSnapshot.BareHook, 0, false, false) { Hour = 12 };
+        var bareWaitPool = BaitResolver.Resolve(content, bareWaitWater);
+        var bareWait = new FishingRound();
+        bareWait.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.999999), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
+        R(bareWait.State == Phase.Waiting && bareWait.BareHook && bareWait.Target != null &&
+            bareWait.NibbleCount == 0 && !bareWait.TestingBait,
+            "Bare hook enters pure-luck waiting without nibbles");
+        bareWait.Tick(1000, false);
+        R(bareWait.State == Phase.Waiting, "Bare hook is not force-retrieved while waiting");
+        for (int i = 0; i < 10000 && bareWait.State == Phase.Waiting; i++) bareWait.Tick(0.1, false);
+        R(bareWait.State == Phase.Bite && bareWait.Target != null, "Bare hook bites after a long unbounded wait");
+        var bareQuick = new FishingRound();
+        bareQuick.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.0), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
+        bareQuick.Tick(0.01, false);
+        R(bareQuick.State == Phase.Bite, "Luckiest bare hook can bite immediately");
+        var bareRetrieve = new FishingRound();
+        bareRetrieve.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.999999), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
+        bareRetrieve.Press();
+        R(bareRetrieve.State == Phase.Retrieved && bareRetrieve.Failure == FailureReason.None,
+            "Bare hook can be retrieved manually while waiting");
         var bambooRod = content.Rods[0];
         var seabreezeRod = content.Rods[^1];
         var creekSite = content.SiteAt("creek");

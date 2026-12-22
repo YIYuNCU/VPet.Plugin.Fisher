@@ -92,6 +92,19 @@ internal static class BareHookMath
     public const double NormalChance = 0.005;
     public const double BossChance = 0.0001;
     public const double OutsideTimeChance = 0.00005;
+    // Pure luck wait: 1% independent chance per second, converted to an unbounded exponential wait.
+    // P(hook within 60s) = 1 - 0.99^60 ≈ 45.28%; expected wait ≈ 99.5s; no maximum wait.
+    public const double LuckPerSecond = 0.01;
+    public static readonly double WaitRate = -Math.Log(1 - LuckPerSecond);
+
+    public static double ProbabilityWithin(double seconds) =>
+        seconds <= 0 ? 0 : 1 - Math.Exp(-WaitRate * seconds);
+
+    public static double RollWaitSeconds(Random rng)
+    {
+        double u = Math.Max(1e-15, 1 - rng.NextDouble());
+        return -Math.Log(u) / WaitRate;
+    }
 
     public static bool InTime(FishDef fish, Waters water)
     {
@@ -116,19 +129,21 @@ internal static class BareHookMath
         return fish.Rank == 5 ? BossChance : NormalChance;
     }
 
-    public static Match Choose(Pool pool, Waters water, Random rng)
+    // Species luck weights keep the ordinary / king-in-window / outside-window hierarchy;
+    // the wait time itself is independent and purely the player's luck.
+    public static FishDef Pick(Pool pool, Waters water, Random rng)
     {
         if (pool?.Matches == null || pool.Matches.Length == 0) return null;
         double total = 0;
         foreach (var match in pool.Matches) total += Chance(match.Fish, water);
-        if (total <= 0 || rng.NextDouble() >= total) return null;
+        if (total <= 0) return pool.Matches[0].Fish;
         double roll = rng.NextDouble() * total, acc = 0;
         foreach (var match in pool.Matches)
         {
             acc += Chance(match.Fish, water);
-            if (roll < acc) return match;
+            if (roll < acc) return match.Fish;
         }
-        return pool.Matches[^1];
+        return pool.Matches[^1].Fish;
     }
 }
 

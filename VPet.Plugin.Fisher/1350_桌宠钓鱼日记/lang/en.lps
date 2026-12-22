@@ -549,6 +549,8 @@
 面包屑无法引它开口，只对{0}感兴趣。#No bread · prefers {0}:|
 传闻它对面包屑不屑一顾，或许只肯吃别的饵料。#Rumor: no bread crumbs:|
 空竿直钩#Bare Hook:|
+空竿直钩不消耗鱼饵，仅限噩梦模式。抛竿后会持续等待鱼儿挂钩，等待时间没有上限、全凭运气，期间可随时提前收竿。#Bare Hook costs no bait and is Nightmare-only. After casting, wait for a fish to hook: there is no time limit and only luck decides. You may retrieve early at any time.:|
+空钩静候，全凭运气。#Waiting on the bare hook; only luck decides.:|
 空钩没有引来任何鱼。#The bare hook drew no fish.:|
 空钩余韵#Afterglow of the Bare Hook:|
 在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。#Nightmare bare-hook first normal catch · 600 coins + 5 nectar (50 uses):|

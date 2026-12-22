@@ -329,6 +329,11 @@ public partial class FishingWindow : Window
     void TryCast(bool force)
     {
         NormalizeBaitForMode();
+        if (!force && settings.Bait == ContentSnapshot.BareHook && !settings.BareHookNoticeSeen)
+        {
+            ShowBareHookNotice(false);
+            return;
+        }
         if (!force) castPower = Math.Clamp((Now-castStart) * session.ModeConfig.Profile.BarSpeed,0,1);
         var water = Waters.At(Data,SiteId,settings.Bait,DateTime.Now,session.ModeConfig.Profile.Weather);
         var pool = BaitResolver.Resolve(Data,water);
@@ -607,6 +612,7 @@ public partial class FishingWindow : Window
         LayoutPanels();
         Act.Content = Tr(round.State switch
         {
+            Phase.Waiting when round.BareHook => "收竿",
             Phase.Waiting => "等一等", Phase.NoBite => "收竿", Phase.Bite => "提竿！", Phase.Fighting => "按住收线", _ => "抛竿"
         });
         Gauge.Visibility = ShowIf(round.State == Phase.Fighting);
@@ -624,7 +630,7 @@ public partial class FishingWindow : Window
                 ? Join(Tr("自动钓鱼结束"),Tally) : Tr(round.State switch
                 {
                     Phase.Ready => "按住蓄力，松开抛竿。",
-                    Phase.Waiting => round.TestingBait ? "鱼儿在试探" : "浮漂下沉再提竿。",
+                    Phase.Waiting => round.BareHook ? "空钩静候，全凭运气。" : round.TestingBait ? "鱼儿在试探" : "浮漂下沉再提竿。",
                     Phase.Bite => "咬钩了，快提竿！", Phase.NoBite => round.BareHook ? "空钩没有引来任何鱼。" : "已收竿", _ => ""
                 });
         }
