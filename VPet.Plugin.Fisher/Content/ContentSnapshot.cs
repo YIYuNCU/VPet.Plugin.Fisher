@@ -75,6 +75,8 @@ internal record RodDef(string Id, LocalName Name, string Icon, int YellowRight)
     public int Price { get; init; } = 0;
     public bool Purchasable { get; init; }
     public int MaxWear { get; init; } = 3;
+    public int UnlockLevel { get; init; } = 1;
+    public string RequiresChapter { get; init; }
 }
 internal record BaitDef(string Id, LocalName Name, string Icon, double DefaultRate, ImmutableDictionary<string,double> FishRates)
 {
@@ -135,10 +137,12 @@ internal sealed class ContentSnapshot
         var fish = new List<FishDef>();
         var rods = new List<RodDef>{
             new(Bamboo, new("青竹竿"), null, 15){Builtin = true, MaxDurability = 60, RepairPrice = 0, Price = 0, Purchasable = false},
-            new(WoodRod, new("轻木竿"), null, 17){Builtin = true, MaxDurability=100, RepairPrice=20, Price=200, Purchasable = true},
-            new(FiberRod, new("玻纤竿"), null, 19){Builtin = true, MaxDurability=160, RepairPrice=60, Price=800, Purchasable = true},
-            new(CarbonRod, new("碳素竿"), null, 21){Builtin = true, MaxDurability=240, RepairPrice=150, Price=2500, Purchasable = true},
-            new(SeaRod, new("海风竿"), null, 23){Builtin = true, MaxDurability=360, RepairPrice=300, Price=6000, Purchasable = true}
+            new(WoodRod, new("轻木竿"), null, 17){Builtin = true, MaxDurability=100, RepairPrice=100, Price=200, Purchasable = true},
+            new(FiberRod, new("玻纤竿"), null, 19){Builtin = true, MaxDurability=160, RepairPrice=160, Price=800, Purchasable = true},
+            new(CarbonRod, new("碳素竿"), null, 21){Builtin = true, MaxDurability=240, RepairPrice=240, Price=2500, Purchasable = true,
+                UnlockLevel = 5, RequiresChapter = StoryCatalog.Ch1Id},
+            new(SeaRod, new("海风竿"), null, 23){Builtin = true, MaxDurability=360, RepairPrice=360, Price=6000, Purchasable = true,
+                UnlockLevel = 10, RequiresChapter = StoryCatalog.Ch2Id}
         };
         var baits = new List<BaitDef>();
         var animations = new List<AnimationDef>();

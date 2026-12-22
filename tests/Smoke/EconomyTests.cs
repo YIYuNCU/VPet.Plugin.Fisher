@@ -42,11 +42,12 @@ internal static class EconomyTests
         R((rare.Min + (rare.Max - rare.Min) * .80) >= rare.Min + (rare.Max - rare.Min) * .70, "Large test grams");
         R(Economy.SizeMultiplier(rare, rare.Min) == .7m && Economy.SizeMultiplier(rare, large) == 1.4m &&
             Economy.SizeMultiplier(rare, rare.Max) == 3m, "Size tiers");
-        R(Economy.Price(rare, large, false, FishOrigin.Manual) == 63 &&
-            Economy.Price(rare, large, false, FishOrigin.Automatic) == 40 &&
-            Economy.Price(rare, large, true, FishOrigin.Automatic) == 204 &&
-            Economy.Price(rare, large, true, FishOrigin.Manual) == 315 &&
+        R(Economy.Price(rare, large, false, FishOrigin.Manual) == 50 &&
+            Economy.Price(rare, large, false, FishOrigin.Automatic) == 32 &&
+            Economy.Price(rare, large, true, FishOrigin.Automatic) == 163 &&
+            Economy.Price(rare, large, true, FishOrigin.Manual) == 252 &&
             Economy.Price(rare, large, false, FishOrigin.Legacy) == 0, "Sell price formula");
+        R(BuiltinRules.PriceBase.SequenceEqual(new[] { 8, 16, 36, 60, 80, 320 }), "Recalculated fish price table");
         R(JournalRules.Need(1) == 67 && JournalRules.Need(2) == 88 && JournalRules.Need(3) == 113 && JournalRules.Need(4) == 142,
             "Level thresholds");
         R(JournalRules.Level(0) == 1 && JournalRules.IntoLevel(66) == 66 && JournalRules.Level(67) == 2 &&
@@ -93,28 +94,30 @@ internal static class EconomyTests
         R(JournalRules.SyncUnlocks(storyFallback, false) && storyFallback.UnlockedSites.Contains("coast"),
             "Fallback chapter 2 unlock");
         var mapJ = new Journal();
-        R(RodCost.MapFactor(mapJ, content) == 1 && RodCost.Purchase(content.Rods[1], mapJ, content) == 200 &&
-            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 100,
-            "Rod costs chapter 1 map");
+        R(RodCost.Purchase(content.Rods[1]) == 200 && RodCost.Purchase(content.Rods[4]) == 6000 &&
+            RodCost.Repair(content.Rods[1], 100) == 100 && RodCost.Repair(content.Rods[2], 41) == 41 &&
+            RodCost.Repair(content.Rods[4], 360) == 360 && RodCost.Repair(content.Rods[0], 60) == 0,
+            "Flat rod purchase and repair costs");
+        R(RodCost.Unlocked(content.Rods[1], mapJ, false) && RodCost.Unlocked(content.Rods[2], mapJ, false) &&
+            !RodCost.Unlocked(content.Rods[3], mapJ, false) && !RodCost.Unlocked(content.Rods[4], mapJ, false),
+            "Initial rod unlock gates");
         mapJ.Experience = 410;
         mapJ.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
-        R(RodCost.MapFactor(mapJ, content) == 10 && RodCost.Purchase(content.Rods[1], mapJ, content) == 2000 &&
-            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 1000 &&
-            RodCost.Repair(content.Rods[2], 41, mapJ, content) == 820,
-            "Rod costs chapter 2 map");
+        R(RodCost.Unlocked(content.Rods[3], mapJ, false) && !RodCost.Unlocked(content.Rods[4], mapJ, false) &&
+            RodCost.Purchase(content.Rods[3]) == 2500 && RodCost.Repair(content.Rods[3], 41) == 41,
+            "Carbon rod unlocks with Lv.5 and chapter 1, still flat-priced");
         mapJ.Experience = lv10;
         mapJ.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
-        R(RodCost.MapFactor(mapJ, content) == 20 && RodCost.Purchase(content.Rods[1], mapJ, content) == 4000 &&
-            RodCost.Purchase(content.Rods[4], mapJ, content) == 120000 &&
-            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 2000 &&
-            RodCost.Repair(content.Rods[4], 360, mapJ, content) == 43200,
-            "Rod costs chapter 3 map");
+        R(RodCost.Unlocked(content.Rods[4], mapJ, false) &&
+            RodCost.Purchase(content.Rods[1]) == 200 && RodCost.Purchase(content.Rods[4]) == 6000 &&
+            RodCost.Repair(content.Rods[1], 100) == 100 && RodCost.Repair(content.Rods[4], 360) == 360,
+            "Sea rod unlocks with Lv.10 and chapter 2; costs do not scale with unlocked maps");
         R(RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "lake") &&
             !RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "creek") &&
             !RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "coast") &&
             RodCost.AllowedAtSite(ContentSnapshot.WoodRod, "coast"),
             "Bamboo rod is lake-only");
-        Console.WriteLine("PASS price/size, levels, dual unlock gates (fixture and chapter story), rod map costs and sync");
+        Console.WriteLine("PASS price/size, levels, dual unlock gates (fixture and chapter story), flat rod costs and unlock gates");
     }
 
     static void PityRules(ContentSnapshot content)
@@ -369,6 +372,8 @@ internal static class EconomyTests
     {
         Fresh(root, "shop", out var folder);
         var stamp = new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.FromHours(8));
+        long lv10 = 0;
+        for (int level = 1; level < 10; level++) lv10 += JournalRules.Need(level);
         Seed(folder, new Journal
         {
             Coins = 1000,
@@ -391,17 +396,39 @@ internal static class EconomyTests
             "Buy another bait");
         R(!s.BuyBait(ContentSnapshot.Bread).Ok && !s.BuyBait("missing").Ok && s.Journal.Coins == 420, "Invalid bait purchase rejected");
         var repair = s.RepairRod(ContentSnapshot.FiberRod);
-        R(repair.Ok && repair.Amount == 82 && s.Journal.Coins == 338 &&
-            s.Journal.Rods.First(r => r.Id == ContentSnapshot.FiberRod).Durability == 160, "Repair formula example 82");
-        R(!s.RepairRod(ContentSnapshot.FiberRod).Ok && s.Journal.Coins == 338, "Full rod repair rejected");
+        R(repair.Ok && repair.Amount == 41 && s.Journal.Coins == 379 &&
+            s.Journal.Rods.First(r => r.Id == ContentSnapshot.FiberRod).Durability == 160, "Repair formula example 41");
+        R(!s.RepairRod(ContentSnapshot.FiberRod).Ok && s.Journal.Coins == 379, "Full rod repair rejected");
         var dev = s.RepairDevice();
-        R(dev.Ok && dev.Amount == 60 && s.Journal.Coins == 278 && s.Journal.AutoDeviceDurability == 120, "Repair device quote");
-        R(!s.RepairDevice().Ok && s.Journal.Coins == 278, "Full device repair rejected");
+        R(dev.Ok && dev.Amount == 60 && s.Journal.Coins == 319 && s.Journal.AutoDeviceDurability == 120, "Repair device quote");
+        R(!s.RepairDevice().Ok && s.Journal.Coins == 319, "Full device repair rejected");
         ModStorage.Update(j => { j.Rods[0] = new(ContentSnapshot.Bamboo, 0); return true; });
         s.Reload();
         var free = s.RepairRod(ContentSnapshot.Bamboo);
-        R(free.Ok && free.Amount == 0 && s.Journal.Coins == 278 && s.Journal.Rods[0].Durability == 60,
+        R(free.Ok && free.Amount == 0 && s.Journal.Coins == 319 && s.Journal.Rods[0].Durability == 60,
             "Free bamboo repair recovers from zero");
+
+        Fresh(root, "rod-unlock", out folder);
+        Seed(folder, new Journal { Coins = 10000, Experience = 410 });
+        var gate = new SettlementService(() => content, () => false);
+        R(!gate.BuyRod(ContentSnapshot.CarbonRod).Ok && gate.Journal.Coins == 10000 &&
+            gate.Journal.Rods.Count == 1, "Locked rod rejected before chapter");
+        ModStorage.Update(j => { j.Story.CompletedChapters.Add(StoryCatalog.Ch1Id); return true; });
+        gate.Reload();
+        var carbon = gate.BuyRod(ContentSnapshot.CarbonRod);
+        R(carbon.Ok && carbon.Amount == 2500 && gate.Journal.Coins == 7500, "Carbon rod buy after Lv.5 and chapter 1");
+        R(!gate.BuyRod(ContentSnapshot.SeaRod).Ok && gate.Journal.Coins == 7500, "Sea rod locked before chapter 2");
+        ModStorage.Update(j =>
+        {
+            j.Experience = lv10;
+            j.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+            return true;
+        });
+        gate.Reload();
+        var sea = gate.BuyRod(ContentSnapshot.SeaRod);
+        var wood = gate.BuyRod(ContentSnapshot.WoodRod);
+        R(sea.Ok && sea.Amount == 6000 && wood.Ok && wood.Amount == 200 && gate.Journal.Coins == 1300 &&
+            gate.Journal.Rods.Count == 4, "Sea rod flat price after all sites unlocked");
 
         Fresh(root, "sell", out folder);
         var legacyId = Guid.NewGuid(); var lockedId = Guid.NewGuid();

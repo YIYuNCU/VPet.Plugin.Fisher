@@ -202,7 +202,9 @@ public partial class FishingWindow
                 int d = session.RodDurability(rod.Id);
                 var owned = session.RodSelectable(rod.Id);
                 bool allowed = RodCost.AllowedAtSite(rod.Id, SiteId);
-                string detail = owned ? Join(Format("耐久 {0}/{1}",d,rod.MaxDurability),d*5<=rod.MaxDurability ? Tr("耐久预警") : "") : Tr("未拥有");
+                string detail = owned
+                    ? Join(Format("耐久 {0}/{1}",d,rod.MaxDurability),d*5<=rod.MaxDurability ? Tr("耐久预警") : "")
+                    : Join(Tr("未拥有"), session.RodUnlocked(rod.Id) ? "" : RodRequirement(rod));
                 if (rod.Id == ContentSnapshot.Bamboo)
                     detail = Join(detail, Tr(allowed ? "仅限湖畔使用" : "湖畔专用 · 换竿再用"));
                 else if (owned && RodStress.ExtraWear(rod, Data.At(SiteId).OrderByDescending(f => f.Max).FirstOrDefault(),
@@ -543,21 +545,15 @@ public partial class FishingWindow
             var detail=Format("耐久 {0}/{1}",remaining,max);
             if (rod != null)
             {
-                long unit = RodCost.Repair(rod, 1, Journal, Data);
+                long unit = RodCost.Repair(rod, 1);
                 detail = Join(detail, unit > 0 ? Format("每耐久 {0}", unit) : Tr("免费修"));
             }
             var warning=remaining*5<=max ? Tr(rod==null ? "装置耐久预警" : "钓竿耐久预警") : "";
-            int mapFactor = RodCost.MapFactor(Journal, Data);
             Item(name,rod?.Icon,Join(detail,warning),Tr(remaining>=max ? "耐久已满" : "修理"),price,remaining>=max ? null :
-                ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price),
-                    rod!=null && mapFactor>1 ? Format("行情 ×{0}", mapFactor) : ""),
+                ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price)),
                     ()=>rod==null ? session.RepairDevice() : session.RepairRod(rod.Id),"修理完成"),rod);
         }
-        var rodHeader = Row(Label(Tr("钓竿"),17,true));
-        var factorLabel = Label(Format("行情 ×{0}", RodCost.MapFactor(Journal, Data)),12);
-        factorLabel.ToolTip = Format("随已解锁钓场浮动 · {0} 处", RodCost.MapStage(Journal, Data));
-        rodHeader.Children.Add(factorLabel);
-        Body.Children.Add(rodHeader);
+        Body.Children.Add(Label(Tr("钓竿"),17,true));
         foreach (var rod in Data.Rods)
         {
             string name=Text(rod.Name);
@@ -565,10 +561,12 @@ public partial class FishingWindow
             else
             {
                 long price=session.RodPrice(rod);
-                int mapFactor = RodCost.MapFactor(Journal, Data);
-                Item(name,rod.Icon,Join(Tr("未拥有"),Tr("耐久")+" "+rod.MaxDurability),Tr("购买"),price,
-                    ()=>Confirm("确认购买",Join(name,Format("价格 {0}",price),Tr("耐久")+" "+rod.MaxDurability,
-                        mapFactor>1 ? Format("行情 ×{0}", mapFactor) : ""),()=>session.BuyRod(rod.Id),"购买成功"),rod);
+                bool unlocked=session.RodUnlocked(rod.Id);
+                string detail=Join(Tr("未拥有"),Tr("耐久")+" "+rod.MaxDurability);
+                if (!unlocked) detail=Join(detail,RodRequirement(rod));
+                Item(name,rod.Icon,detail,Tr(unlocked ? "购买" : "未解锁"),unlocked ? price : 0,
+                    unlocked ? ()=>Confirm("确认购买",Join(name,Format("价格 {0}",price),Tr("耐久")+" "+rod.MaxDurability),
+                        ()=>session.BuyRod(rod.Id),"购买成功") : null,rod);
             }
         }
         Body.Children.Add(Label(Tr("鱼饵"),17,true));
@@ -595,6 +593,20 @@ public partial class FishingWindow
         if (Journal.AutoDeviceDurability is int durability)
             Repair(Tr("自动钓鱼装置"),durability,ContentSnapshot.AutoDeviceMax,ContentSnapshot.AutoDeviceRepair);
         else Body.Children.Add(Label(Tr("未获得：完成湖畔第一章后发放。")));
+    }
+
+    string RodRequirement(RodDef rod)
+    {
+        var parts = new List<string>();
+        if (JournalRules.Level(Journal.Experience) < rod.UnlockLevel)
+            parts.Add(string.Format(Tr("需要 Lv.{0}"), rod.UnlockLevel));
+        if (!string.IsNullOrEmpty(rod.RequiresChapter) &&
+            !(Journal.Story?.CompletedChapters?.Contains(rod.RequiresChapter) ?? false))
+        {
+            var chapter = StoryCatalog.Chapter(rod.RequiresChapter);
+            parts.Add(Tr("还需完成前置章节") + (chapter != null ? " · " + Tr(chapter.Title) : ""));
+        }
+        return string.Join(" · ", parts);
     }
 
     string[] BuildSiteLockReasons(Journal journal)

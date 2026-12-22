@@ -1,6 +1,6 @@
 id,name,yellow_right_R,max_durability,repair_price,price,builtin
 core:bamboo,青竹竿,15,60,0,0,true
-core:lightwood,轻木竿,17,100,20,200,true
-core:fiberglass,玻纤竿,19,160,60,800,true
-core:carbon,碳素竿,21,240,150,2500,true
-core:seabreeze,海风竿,23,360,300,6000,true
+core:lightwood,轻木竿,17,100,100,200,true
+core:fiberglass,玻纤竿,19,160,160,800,true
+core:carbon,碳素竿,21,240,240,2500,true
+core:seabreeze,海风竿,23,360,360,6000,true

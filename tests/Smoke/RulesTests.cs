@@ -22,7 +22,10 @@ internal static class RulesTests
         R(content.Rods.Select(r => r.YellowRight).SequenceEqual(new[] { 15, 17, 19, 21, 23 }), "Rod right edges");
         R(content.Rods.Select(r => r.MaxDurability).SequenceEqual(new[] { 60, 100, 160, 240, 360 }), "Rod durability");
         R(content.Rods.Select(r => r.Price).SequenceEqual(new[] { 0, 200, 800, 2500, 6000 }), "Rod prices");
-        R(content.Rods.Select(r => r.RepairPrice).SequenceEqual(new[] { 0, 20, 60, 150, 300 }), "Rod repairs");
+        R(content.Rods.Select(r => r.RepairPrice).SequenceEqual(new[] { 0, 100, 160, 240, 360 }), "Rod repairs");
+        R(content.Rods.Select(r => r.UnlockLevel).SequenceEqual(new[] { 1, 1, 1, 5, 10 }) &&
+            content.Rods.Select(r => r.RequiresChapter).SequenceEqual(new string[] { null, null, null, StoryCatalog.Ch1Id, StoryCatalog.Ch2Id }),
+            "Rod unlock gates");
         R(content.Baits.Select(b => b.Id).SequenceEqual(new[] {
             ContentSnapshot.Bread, ContentSnapshot.Worm, ContentSnapshot.Nectar,
             ContentSnapshot.Corn, ContentSnapshot.Shrimp, ContentSnapshot.BareHook }), "Bait ids");

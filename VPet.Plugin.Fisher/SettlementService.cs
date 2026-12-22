@@ -502,7 +502,8 @@ internal sealed class SettlementService
             var def = data?.Rods.FirstOrDefault(r => r.Id == id);
             if (def == null || !def.Purchasable || def.Price <= 0) throw new TradeRejectedException("钓竿无效");
             if (j.Rods.Any(r => r.Id == id)) throw new TradeRejectedException("已拥有该钓竿");
-            cost = RodCost.Purchase(def, j, data);
+            if (!RodCost.Unlocked(def, j, Fixture)) throw new TradeRejectedException("尚未解锁该钓竿");
+            cost = RodCost.Purchase(def);
             if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
             j.Coins -= cost;
             j.Rods.Add(new RodState(def.Id, def.MaxDurability));
@@ -566,7 +567,7 @@ internal sealed class SettlementService
             if (def == null || index < 0) throw new TradeRejectedException("钓竿无效");
             int missing = def.MaxDurability - j.Rods[index].Durability;
             if (missing <= 0) throw new TradeRejectedException("装备已满耐久");
-            cost = RodCost.Repair(def, missing, j, data);
+            cost = RodCost.Repair(def, missing);
             if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
             j.Coins -= cost;
             SetRod(j, index, def.MaxDurability);

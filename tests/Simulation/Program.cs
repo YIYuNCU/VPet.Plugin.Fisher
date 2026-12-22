@@ -21,14 +21,14 @@ for (int site = 0; site < 3; site++)
         }
 
 var sb = new StringBuilder();
-sb.AppendLine("# Fisher 0.7.0 经济与规则模拟");
+sb.AppendLine("# Fisher 0.7.4 经济与规则模拟（六次修订后）");
 sb.AppendLine();
-sb.AppendLine($"> 生成日期：{DateTime.Now:yyyy-MM-dd} · 固定随机种子（各组可复现）· 程序 `tests/Simulation` · 候选规则来自 `docs/12` 第 3–5 节。");
+sb.AppendLine($"> 生成日期：{DateTime.Now:yyyy-MM-dd} · 固定随机种子（各组可复现）· 程序 `tests/Simulation` · 含 0.7.4 现行鱼饵限制与六次修订经济价格；与 0.7.0 规则冻结报告分开存档。");
 sb.AppendLine();
 sb.AppendLine("## 口径");
 sb.AppendLine();
 sb.AppendLine("- 主矩阵：3 场地 × 手动/自动 × 5 饵，每组 100,000 次，共 3,000,000 次。主矩阵采用中性环境（本地时间 12:00、晴天、非晨昏、非涨潮）与手动均匀落点；手动开启保底，自动不抽王、不推进保底。");
-sb.AppendLine("- 鱼竿按场地阶段统一使用轻木竿 / 玻纤竿 / 碳素竿，手动与自动同阶段同竿；饲料按每份次数摊销；鱼竿维修按 `满修价 / 最大耐久 × 实际磨损` 摊销；自动装置按 `120 / 120 = 1` 渔币/次摊销。只计算自动售价 0.65 一次，出售不再二次折价。");
+sb.AppendLine("- 鱼竿按场地阶段统一使用轻木竿 / 玻纤竿 / 碳素竿，手动与自动同阶段同竿；饲料按每份次数摊销；鱼竿维修按 `满修价 / 最大耐久 × 实际磨损` 摊销（0.7.4 六次修订为固定平铺价，不随地图倍率变化）；自动装置按 `120 / 120 = 1` 渔币/次摊销。只计算自动售价 0.65 一次，出售不再二次折价。");
 sb.AppendLine("- 每次遭遇先按物种克重区间均匀抽重；内置鱼的重量系数 `w = 0.90 + 0.20 × 克重分位`，作用于拉力、体力、色带 `k / w` 与自动惩罚；外部 API 1 鱼保持 `w = 1`。手动单次时间 = 咬钩等待 + 遛鱼时间（体力 × w / 18），中等熟练度按鱼星级、场地与重量系数取 `0.98 − 0.05×(星−1) − 0.015×场地 − 0.03×(w−1)/0.10`，范围 [0.35, 0.99]；自动按第 3 节公式以百分数判定并直接使用咬钩等待时间。时间用于每小时净收益折算，不替代逐帧验证。");
 sb.AppendLine("- 拒绝、空池或无效饵的单组没有可执行轮次，不计入收益；P10/P50/P90 为单次净收益分位数（含失败与成本）。");
 sb.AppendLine();
@@ -182,7 +182,7 @@ sb.AppendLine();
 var players = SimulatePlayers(content, 1000);
 sb.AppendLine("## 7. 1000 名新档玩家模拟");
 sb.AppendLine();
-sb.AppendLine("玩家从空钱包、青竹竿、免费面包屑开始；低/中/高熟练度使用主模拟的手动成功率偏移 −0.12/0/+0.06；收藏优先保留每个鱼种 3 条普通重复后再出售，出售优先立即出售未受保护重复鱼。首次购竿指攒够 200 渔币购买轻木竿；求 Lv.5/ Lv.10 的时间按当前已解锁场地推进，最长为 180 分钟，未达标记入未完成率。");
+sb.AppendLine("玩家从空钱包、青竹竿、免费面包屑开始；低/中/高熟练度使用主模拟的手动成功率偏移 −0.12/0/+0.06；收藏优先保留每个鱼种 3 条普通重复后再出售，出售优先立即出售未受保护重复鱼。首次购竿指攒够 200 渔币购买轻木竿；玻纤竿 800 无门槛，碳素竿 2500 需 Lv.5、海风竿 6000 需 Lv.10（模拟假设对应章节已完成；不模拟离图限制与鱼竿应力额外磨损）；求 Lv.5/ Lv.10 的时间按当前已解锁场地推进，最长为 180 分钟，未达标记入未完成率。");
 sb.AppendLine();
 sb.AppendLine("| 熟练度 | 策略 | 人数 | 首次购竿中位(分) | Lv.5 中位(分) | Lv.10 中位(分) | 180 分到达 Lv.10 | 最终渔币中位 | 净收益/时中位 | 最长连续失败 |");
 sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|");
@@ -346,7 +346,7 @@ static PlayerResult PlayPlayer(ContentSnapshot content, int index)
     double offset = skill switch { "low" => -.12, "medium" => 0, _ => .06 };
     var rng = new Random(200000 + index);
     double coins = 0, earned = 0, time = 0, xp = 0;
-    bool wood = false, fiber = false, carbon = false;
+    bool wood = false, fiber = false, carbon = false, sea = false;
     double? firstRod = null, creek = null, coast = null;
     int maxFail = 0, failStreak = 0;
     var seen = new HashSet<string>();
@@ -401,14 +401,12 @@ static PlayerResult PlayPlayer(ContentSnapshot content, int index)
             }
             if (level >= 10 && coast == null) coast = time / 60;
         }
-        double rodWearCost;
-        if (site == 2) rodWearCost = (carbon ? 150.0 / 240 : fiber ? 60.0 / 160 : wood ? 20.0 / 100 : 0) * fish.Wear;
-        else if (site == 1) rodWearCost = (fiber ? 60.0 / 160 : wood ? 20.0 / 100 : 0) * fish.Wear;
-        else rodWearCost = (wood ? 20.0 / 100 : 0) * fish.Wear;
+        double rodWearCost = (wood || fiber || carbon || sea ? 1.0 : 0.0) * fish.Wear;
         coins -= rodWearCost;
         if (!wood && coins >= 200) { coins -= 200; wood = true; firstRod = time / 60; }
-        if (JournalRules.Level((long)Math.Round(xp)) >= 5 && !fiber && coins >= 800) { coins -= 800; fiber = true; }
-        if (JournalRules.Level((long)Math.Round(xp)) >= 10 && !carbon && coins >= 2500) { coins -= 2500; carbon = true; }
+        if (!fiber && coins >= 800) { coins -= 800; fiber = true; }
+        if (level >= 5 && !carbon && coins >= 2500) { coins -= 2500; carbon = true; }
+        if (level >= 10 && !sea && coins >= 6000) { coins -= 6000; sea = true; }
     }
     if (JournalRules.Level((long)Math.Round(xp)) >= 5 && creek == null) creek = time / 60;
     if (JournalRules.Level((long)Math.Round(xp)) >= 10 && coast == null) coast = time / 60;

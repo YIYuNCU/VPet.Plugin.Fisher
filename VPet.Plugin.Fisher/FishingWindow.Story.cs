@@ -114,10 +114,10 @@ public partial class FishingWindow
         if (reward.Id == "reward:vol1.ch1.complete")
         {
             list.Add(Tr("湖畔之外水势更急，先备好轻木竿。"));
-            list.Add(Tr("新水岸工料更贵，青竹竿只适合湖畔。"));
+            list.Add(Tr("青竹竿只适合湖畔，去新水岸前记得换竿。"));
         }
         else if (reward.Id == "reward:vol1.ch2.complete")
-            list.Add(Tr("海岸工料再涨，留意钓竿与修理费。"));
+            list.Add(Tr("海岸鱼势更急，留意钓竿耐久与修理费。"));
         if (reward.Coins > 0) list.Add(reward.Coins + " " + Tr("渔币"));
         if (!string.IsNullOrEmpty(reward.BaitId) && reward.BaitUses > 0)
         {

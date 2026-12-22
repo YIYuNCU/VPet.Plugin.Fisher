@@ -39,7 +39,9 @@ internal readonly record struct FishRule(double Pull, int Energy, double Reactio
 // 0.7.0 frozen first-pass built-in rule table. Keep IDs aligned with Species.All.
 internal static class BuiltinRules
 {
-    public static readonly int[] PriceBase = [8, 18, 45, 130, 450, 1500];
+    // 0.7.4 sixth revision compresses high-rank sell prices so targeted bait in new scenes
+    // cannot turn legendary/king catches into a coin faucet (see docs/0.7.4/RESULTS.md §10).
+    public static readonly int[] PriceBase = [8, 16, 36, 60, 80, 320];
     public static readonly int[] XpBase = [5, 10, 25, 60, 150, 500];
     // Rarity distribution before pity modifiers, from docs/08 section 7.1.
     public static readonly double[] TierWeights = [55, 25, 13, 5, 1.8, .2];
@@ -107,43 +109,25 @@ internal static class RodCost
     public static bool AllowedAtSite(string rodId, string siteId) =>
         rodId != ContentSnapshot.Bamboo || siteId == "lake";
 
-    public static int MapStage(Journal journal, ContentSnapshot data)
+    // Rods unlock through the same level + chapter progression as sites; coins only pay the
+    // flat purchase/repair price and never scale with unlocked map count.
+    public static bool Unlocked(RodDef rod, Journal journal, bool chapterFixture)
     {
-        if (journal == null) return 1;
-        var sites = data != null && data.SiteIds.Length > 0 ? data.SiteIds : ContentSnapshot.Sites;
-        int unlocked = 0;
-        foreach (var site in sites)
-            if (JournalRules.IsSiteUnlocked(journal, site, false, data)) unlocked++;
-        return Math.Max(1, unlocked);
+        if (rod == null) return false;
+        if (rod.UnlockLevel <= 1 && string.IsNullOrEmpty(rod.RequiresChapter)) return true;
+        int level = JournalRules.Level(journal?.Experience ?? 0);
+        if (level < rod.UnlockLevel) return false;
+        if (string.IsNullOrEmpty(rod.RequiresChapter) || chapterFixture) return true;
+        return journal?.Story?.CompletedChapters?.Contains(rod.RequiresChapter) == true;
     }
 
-    public static int MapFactor(Journal journal, ContentSnapshot data) =>
-        MapStage(journal, data) switch { <= 1 => 1, 2 => 10, 3 => 20, var stage => 20 + (stage - 3) * 10 };
+    public static long Purchase(RodDef rod) => rod == null || rod.Price <= 0 ? 0 : rod.Price;
 
-    static decimal RepairPerDurability(RodDef rod) => rod?.Id switch
+    // RepairPrice is the full-repair price for every rod (built-in and external).
+    public static long Repair(RodDef rod, int missing)
     {
-        ContentSnapshot.Bamboo => 0m,
-        ContentSnapshot.WoodRod => 1m,
-        ContentSnapshot.FiberRod => 2m,
-        ContentSnapshot.CarbonRod => 4m,
-        ContentSnapshot.SeaRod => 6m,
-        _ => rod != null && rod.MaxDurability > 0
-            ? Math.Max(0m, (decimal)rod.RepairPrice / rod.MaxDurability)
-            : 0m
-    };
-
-    public static long Purchase(RodDef rod, Journal journal, ContentSnapshot data)
-    {
-        if (rod == null || rod.Price <= 0) return 0;
-        decimal cost = (decimal)rod.Price * MapFactor(journal, data);
-        return cost >= long.MaxValue ? long.MaxValue : (long)Math.Ceiling(cost);
-    }
-
-    public static long Repair(RodDef rod, int missing, Journal journal, ContentSnapshot data)
-    {
-        if (rod == null || missing <= 0) return 0;
-        decimal cost = RepairPerDurability(rod) * missing * MapFactor(journal, data);
-        if (cost <= 0) return 0;
+        if (rod == null || missing <= 0 || rod.MaxDurability <= 0 || rod.RepairPrice <= 0) return 0;
+        decimal cost = (decimal)rod.RepairPrice * missing / rod.MaxDurability;
         return cost >= long.MaxValue ? long.MaxValue : (long)Math.Ceiling(cost);
     }
 }

@@ -121,13 +121,19 @@ internal sealed class FishingSession
 
     public bool RodAllowedAtSite(string rodId, string siteId) => RodCost.AllowedAtSite(rodId, siteId);
 
-    public long RodPrice(RodDef rod) => RodCost.Purchase(rod, settlement.Journal, store.Current);
+    public bool RodUnlocked(string rodId)
+    {
+        var def = store.Current.Rods.FirstOrDefault(r => r.Id == rodId);
+        return RodCost.Unlocked(def, settlement.Journal, fixture());
+    }
+
+    public long RodPrice(RodDef rod) => RodCost.Purchase(rod);
 
     public long RodRepairQuote(RodDef rod)
     {
         if (rod == null) return 0;
         int missing = rod.MaxDurability - RodDurability(rod.Id);
-        return RodCost.Repair(rod, missing, settlement.Journal, store.Current);
+        return RodCost.Repair(rod, missing);
     }
 
     public bool RodSelectable(string rodId)
