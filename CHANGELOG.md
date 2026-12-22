@@ -1,6 +1,6 @@
 # Fisher 开发记录
 
-## 0.7.3 · 剧情复看与噩梦强化（2026-12-22，本地实现并完成自动化验证，未部署、未打标签、未推送）
+## 0.7.3 · 剧情复看与噩梦强化（2026-12-22，本地实现并部署到 Steam VPet 内部试玩，未打标签、未推送）
 
 - 版本与配置：工程版本升级至 `0.7.3`、清单 `ver#703`、DLL `0.7.3.0`；存档维持 `Version=2, Revision=3`，无存档迁移。
 - 剧情复看：日记新增「复看剧情」区，只列出 `SeenEvents` 中已看过的序幕、章节开场/完结、尾声与收集品事件；复看以 `replay: true` 走独立播放路径，不调用 `MarkStoryEventSeen` / `Evaluate`、不重复发奖、不显示奖励卡片，结束/跳过后返回日记。
@@ -9,7 +9,7 @@
 - 力度条速度：新增 `FishingModeProfile.BarSpeed`，同时绑定遛鱼张力条变化与抛竿蓄力条填充速度（`Tension += dt × BarSpeed × ((held ? 26 : -32) + pull)`；`castPower = clamp((now - castStart) × BarSpeed, 0, 1)`）。模式倍率为剧情 0.90 / 简单 1.00 / 困难 1.12 / 噩梦 1.35 / 自定义 `0.90 + 0.0125 × 脱钩基础值`；模式面板与设置摘要显示「力度速度 ×」。
 - 四语与版本：四语 `.lps` 新增「复看剧情」「上一幕」「开场」「力度速度」键至各 **534 键** 对齐；`package.py`、`Scan` 与 `info.lps` 同步 `0.7.3` / `ver#703`。详见 [0.7.3 验收记录](docs/0.7.3/RESULTS.md)。
 - 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项、`docs/0.3.2/check.py`、四语 534 键逐键对齐、`Simulation`/`Check`/`Scan` 编译通过；`Check.exe --story-only`、`--story-gallery`、`--interaction-only` 全部 PASS；`tools/package.py` 产出 `artifacts/build/Fisher-local-WPF.zip`（119 文件，80,135,712 字节，扫描 1/1 DLL 无阻止项，DLL `0.7.3+6db7f36e72a206ee38b052ae8d4907302b3950b0`，SHA-256 `5de869fa250a6b47bedf08f0a681b3bf02c70208672679665d177e4e9bfa311d`）。
-- 状态：未部署 Steam VPet（线上仍为 0.7.2 设置热修 `bebb828`），未打标签或推送；真实宿主人工复看/上一幕手感与噩梦实战难度待人工验收。回退可直接回退源码至 `8cd713e` 重新构建，存档无需迁移。
+- 2026-12-22 部署：备份原 0.7.2 设置热修模组至 `artifacts/backup/Fisher-0.7.2-steam-mod-before-0.7.3-20261222-134244` 后，清空 Steam VPet `mod/1350_桌宠钓鱼日记` 并完整解压 `Fisher-local-WPF.zip`（119/119 文件 SHA-256 逐项一致，DLL `0.7.3+6db7f36`，`ModData/Fisher` 未触碰），已启动 Steam VPet（PID 20880，`Responding=True`）；未打标签或推送远端，真实宿主人工体验仍待验收。
 
 ## 0.7.2 · 纯 WPF 钓场（2026-12-20，本地实现并部署到 Steam VPet 内部试玩）
 
