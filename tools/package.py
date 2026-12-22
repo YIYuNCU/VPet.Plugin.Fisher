@@ -6,7 +6,7 @@ from shutil import copyfileobj
 import subprocess,hashlib
 root=Path(__file__).resolve().parents[1]
 mod=root/'VPet.Plugin.Fisher/1350_桌宠钓鱼日记'
-if 'ver#1000:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
+if 'ver#10000:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
     raise RuntimeError('Expected Fisher 1.0.0 manifest')
 files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','ja')]
 files+=['plugin/VPet.Plugin.Fisher.dll']
