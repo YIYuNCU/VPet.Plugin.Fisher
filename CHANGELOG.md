@@ -2,6 +2,8 @@
 
 ## 0.7.4 · 鱼篓扩容、旧档清理与冲刺/卸力强化（2026-12-22，本地实现并部署到 Steam VPet 内部试玩，未打标签、未推送）
 
+- 2026-12-22 二次修订（**版本号保持 0.7.4 / ver#704**）：面包屑低于 15 开放领取；自动钓鱼改为完成三章剧情后解锁，自定义模式允许自动钓鱼（仍需三章解锁）；咬钩播放 `fish_surface.mp3`、钓到鱼播放 `fish_caught.mp3`；天气按 3 小时时段保持且重启不变，自定义模式可在设置页/模式面板配置六种天气相对概率（Setting 持久化）；冲刺/卸力提示：剧情保留动作指引、简单/困难/自定义仅显示「冲刺/卸力」状态、噩梦隐藏文字仅用橙/青颜色与场景几何提示；自定义模式捕获标记 `Origin=Custom`，不计剧情、图鉴、接取物或销售进度（鱼可入篓/出售，存档校验兼容）；噩梦脱钩基础值 40→60、绿区回落 3→1，困难上调至候鱼 18–52 s / 基础 36 / 回落 4 / 试探上限 12 / 直咬 0.10 / 试探强度 0.18 / 浅钩 36 / 力度速度 1.28。四语 `.lps` 各 **546 键**；Release Rebuild 0/0、Smoke 33 项、`check.py`、`Simulation`/`Scan` 编译与 `Check.exe --story-only` / `--interaction-only` / `--auto` 通过；本地包 `Fisher-local-WPF.zip` 119 文件，80,142,239 字节，DLL `0.7.4+92a94653cd3ebc6e94464dd97b9b2384efe4972e`，SHA-256 `ef91a27bf83e4d9333dea90d96f54680aaf70933ccf80bcf733f076002458232`；二次修订包尚未部署 Steam VPet（线上仍为 0.7.4 初版 `5595378`），详见 [0.7.4 二次修订](docs/0.7.4/RESULTS.md#6-2026-12-22-二次修订版本号保持-074--ver704)。
+
 - 版本与配置：工程版本升级至 `0.7.4`、清单 `ver#704`、DLL `0.7.4.0`；存档维持 `Version=2, Revision=3`，无存档迁移。
 - 鱼篓扩容：初始容量降至 **30**，完成第一/二/三章依次解锁 `60 / 100 / 120`；`StoryRewardDef.BagCapacity` + `JournalRules.Capacity` 动态计算，旧存档按已完成章节即时生效；章节奖励行显示目标容量。
 - 旧档鱼：`Journal.BagCount`/`Full` 排除 `Origin=Legacy`，`ModStorage.Append` 不再因满篓阻止旧档鱼记录；新增 `SettlementService.ClearLegacyFish()` / `FishingSession.ClearLegacyFish()` 原子清理鱼篓全部旧档鱼并保留图鉴历史；鱼篓面板新增「一键清理旧档鱼 ({0})」按钮；v1 迁移报告按非旧档鱼口径计算 overflow。
