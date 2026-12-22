@@ -32,8 +32,18 @@ internal sealed class SettlementService
     public bool Full => Journal.Full;
     public bool Fixture => fixture?.Invoke() ?? false;
     public bool HostLinkBlocked => Journal?.Orders?.HostLinkBlocked == true ||
-        (Journal?.Orders?.Orders?.Any(o => o.HostPayout is HostPayoutState.Requesting or HostPayoutState.Blocked) ?? false);
+        (Journal?.Orders?.ExchangeState is HostPayoutState.Pending or HostPayoutState.Requesting);
     public bool HostAdapterAvailable => hostSaveKey != null && hostMoney != null && addHostMoney != null;
+    public HostProgress CurrentHostProgress()
+    {
+        try { return hostProgress?.Invoke() ?? HostProgress.Default; }
+        catch { return HostProgress.Default; }
+    }
+    public long HostExchangeDailyCapCents()
+    {
+        var progress = CurrentHostProgress();
+        return OrderEngine.HostExchangeDailyCapCents(progress.Level, progress.LevelMax);
+    }
 
     public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null,
         Func<string> hostSaveKey = null, Func<double> hostMoney = null, Action<double> addHostMoney = null,
@@ -536,8 +546,7 @@ internal sealed class SettlementService
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
-    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds, bool hostMoneyEnabled,
-        DateTime? now = null)
+    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds, DateTime? now = null)
     {
         string error = "";
         OrderSubmitResult result = null;
@@ -592,158 +601,152 @@ internal sealed class SettlementService
                 j.BaitUses[order.RewardBaitId] = (int)Math.Clamp(uses + order.RewardBaitUses, 0, 1_000_000_000L);
             }
             var stamps = OrderEngine.GrantStamps(state, order);
-            long hostCents = 0;
-            if (hostMoneyEnabled && !state.HostLinkBlocked)
-            {
-                string key = "";
-                try { key = hostSaveKey?.Invoke() ?? ""; } catch { key = ""; }
-                HostProgress progress = HostProgress.Default;
-                try { if (hostProgress != null) progress = hostProgress(); } catch { progress = HostProgress.Default; }
-                long alreadyTodayCents = state.Orders
-                    .Where(o => o != null && o.Id != order.Id && o.Day == order.Day &&
-                        o.HostPayout is HostPayoutState.Pending or HostPayoutState.Requesting or HostPayoutState.Paid)
-                    .Sum(o => Math.Max(0, o.HostMoneyCents));
-                long cents = OrderEngine.HostMoneyCents(selected, order.Day, progress, alreadyTodayCents);
-                if (cents > 0)
-                {
-                    if (!string.IsNullOrWhiteSpace(key) && addHostMoney != null && hostMoney != null)
-                    {
-                        order.HostPayout = HostPayoutState.Pending;
-                        order.HostMoneyCents = cents;
-                        order.HostSaveKey = key;
-                        hostCents = cents;
-                    }
-                    else
-                    {
-                        state.HostLinkBlocked = true;
-                        order.HostPayout = HostPayoutState.Blocked;
-                        order.HostMoneyCents = cents;
-                    }
-                }
-                else if (string.IsNullOrWhiteSpace(key) || addHostMoney == null || hostMoney == null)
-                {
-                    state.HostLinkBlocked = true;
-                }
-            }
             JournalRules.SyncUnlocks(j, Fixture, data);
             AddTransaction(j, "order_submit", order.Id, order.RewardCoins, order.RewardXp, order.SpeciesId ?? "");
             result = new OrderSubmitResult(true, "", order.RewardCoins, order.RewardXp, order.RewardBaitId,
-                order.RewardBaitUses, stamps, hostCents, order.HostPayout);
+                order.RewardBaitUses, stamps);
             return true;
         }, false, code => error = code);
         if (!ok) return new OrderSubmitResult(false, error.Length > 0 ? error : "保存失败");
         return result ?? new OrderSubmitResult(false, "保存失败");
     }
 
-    public HostPayoutResult SettlePendingHostMoney(string orderId)
+    public HostExchangeResult ExchangeHostMoney(long coins, bool hostLinkEnabled, DateTime? now = null)
     {
-        if (ReadOnly) return new HostPayoutResult(false, "保存失败", 0, HostPayoutState.Blocked);
+        const string blockedText = "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。";
+        if (ReadOnly) return new HostExchangeResult(false, "保存失败");
+        if (!hostLinkEnabled) return new HostExchangeResult(false, "请先在设置中开启本体金钱联动");
+        if (coins <= 0 || coins > 1_000_000_000) return new HostExchangeResult(false, "请输入大于 0 的整数渔币数量");
+        DateTime stamp = now ?? DateTime.Now;
+        RefreshOrders(stamp);
+        var currentState = Journal?.Orders ?? new OrderState();
+        HostProgress progress = CurrentHostProgress();
+        long capCents = OrderEngine.HostExchangeDailyCapCents(progress.Level, progress.LevelMax);
+        if (HostLinkBlocked)
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, currentState.ExchangedHostCentsToday), capCents);
         if (!HostAdapterAvailable)
         {
-            var blocked = CompleteHostPayout(orderId, false);
-            return blocked.Ok ? new HostPayoutResult(false, "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。",
-                0, HostPayoutState.Blocked) : blocked;
+            MarkHostBlocked();
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
         }
-        var order = Journal?.Orders?.Orders?.FirstOrDefault(o => o.Id == orderId);
-        if (order == null) return new HostPayoutResult(false, "该委托已失效", 0, HostPayoutState.Blocked);
-        if (order.HostPayout == HostPayoutState.Paid)
-            return new HostPayoutResult(true, "", order.HostMoneyCents / 100.0, HostPayoutState.Paid);
+        if (coins > long.MaxValue / OrderEngine.HostExchangeHostCentsPerCoin)
+            return new HostExchangeResult(false, "请输入大于 0 的整数渔币数量");
+        long requestedHostCents = coins * OrderEngine.HostExchangeHostCentsPerCoin;
         string key = "";
-        try { key = hostSaveKey() ?? ""; } catch { key = ""; }
-        var begin = BeginHostPayout(orderId, key);
-        if (!begin.Ok) return begin;
-        if (begin.State != HostPayoutState.Requesting) return begin;
-        double before;
-        try { before = hostMoney(); } catch { before = double.NaN; }
-        if (!double.IsFinite(before))
+        try { key = hostSaveKey?.Invoke() ?? ""; } catch { key = ""; }
+        if (string.IsNullOrWhiteSpace(key))
         {
-            var fail = CompleteHostPayout(orderId, false);
-            return fail.Ok ? new HostPayoutResult(false, "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。",
-                begin.Amount, HostPayoutState.Blocked) : fail;
+            MarkHostBlocked();
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+        }
+        string error = "";
+        bool begun = Change(j =>
+        {
+            var state = j.Orders;
+            if (state.HostLinkBlocked || state.ExchangeState != HostPayoutState.None)
+                throw new TradeRejectedException(blockedText);
+            long used = Math.Max(0, state.ExchangedHostCentsToday);
+            long remaining = Math.Max(0, capCents - used);
+            if (requestedHostCents > remaining)
+                throw new TradeRejectedException("今日兑换额度已达上限");
+            if (j.Coins < coins) throw new TradeRejectedException("渔币不足");
+            j.Coins -= coins;
+            state.ExchangedHostCentsToday = used + requestedHostCents;
+            state.ExchangeState = HostPayoutState.Pending;
+            state.ExchangeRequestId = Guid.NewGuid();
+            state.ExchangeCoins = coins;
+            state.ExchangeHostCents = requestedHostCents;
+            state.ExchangeSaveKey = key;
+            AddTransaction(j, "exchange_host_begin", state.ExchangeRequestId.ToString(), -coins, 0, "");
+            return true;
+        }, false, code => error = code);
+        if (!begun)
+            return new HostExchangeResult(false, error.Length > 0 ? error : "保存失败", 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+
+        string keyNow = "";
+        try { keyNow = hostSaveKey?.Invoke() ?? ""; } catch { keyNow = ""; }
+        double before = double.NaN;
+        try { before = hostMoney(); } catch { before = double.NaN; }
+        if (keyNow != key || !double.IsFinite(before))
+        {
+            FailHostExchange(coins, requestedHostCents);
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+        }
+        string requestError = "";
+        bool requesting = Change(j =>
+        {
+            var state = j.Orders;
+            if (state.ExchangeState != HostPayoutState.Pending || state.ExchangeCoins != coins ||
+                state.ExchangeHostCents != requestedHostCents) return false;
+            state.ExchangeState = HostPayoutState.Requesting;
+            AddTransaction(j, "exchange_host_request", state.ExchangeRequestId.ToString(), 0, 0, "");
+            return true;
+        }, false, code => requestError = code);
+        if (!requesting)
+        {
+            FailHostExchange(coins, requestedHostCents);
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
         }
         bool credited;
         try
         {
-            addHostMoney(begin.Amount);
+            addHostMoney(requestedHostCents / 100.0);
             credited = true;
         }
         catch { credited = false; }
-        var completed = CompleteHostPayout(orderId, credited);
-        if (credited) return completed;
-        return new HostPayoutResult(false, completed.Error.Length > 0 ? completed.Error :
-            "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。", 0, HostPayoutState.Blocked);
-    }
-
-    HostPayoutResult BeginHostPayout(string orderId, string currentSaveKey)
-    {
-        string error = "";
-        double amount = 0;
-        HostPayoutResult result = null;
-        bool ok = Change(j =>
+        if (!credited)
+        {
+            FailHostExchange(coins, requestedHostCents);
+            return new HostExchangeResult(false, blockedText, 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+        }
+        bool completed = Change(j =>
         {
             var state = j.Orders;
-            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
-            if (order == null)
-            {
-                error = "该委托已失效";
-                return false;
-            }
-            if (order.HostPayout == HostPayoutState.Paid)
-            {
-                result = new HostPayoutResult(true, "", 0, HostPayoutState.Paid);
-                return true;
-            }
-            if (order.HostPayout != HostPayoutState.Pending)
-            {
-                error = state.HostLinkBlocked || order.HostPayout == HostPayoutState.Blocked
-                    ? "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"
-                    : "宿主存档与委托记录不一致，已停用本体金钱联动。";
-                return false;
-            }
-            if (string.IsNullOrWhiteSpace(currentSaveKey) || order.HostSaveKey != currentSaveKey)
-            {
-                state.HostLinkBlocked = true;
-                order.HostPayout = HostPayoutState.Blocked;
-                error = "宿主存档与委托记录不一致，已停用本体金钱联动。";
-                return false;
-            }
-            order.HostPayout = HostPayoutState.Requesting;
-            AddTransaction(j, "order_host_request", order.Id, 0, 0, order.SpeciesId ?? "");
-            amount = order.HostMoneyCents / 100.0;
-            result = new HostPayoutResult(true, "", amount, HostPayoutState.Requesting);
+            state.ExchangeState = HostPayoutState.None;
+            state.ExchangeRequestId = Guid.Empty;
+            state.ExchangeCoins = 0;
+            state.ExchangeHostCents = 0;
+            state.ExchangeSaveKey = "";
+            AddTransaction(j, "exchange_host_paid", Guid.NewGuid().ToString(), 0, 0, "");
             return true;
-        }, false, code => error = code);
-        if (!ok) return new HostPayoutResult(false, error.Length > 0 ? error : "保存失败", 0, HostPayoutState.Blocked);
-        return result ?? new HostPayoutResult(true, "", 0, HostPayoutState.Paid);
+        }, false);
+        if (!completed)
+            return new HostExchangeResult(false, "保存失败", 0, 0,
+                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+        return new HostExchangeResult(true, "", coins, requestedHostCents,
+            Math.Max(0, Journal.Orders.ExchangedHostCentsToday), capCents);
     }
 
-    HostPayoutResult CompleteHostPayout(string orderId, bool credited)
+    void MarkHostBlocked()
     {
-        string error = "";
-        double amount = 0;
-        bool ok = Change(j =>
+        if (ReadOnly) return;
+        Change(j => { j.Orders.HostLinkBlocked = true; return true; }, false);
+    }
+
+    void FailHostExchange(long coins, long hostCents)
+    {
+        if (ReadOnly) return;
+        Change(j =>
         {
             var state = j.Orders;
-            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
-            if (order == null)
-            {
-                error = "该委托已失效";
-                return false;
-            }
-            if (!credited)
-            {
-                state.HostLinkBlocked = true;
-                order.HostPayout = HostPayoutState.Blocked;
-                error = "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。";
-                return false;
-            }
-            order.HostPayout = HostPayoutState.Paid;
-            amount = order.HostMoneyCents / 100.0;
-            AddTransaction(j, "order_host_money", order.Id, 0, 0, order.SpeciesId ?? "");
+            j.Coins = j.Coins > long.MaxValue - coins ? long.MaxValue : j.Coins + coins;
+            state.ExchangedHostCentsToday = Math.Max(0, state.ExchangedHostCentsToday - hostCents);
+            state.ExchangeState = HostPayoutState.None;
+            state.ExchangeRequestId = Guid.Empty;
+            state.ExchangeCoins = 0;
+            state.ExchangeHostCents = 0;
+            state.ExchangeSaveKey = "";
+            state.HostLinkBlocked = true;
+            AddTransaction(j, "exchange_host_refund", Guid.NewGuid().ToString(), coins, 0, "");
             return true;
-        }, false, code => error = code);
-        return ok ? new HostPayoutResult(true, "", amount, HostPayoutState.Paid)
-            : new HostPayoutResult(false, error.Length > 0 ? error : "保存失败", 0, HostPayoutState.Blocked);
+        }, false);
     }
 
     public TradeResult BuyRod(string id)

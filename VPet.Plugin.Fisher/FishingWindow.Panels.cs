@@ -690,7 +690,7 @@ public partial class FishingWindow
     string orderDetailId = "", orderSelectionFor = "";
     readonly HashSet<Guid> orderSelection = [];
 
-    static string OrderMoney(long cents) => (cents / 100.0).ToString("0.00");
+    static string OrderMoney(long cents) => (cents / 100.0).ToString("0.##");
 
     string OrderRequirement(DailyOrder order)
     {
@@ -745,8 +745,37 @@ public partial class FishingWindow
         if (session.OrdersClockRollback)
             Body.Children.Add(Label(Tr("系统日期早于委托日期，已保持当前委托。"), 12));
         if (session.HostLinkBlocked)
-            Body.Children.Add(Label(Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"), 12));
+            Body.Children.Add(Label(Tr("宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。"), 12));
         if (uiNotice.Length > 0) Body.Children.Add(Label(uiNotice));
+        Body.Children.Add(Label(Tr("渔币兑换桌宠币"), 17, true));
+        Body.Children.Add(Label(Tr("1 渔币 = 10 桌宠币 · 单向兑换"), 12));
+        long exchangeCapCents = session.HostExchangeDailyCapCents;
+        long exchangedTodayCents = session.ExchangedHostCentsToday;
+        Body.Children.Add(Label(Format("今日额度：{0}/{1} 桌宠币", OrderMoney(exchangedTodayCents),
+            OrderMoney(exchangeCapCents)), 12));
+        if (!settings.HostMoneyLinkEnabled)
+            Body.Children.Add(Label(Tr("请先在设置中开启本体金钱联动"), 12));
+        long maxExchangeCoins = Math.Max(0, Math.Min(Journal.Coins, (exchangeCapCents - exchangedTodayCents) / OrderEngine.HostExchangeHostCentsPerCoin));
+        var exchangeInput = new TextBox { Width = 70, MaxLength = 10, Text = maxExchangeCoins.ToString(), VerticalAlignment = VerticalAlignment.Center };
+        var exchangeButton = ButtonFor(Tr("兑换"), () =>
+        {
+            if (!CanTrade) return;
+            if (!long.TryParse(exchangeInput.Text.Trim(), out long amount) || amount <= 0)
+            {
+                uiNotice = Tr("请输入大于 0 的整数渔币数量");
+            }
+            else
+            {
+                var result = session.ExchangeHostMoney(amount, settings.HostMoneyLinkEnabled);
+                uiNotice = result.Ok
+                    ? Format("已兑换：消耗 {0} 渔币，获得 {1} 桌宠币", result.CoinsSpent, OrderMoney(result.HostMoneyCents))
+                    : Tr(result.Error);
+            }
+            RefreshInfo();
+            Orders(true);
+        }, true);
+        exchangeButton.IsEnabled = CanTrade;
+        Body.Children.Add(Row(Label(Tr("消耗渔币")), exchangeInput, exchangeButton));
         foreach (var order in state.Orders.OrderBy(o => o.Slot))
         {
             var box = new Grid();
@@ -755,12 +784,6 @@ public partial class FishingWindow
             var info = new StackPanel();
             info.Children.Add(Label(Join(OrderRequirement(order), OrderStatusText(order)), 15, true));
             info.Children.Add(Label(Join(Tr("委托奖励"), OrderRewardLine(order)), 12));
-            if (order.HostPayout == HostPayoutState.Pending)
-                info.Children.Add(Label(Format("本体奖励待核对：{0} 金钱", OrderMoney(order.HostMoneyCents)), 12));
-            else if (order.HostPayout == HostPayoutState.Paid)
-                info.Children.Add(Label(Format("本体奖励已发放：{0} 金钱", OrderMoney(order.HostMoneyCents)), 12));
-            else if (order.HostPayout == HostPayoutState.Blocked)
-                info.Children.Add(Label(Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"), 12));
             box.Children.Add(info);
             var actions = new StackPanel
             {
@@ -768,21 +791,6 @@ public partial class FishingWindow
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(12, 0, 0, 0)
             };
-            if (order.HostPayout == HostPayoutState.Pending)
-            {
-                var claim = ButtonFor(Tr("核对并领取本体奖励"), () =>
-                {
-                    if (!CanTrade) return;
-                    var result = session.SettlePendingHostMoney(order.Id);
-                    uiNotice = result.Ok
-                        ? Format("本体奖励已发放：{0} 金钱", OrderMoney((long)Math.Round(result.Amount * 100)))
-                        : Tr(result.Error);
-                    RefreshInfo();
-                    Orders(true);
-                }, true);
-                claim.IsEnabled = CanTrade && !session.HostLinkBlocked;
-                actions.Children.Add(claim);
-            }
             if (!order.Submitted && !order.Accepted)
             {
                 var accept = ButtonFor(Tr("接取"), () =>
@@ -909,7 +917,7 @@ public partial class FishingWindow
         if (!CanTrade || order == null) return;
         var ids = orderSelection.ToArray();
         if (ids.Length != order.Count) return;
-        var result = session.SubmitOrder(order.Id, ids, settings.HostMoneyLinkEnabled);
+        var result = session.SubmitOrder(order.Id, ids);
         if (!result.Ok)
         {
             uiNotice = OrderErrorText(result.Error, order);
@@ -930,14 +938,6 @@ public partial class FishingWindow
             var def = OrderCatalog.Stamp(stamp);
             if (def != null) parts.Add(Format("获得集章：{0}", Tr(def.Name)));
         }
-        if (result.HostPayout == HostPayoutState.Blocked)
-            parts.Add(string.IsNullOrEmpty(result.Error)
-                ? Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。")
-                : Tr(result.Error));
-        else if (result.HostPayout == HostPayoutState.Pending)
-            parts.Add(Format("本体奖励待核对：{0} 金钱", OrderMoney(result.HostMoneyCents)));
-        else if (result.HostPayout == HostPayoutState.Paid && result.HostMoneyCents > 0)
-            parts.Add(Format("本体奖励已发放：{0} 金钱", OrderMoney(result.HostMoneyCents)));
         uiNotice = Join(parts.ToArray());
         orderDetailId = "";
         orderSelection.Clear();

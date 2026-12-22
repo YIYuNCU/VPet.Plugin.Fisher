@@ -236,7 +236,7 @@ internal static class OrdersTests
             R(service.AcceptOrder(externalOrder.Id, now).Ok, "External order accepted");
             var coinsBefore = service.Journal.Coins;
             var xpBefore = service.Journal.Experience;
-            var result = service.SubmitOrder(externalOrder.Id, ids, false, now);
+            var result = service.SubmitOrder(externalOrder.Id, ids, now);
             R(result.Ok && result.Coins == 77 && result.Xp == 27 && result.BaitId == ContentSnapshot.Worm &&
                 result.BaitUses == 9 && service.Journal.Coins == coinsBefore + 77 &&
                 service.Journal.Experience == xpBefore + 27, "External order rewards settle as configured");
@@ -293,17 +293,17 @@ internal static class OrdersTests
         long xpBefore = service.Journal.Experience;
         int baitBefore = service.Journal.BaitUses.TryGetValue(order.RewardBaitId, out int uses) ? uses : 0;
 
-        var early = service.SubmitOrder(order.Id, fishIds, false, now);
+        var early = service.SubmitOrder(order.Id, fishIds, now);
         R(!early.Ok && early.Error == "请先接取委托", "Submit requires accepted order");
         R(!service.AcceptOrder("missing", now).Ok, "Unknown order cannot be accepted");
         var accept = service.AcceptOrder(order.Id, now);
         R(accept.Ok && service.Journal.Orders.Orders.Single(o => o.Id == order.Id).Accepted,
             "Order can be accepted");
-        R(!service.SubmitOrder(order.Id, [], false, now).Ok, "Submit rejects empty selection");
+        R(!service.SubmitOrder(order.Id, [], now).Ok, "Submit rejects empty selection");
         var wrongIds = fishIds.Select((id, index) => index == 0 ? Guid.NewGuid() : id).ToList();
-        R(service.SubmitOrder(order.Id, wrongIds, false, now).Error == "所选鱼不符合委托条件",
+        R(service.SubmitOrder(order.Id, wrongIds, now).Error == "所选鱼不符合委托条件",
             "Submit rejects unknown or mismatched fish");
-        var submit = service.SubmitOrder(order.Id, fishIds, false, now);
+        var submit = service.SubmitOrder(order.Id, fishIds, now);
         R(submit.Ok && submit.Coins == order.RewardCoins && submit.Xp == order.RewardXp &&
             submit.BaitId == order.RewardBaitId && submit.BaitUses == order.RewardBaitUses,
             "Order submission succeeds with rewards");
@@ -322,7 +322,7 @@ internal static class OrdersTests
             service.Journal.Transactions.Any(t => t.Kind == "order_submit" && t.RoundId == order.Id),
             "Submission updates counters, stamp and transaction");
         long seq = service.Journal.Sequence;
-        var again = service.SubmitOrder(order.Id, fishIds, false, now);
+        var again = service.SubmitOrder(order.Id, fishIds, now);
         R(!again.Ok && again.Error == "该委托已经完成" && service.Journal.Sequence == seq,
             "Completed order cannot be submitted twice");
 
@@ -340,11 +340,11 @@ internal static class OrdersTests
             return true;
         });
         service.Reload();
-        R(service.SubmitOrder(second.Id, legacyIds, false, now).Error == "所选鱼不符合委托条件",
+        R(service.SubmitOrder(second.Id, legacyIds, now).Error == "所选鱼不符合委托条件",
             "Legacy fish cannot be submitted");
-        R(service.SubmitOrder(second.Id, customIds, false, now).Error == "所选鱼不符合委托条件",
+        R(service.SubmitOrder(second.Id, customIds, now).Error == "所选鱼不符合委托条件",
             "Custom fish cannot be submitted");
-        var secondResult = service.SubmitOrder(second.Id, autoIds, false, now);
+        var secondResult = service.SubmitOrder(second.Id, autoIds, now);
         R(secondResult.Ok && service.Journal.Orders.Orders.Single(o => o.Id == second.Id).Submitted,
             "Automatic fish can complete orders");
 
@@ -358,7 +358,7 @@ internal static class OrdersTests
             return true;
         });
         service.Reload();
-        var thirdResult = service.SubmitOrder(third.Id, thirdIds, false, now);
+        var thirdResult = service.SubmitOrder(third.Id, thirdIds, now);
         R(thirdResult.Ok && service.Journal.Orders.Orders.All(o => o.Submitted) &&
             service.Journal.Orders.CompletedToday == 3 &&
             service.Journal.Orders.Stamps.Contains(OrderCatalog.DailyStamp),
@@ -374,7 +374,7 @@ internal static class OrdersTests
             "New day starts fresh with new orders");
         var oldOrder = order;
         R(service.AcceptOrder(oldOrder.Id, tomorrow).Error == "该委托已失效" &&
-            service.SubmitOrder(oldOrder.Id, [], false, tomorrow).Error == "该委托已失效",
+            service.SubmitOrder(oldOrder.Id, [], tomorrow).Error == "该委托已失效",
             "Expired orders reject accept and submit");
 
         // Stamp thresholds across sites.
@@ -398,255 +398,167 @@ internal static class OrdersTests
 
     static void HostMoney(DirectoryInfo root, ContentSnapshot content)
     {
-        Fresh(root, "orders-host", out var folder);
         var now = DateTime.Now;
-        var service = new SettlementService(() => content, () => false);
-        service.RefreshOrders(now);
-        var order = service.Journal.Orders.Orders.Single(o => o.Slot == 0);
-        var offIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            offIds.AddRange(AddMatchingFish(j, content, order, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        service.Reload();
-        service.AcceptOrder(order.Id, now);
-        var off = service.SubmitOrder(order.Id, offIds, false, now);
-        R(off.Ok && off.HostPayout == HostPayoutState.None && off.HostMoneyCents == 0 &&
-            service.Journal.Orders.Orders.Single(o => o.Id == order.Id).HostPayout == HostPayoutState.None,
-            "Host money link is off by default");
+        // Default off: manual exchange unavailable, no coins deducted.
+        Fresh(root, "orders-exchange-off", out var folder);
+        ModStorage.Update(j => { j.Coins = 100; return true; });
+        var off = new SettlementService(() => content, () => false, () => "slot|pet|host", () => 100, _ => { });
+        var disabled = off.ExchangeHostMoney(2, false, now);
+        R(!disabled.Ok && disabled.Error == "请先在设置中开启本体金钱联动" && off.Journal.Coins == 100,
+            "Manual host exchange is off by default");
+        var zero = off.ExchangeHostMoney(0, true, now);
+        R(!zero.Ok && zero.Error == "请输入大于 0 的整数渔币数量" && off.Journal.Coins == 100,
+            "Exchange rejects non-positive coins");
 
-        // Enabled: only same-day manual catches earn a small pending host reward.
-        Fresh(root, "orders-host-on", out folder);
+        // Level/rebirth daily cap: 50 x level factor (1.0-2.0) x rebirth factor (1.0-3.5) host money.
+        R(Math.Abs(OrderEngine.HostLevelFactor(1) - 1.0) < 1e-12 &&
+            Math.Abs(OrderEngine.HostLevelFactor(1000) - 2.0) < 1e-12 &&
+            Math.Abs(OrderEngine.HostRebirthFactor(0) - 1.0) < 1e-12 &&
+            Math.Abs(OrderEngine.HostRebirthFactor(10) - 3.5) < 1e-12 &&
+            OrderEngine.HostExchangeDailyCapCents(1, 0) == 5000 &&
+            OrderEngine.HostExchangeDailyCapCents(100, 0) == 5495 &&
+            OrderEngine.HostExchangeDailyCapCents(500, 0) == 7497 &&
+            OrderEngine.HostExchangeDailyCapCents(1000, 0) == 10000 &&
+            OrderEngine.HostExchangeDailyCapCents(1, 1) == 6250 &&
+            OrderEngine.HostExchangeDailyCapCents(1000, 10) == 35000,
+            "Exchange daily cap formula uses host level and rebirth");
+
+        // Basic manual exchange: 1 fisher coin = 10 host money; daily cap 50 host money at Lv.1.
+        Fresh(root, "orders-exchange", out folder);
+        ModStorage.Update(j => { j.Coins = 10; return true; });
         string key = "slot|pet|host";
-        double hostMoney = 100;
-        double credited = 0;
+        double hostMoney = 100, credited = 0;
         int credits = 0;
-        var linked = new SettlementService(() => content, () => false, () => key, () => hostMoney,
-            amount => { credited += amount; credits++; hostMoney += amount; });
-        linked.RefreshOrders(now);
-        var hostOrder = linked.Journal.Orders.Orders.Single(o => o.Slot == 0);
-        var hostIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            hostIds.AddRange(AddMatchingFish(j, content, hostOrder, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        linked.Reload();
-        linked.AcceptOrder(hostOrder.Id, now);
-        var pending = linked.SubmitOrder(hostOrder.Id, hostIds, true, now);
-        R(pending.Ok && pending.HostPayout == HostPayoutState.Pending && pending.HostMoneyCents > 0 &&
-            linked.Journal.Orders.Orders.Single(o => o.Id == hostOrder.Id).HostPayout == HostPayoutState.Pending &&
-            credits == 0, "Host payout is persisted as pending before host credit");
-        var settle = linked.SettlePendingHostMoney(hostOrder.Id);
-        R(settle.Ok && settle.Amount > 0 && credited == settle.Amount && credits == 1 &&
-            linked.Journal.Orders.Orders.Single(o => o.Id == hostOrder.Id).HostPayout == HostPayoutState.Paid &&
-            linked.Journal.Transactions.Any(t => t.Kind == "order_host_money" && t.RoundId == hostOrder.Id),
-            "Pending host reward is verified and paid once");
-        var settleAgain = linked.SettlePendingHostMoney(hostOrder.Id);
-        R(settleAgain.Ok && credits == 1, "Host reward is never paid twice");
+        HostProgress progress = new(1, 0);
+        var ex = new SettlementService(() => content, () => false, () => key, () => hostMoney,
+            amount => { credited += amount; credits++; hostMoney += amount; }, () => progress);
+        ex.RefreshOrders(now);
+        var first = ex.ExchangeHostMoney(2, true, now);
+        R(first.Ok && first.CoinsSpent == 2 && first.HostMoneyCents == 2000 &&
+            first.DailyUsedCents == 2000 && first.DailyCapCents == 5000 &&
+            ex.Journal.Coins == 8 && Math.Abs(credited - 20) < 1e-9 && credits == 1 &&
+            ex.Journal.Orders.ExchangeState == HostPayoutState.None &&
+            ex.Journal.Transactions.Any(t => t.Kind == "exchange_host_paid"),
+            "Manual exchange 1 fisher coin = 10 host money");
+        var second = ex.ExchangeHostMoney(2, true, now);
+        R(second.Ok && second.DailyUsedCents == 4000 && ex.Journal.Coins == 6 && credits == 2,
+            "Second exchange accumulates daily quota");
+        var over = ex.ExchangeHostMoney(2, true, now);
+        R(!over.Ok && over.Error == "今日兑换额度已达上限" && ex.Journal.Coins == 6 && credits == 2,
+            "Exchange rejects amount beyond daily cap");
+        var final = ex.ExchangeHostMoney(1, true, now);
+        R(final.Ok && final.DailyUsedCents == 5000 && ex.Journal.Coins == 5 && credits == 3 &&
+            Math.Abs(credited - 50) < 1e-9, "Exchange accepts exact remaining quota");
+        var exhausted = ex.ExchangeHostMoney(1, true, now);
+        R(!exhausted.Ok && exhausted.Error == "今日兑换额度已达上限" && ex.Journal.Coins == 5 && credits == 3,
+            "Daily cap blocks further exchange");
+        var nextDay = now.AddDays(1);
+        var next = ex.ExchangeHostMoney(1, true, nextDay);
+        R(next.Ok && next.DailyUsedCents == 1000 && ex.Journal.Coins == 4 && credits == 4,
+            "Exchange daily quota resets on next natural day");
 
-        // Automatic and non-same-day catches grant no host money.
-        var second = linked.Journal.Orders.Orders.Single(o => o.Slot == 1);
-        linked.AcceptOrder(second.Id, now);
-        var autoIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            autoIds.AddRange(AddMatchingFish(j, content, second, FishOrigin.Automatic, caughtAt: now));
-            return true;
-        });
-        linked.Reload();
-        var autoSubmit = linked.SubmitOrder(second.Id, autoIds, true, now);
-        R(autoSubmit.Ok && autoSubmit.HostPayout == HostPayoutState.None && autoSubmit.HostMoneyCents == 0 && credits == 1,
-            "Automatic catches never grant host money");
-        var third = linked.Journal.Orders.Orders.Single(o => o.Slot == 2);
-        linked.AcceptOrder(third.Id, now);
-        var oldIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            oldIds.AddRange(AddMatchingFish(j, content, third, FishOrigin.Manual, caughtAt: now.AddDays(-1)));
-            return true;
-        });
-        linked.Reload();
-        var oldSubmit = linked.SubmitOrder(third.Id, oldIds, true, now);
-        R(oldSubmit.Ok && oldSubmit.HostPayout == HostPayoutState.None && oldSubmit.HostMoneyCents == 0 && credits == 1,
-            "Manual catches from earlier days do not earn host money");
+        // Insufficient fisher coins.
+        Fresh(root, "orders-exchange-poor", out folder);
+        ModStorage.Update(j => { j.Coins = 1; return true; });
+        double poorPaid = 0;
+        var poor = new SettlementService(() => content, () => false, () => key, () => 10, amount => poorPaid += amount,
+            () => new HostProgress(1, 0));
+        poor.RefreshOrders(now);
+        var insufficient = poor.ExchangeHostMoney(2, true, now);
+        R(!insufficient.Ok && insufficient.Error == "渔币不足" && poor.Journal.Coins == 1 && poorPaid == 0,
+            "Exchange requires enough fisher coins");
 
-        // Save identity mismatch blocks the whole host money linkage without paying.
-        Fresh(root, "orders-host-mismatch", out folder);
-        string mismatchKey = "save-A";
-        double paid = 0;
-        int payoutCalls = 0;
-        var mismatch = new SettlementService(() => content, () => false, () => mismatchKey, () => 50,
-            amount => { paid += amount; payoutCalls++; });
+        // Max level/rebirth cap: 50 x 2 x 3.5 = 350 host money = 35 fisher coins.
+        Fresh(root, "orders-exchange-high", out folder);
+        ModStorage.Update(j => { j.Coins = 40; return true; });
+        double highPaid = 0;
+        var high = new SettlementService(() => content, () => false, () => key, () => 10, amount => highPaid += amount,
+            () => new HostProgress(1000, 10));
+        high.RefreshOrders(now);
+        var highResult = high.ExchangeHostMoney(35, true, now);
+        R(highResult.Ok && highResult.HostMoneyCents == 35000 && highResult.DailyCapCents == 35000 &&
+            high.Journal.Coins == 5 && Math.Abs(highPaid - 350) < 1e-9,
+            "Max level/rebirth exchange cap is 350 host money");
+        R(!high.ExchangeHostMoney(1, true, now).Ok, "Max level cap still enforced");
+
+        // Save identity mismatch: refund fisher coins and block exchange without host payout.
+        Fresh(root, "orders-exchange-mismatch", out folder);
+        ModStorage.Update(j => { j.Coins = 10; return true; });
+        int keyCalls = 0;
+        double mismatchPaid = 0;
+        var mismatch = new SettlementService(() => content, () => false,
+            () => (++keyCalls <= 1 ? "save-A" : "save-B"), () => 50, amount => mismatchPaid += amount,
+            () => new HostProgress(1, 0));
         mismatch.RefreshOrders(now);
-        var mismatchOrder = mismatch.Journal.Orders.Orders.Single(o => o.Slot == 0);
-        var mismatchIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            mismatchIds.AddRange(AddMatchingFish(j, content, mismatchOrder, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        mismatch.Reload();
-        mismatch.AcceptOrder(mismatchOrder.Id, now);
-        var mismatchSubmit = mismatch.SubmitOrder(mismatchOrder.Id, mismatchIds, true, now);
-        R(mismatchSubmit.Ok && mismatchSubmit.HostPayout == HostPayoutState.Pending && payoutCalls == 0,
-            "Mismatch scenario creates pending host payout");
-        mismatchKey = "save-B";
-        var blocked = mismatch.SettlePendingHostMoney(mismatchOrder.Id);
-        R(!blocked.Ok && blocked.State == HostPayoutState.Blocked && mismatch.HostLinkBlocked &&
-            mismatch.Journal.Orders.HostLinkBlocked &&
-            mismatch.Journal.Orders.Orders.Single(o => o.Id == mismatchOrder.Id).HostPayout == HostPayoutState.Blocked &&
-            payoutCalls == 0, "Host save mismatch blocks linkage without payout");
-        var nextDay = mismatch.Journal.Orders.Day;
-        var blockedNextOrder = mismatch.Journal.Orders.Orders.Single(o => o.Slot == 1);
-        mismatch.AcceptOrder(blockedNextOrder.Id, now);
-        var blockedFishIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            blockedFishIds.AddRange(AddMatchingFish(j, content, blockedNextOrder, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        mismatch.Reload();
-        var afterBlock = mismatch.SubmitOrder(blockedNextOrder.Id, blockedFishIds, true, now);
-        R(afterBlock.Ok && afterBlock.HostPayout == HostPayoutState.None && afterBlock.HostMoneyCents == 0 && payoutCalls == 0,
-            "Blocked host linkage stops granting host money");
+        var mismatchResult = mismatch.ExchangeHostMoney(2, true, now);
+        R(!mismatchResult.Ok &&
+            mismatchResult.Error == "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。" &&
+            mismatch.Journal.Coins == 10 && mismatchPaid == 0 && mismatch.HostLinkBlocked &&
+            mismatch.Journal.Orders.ExchangedHostCentsToday == 0 &&
+            mismatch.Journal.Orders.ExchangeState == HostPayoutState.None &&
+            mismatch.Journal.Transactions.Any(t => t.Kind == "exchange_host_refund"),
+            "Save mismatch refunds coins and blocks host exchange");
+        R(!mismatch.ExchangeHostMoney(1, true, now).Ok && mismatchPaid == 0 && mismatch.Journal.Coins == 10,
+            "Blocked exchange stays disabled");
 
-        // Crash between Requesting and Paid leaves a review state; no automatic second payment.
-        Fresh(root, "orders-host-requesting", out folder);
-        int calls = 0;
-        var crash = new SettlementService(() => content, () => false, () => "k", () => 10, _ => calls++);
-        crash.RefreshOrders(now);
-        var crashOrder = crash.Journal.Orders.Orders.Single(o => o.Slot == 0);
-        var crashIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            crashIds.AddRange(AddMatchingFish(j, content, crashOrder, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        crash.Reload();
-        crash.AcceptOrder(crashOrder.Id, now);
-        R(crash.SubmitOrder(crashOrder.Id, crashIds, true, now).HostPayout == HostPayoutState.Pending, "Pending baseline");
-        ModStorage.Update(j =>
-        {
-            var record = j.Orders.Orders.Single(o => o.Id == crashOrder.Id);
-            record.HostPayout = HostPayoutState.Requesting;
-            return true;
-        });
-        var recovered = new SettlementService(() => content, () => false, () => "k", () => 10, _ => calls++);
-        R(recovered.HostLinkBlocked && recovered.Journal.Orders.Orders.Single(o => o.Id == crashOrder.Id).HostPayout == HostPayoutState.Requesting,
-            "Requesting state persists and is treated as blocked/unverified");
-        var review = recovered.SettlePendingHostMoney(crashOrder.Id);
-        R(!review.Ok && calls == 0 && review.State == HostPayoutState.Blocked,
-            "Unverified Requesting state never auto-pays again");
-
-        // Level/rebirth scaling: base 0.20, linear up to 1.40/fish; 1.00/order and 2.00/day caps.
-        string hostDay = OrderEngine.Today(now);
-        R(OrderEngine.HostMoneyCentsPerFish(1, 0) == 20 &&
-            OrderEngine.HostMoneyCentsPerFish(0, -3) == 20 &&
-            OrderEngine.HostMoneyCentsPerFish(100, 0) == 22 &&
-            OrderEngine.HostMoneyCentsPerFish(500, 0) == 30 &&
-            OrderEngine.HostMoneyCentsPerFish(1000, 0) == 40 &&
-            OrderEngine.HostMoneyCentsPerFish(1, 1) == 25 &&
-            OrderEngine.HostMoneyCentsPerFish(1000, 10) == 140 &&
-            OrderEngine.HostMoneyCentsPerFish(2000, 99) == 140,
-            "Host money per-fish scaling by level and rebirth");
-        var capFish = Enumerable.Range(0, 12).Select(i => new FishInstance(Guid.NewGuid(), "01", 100 + i, now, false,
-            i < 8 ? FishOrigin.Manual : FishOrigin.Automatic, FishLocation.FishBag, false, 8, "lake")).ToArray();
-        var baseProgress = new HostProgress(1, 0);
-        R(OrderEngine.HostMoneyCents(capFish, hostDay, baseProgress) == 100, "Host money per-order cap is 1.00");
-        R(OrderEngine.HostMoneyCents(capFish.Where(f => f.Origin == FishOrigin.Automatic), hostDay, baseProgress) == 0,
-            "Automatic fish never contribute host money");
-        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress) == 80,
-            "Host money is 0.20 per eligible manual fish at Lv.1");
-        R(OrderEngine.HostMoneyCents(capFish.Take(1), hostDay, new HostProgress(1000, 10)) == 100,
-            "High level/rebirth single fish reaches per-order cap");
-        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 150) == 50 &&
-            OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 200) == 0 &&
-            OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 250) == 0,
-            "Host money daily cap is 2.00");
-
-        // Integration: high level/rebirth orders stop at 2.00 host money per day.
-        Fresh(root, "orders-host-dailycap", out folder);
-        double cappedPaid = 0;
-        int cappedCredits = 0;
-        var capped = new SettlementService(() => content, () => false, () => "cap-key", () => 10,
-            amount => { cappedPaid += amount; cappedCredits++; }, () => new HostProgress(1000, 10));
-        capped.RefreshOrders(now);
-        var cappedOrders = capped.Journal.Orders.Orders.OrderBy(o => o.Slot).ToArray();
-        for (int i = 0; i < cappedOrders.Length; i++)
-        {
-            var item = cappedOrders[i];
-            R(capped.AcceptOrder(item.Id, now).Ok, "Daily cap order accepted");
-            var ids = new List<Guid>();
-            ModStorage.Update(j =>
-            {
-                ids.AddRange(AddMatchingFish(j, content, item, FishOrigin.Manual, caughtAt: now));
-                return true;
-            });
-            capped.Reload();
-            var result = capped.SubmitOrder(item.Id, ids, true, now);
-            R(result.Ok, "Daily cap order submitted");
-            if (i < 2)
-            {
-                R(result.HostPayout == HostPayoutState.Pending && result.HostMoneyCents == 100,
-                    "High progress order queues up to 1.00 each");
-                R(capped.SettlePendingHostMoney(item.Id).Ok, "High progress order host payout settles");
-            }
-            else
-                R(result.HostPayout == HostPayoutState.None && result.HostMoneyCents == 0,
-                    "Third same-day order exceeds the 2.00 daily cap");
-        }
-        R(cappedCredits == 2 && Math.Abs(cappedPaid - 2.0) < 1e-9 &&
-            capped.Journal.Orders.Orders.Sum(o => o.HostMoneyCents) == 200,
-            "Host money daily cap caps total at 2.00 even at max level and rebirth");
-
-        // Credit failure blocks linkage instead of leaving a retry loop.
-        Fresh(root, "orders-host-fail", out folder);
-        var fail = new SettlementService(() => content, () => false, () => "k", () => 10,
-            _ => throw new InvalidOperationException("host error"));
+        // Host credit failure: refund coins and block linkage.
+        Fresh(root, "orders-exchange-fail", out folder);
+        ModStorage.Update(j => { j.Coins = 10; return true; });
+        var fail = new SettlementService(() => content, () => false, () => key, () => 50,
+            _ => throw new InvalidOperationException("host error"), () => new HostProgress(1, 0));
         fail.RefreshOrders(now);
-        var failOrder = fail.Journal.Orders.Orders.Single(o => o.Slot == 0);
-        var failIds = new List<Guid>();
+        var failed = fail.ExchangeHostMoney(2, true, now);
+        R(!failed.Ok && failed.Error == "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。" &&
+            fail.Journal.Coins == 10 && fail.HostLinkBlocked && fail.Journal.Orders.ExchangedHostCentsToday == 0,
+            "Host credit failure refunds coins and blocks linkage");
+
+        // Stale Requesting state (crash between request and paid): blocked, never auto-pays/deducts.
+        Fresh(root, "orders-exchange-requesting", out folder);
+        ModStorage.Update(j => { j.Coins = 10; return true; });
+        double requestPaid = 0;
+        int requestCalls = 0;
+        var requesting = new SettlementService(() => content, () => false, () => key, () => 50,
+            amount => { requestPaid += amount; requestCalls++; }, () => new HostProgress(1, 0));
+        requesting.RefreshOrders(now);
+        R(requesting.Journal.Orders.ExchangeState == HostPayoutState.None, "Exchange state starts empty");
         ModStorage.Update(j =>
         {
-            failIds.AddRange(AddMatchingFish(j, content, failOrder, FishOrigin.Manual, caughtAt: now));
+            var state = j.Orders;
+            state.ExchangeState = HostPayoutState.Requesting;
+            state.ExchangeRequestId = Guid.NewGuid();
+            state.ExchangeCoins = 2;
+            state.ExchangeHostCents = 2000;
+            state.ExchangeSaveKey = key;
+            state.ExchangedHostCentsToday = 2000;
             return true;
         });
-        fail.Reload();
-        fail.AcceptOrder(failOrder.Id, now);
-        R(fail.SubmitOrder(failOrder.Id, failIds, true, now).HostPayout == HostPayoutState.Pending, "Failure pending baseline");
-        var failed = fail.SettlePendingHostMoney(failOrder.Id);
-        R(!failed.Ok && failed.State == HostPayoutState.Blocked && fail.HostLinkBlocked &&
-            fail.Journal.Orders.Orders.Single(o => o.Id == failOrder.Id).HostPayout == HostPayoutState.Blocked,
-            "Host credit failure blocks linkage and does not retry");
+        var recovered = new SettlementService(() => content, () => false, () => key, () => 50,
+            amount => { requestPaid += amount; requestCalls++; }, () => new HostProgress(1, 0));
+        R(recovered.HostLinkBlocked && recovered.Journal.Orders.ExchangeState == HostPayoutState.Requesting,
+            "Stale Requesting exchange is treated as unverified/blocked");
+        var review = recovered.ExchangeHostMoney(1, true, now);
+        R(!review.Ok && review.Error == "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。" &&
+            requestCalls == 0 && recovered.Journal.Coins == 10,
+            "Stale exchange never auto-pays or deducts more coins");
 
-        // Session bridge auto-settles host reward once when adapters are present.
-        Fresh(root, "orders-host-session", out folder);
+        // Session bridge exposes quota and performs manual exchange with host progress callback.
+        Fresh(root, "orders-exchange-session", out folder);
+        ModStorage.Update(j => { j.Coins = 5; return true; });
         var store = new ContentStore();
         store.Refresh(Path.Combine(folder, "packs"), null, true);
         var pet = new PetStatus(new object(), "slot");
         double sessionPaid = 0;
         int sessionCalls = 0;
         var session = new FishingSession(store, () => pet, new Random(1), () => 0, () => false,
-            () => "slot|pet|host", () => 20, amount => { sessionPaid += amount; sessionCalls++; },
+            () => key, () => 20, amount => { sessionPaid += amount; sessionCalls++; },
             () => new HostProgress(1000, 10));
-        R(session.RefreshOrders(), "Session refreshes orders");
-        var sessionOrder = session.Orders.Orders.Single(o => o.Slot == 0);
-        var sessionFishIds = new List<Guid>();
-        ModStorage.Update(j =>
-        {
-            sessionFishIds.AddRange(AddMatchingFish(j, content, sessionOrder, FishOrigin.Manual, caughtAt: now));
-            return true;
-        });
-        session.Settlement.Reload();
-        R(session.AcceptOrder(sessionOrder.Id).Ok, "Session accepts order");
-        var sessionResult = session.SubmitOrder(sessionOrder.Id, sessionFishIds, true);
-        R(sessionResult.Ok && sessionResult.HostPayout == HostPayoutState.Paid &&
-            sessionResult.HostMoneyCents == 100 && sessionCalls == 1 &&
-            Math.Abs(sessionPaid - 1.0) < 1e-9,
-            "Session auto-settles scaled pending host reward with host progress callback");
-        Console.WriteLine("PASS 0.8.0 optional host-money linkage: off default, manual same-day only, pending/verify/paid, no double pay, crash review and mismatch block");
+        R(session.HostExchangeDailyCapCents == 35000 && session.ExchangedHostCentsToday == 0,
+            "Session exposes exchange quota");
+        var sessionExchange = session.ExchangeHostMoney(2, true);
+        R(sessionExchange.Ok && sessionExchange.HostMoneyCents == 2000 && session.Journal.Coins == 3 &&
+            sessionCalls == 1 && Math.Abs(sessionPaid - 20) < 1e-9 &&
+            session.ExchangedHostCentsToday == 2000, "Session manual exchange callback flow");
+        Console.WriteLine("PASS 0.8.0 manual fisher-coin to host-money one-way exchange, level/rebirth daily cap and refund/block safety");
     }
 
     static void Validation(DirectoryInfo root, ContentSnapshot content)

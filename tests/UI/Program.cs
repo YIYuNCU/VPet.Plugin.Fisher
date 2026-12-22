@@ -292,6 +292,9 @@ class Program
     {
         Click(window.OrderButton);
         Assert(window.PanelTitle.Text=="每日委托","Order panel title");
+        Assert(Body<TextBlock>().Any(t=>t.Text=="渔币兑换桌宠币") &&
+            Body<TextBlock>().Any(t=>t.Text=="1 渔币 = 10 桌宠币 · 单向兑换"),"Manual host exchange section");
+        Assert(Body<TextBlock>().Any(t=>t.Text=="请先在设置中开启本体金钱联动"),"Host exchange off hint");
         var accept = Body<Button>().Where(b=>(b.Content as string)=="接取").ToArray();
         Assert(accept.Length==3,"Three daily orders available");
         foreach (var button in accept)

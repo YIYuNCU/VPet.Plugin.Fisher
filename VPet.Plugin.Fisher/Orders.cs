@@ -34,6 +34,7 @@ internal sealed class DailyOrder
     public bool Submitted { get; set; }
     public DateTimeOffset? AcceptedAt { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
+    // Legacy 0.8.0 per-fish host payout fields kept only so earlier Rev4 saves still validate/load.
     public HostPayoutState HostPayout { get; set; }
     public long HostMoneyCents { get; set; }
     public string HostSaveKey { get; set; } = "";
@@ -52,16 +53,21 @@ internal sealed class OrderState
     public string CompletedDay { get; set; } = "";
     public int CompletedToday { get; set; }
     public bool HostLinkBlocked { get; set; }
+    public long ExchangedHostCentsToday { get; set; }
+    public HostPayoutState ExchangeState { get; set; }
+    public Guid ExchangeRequestId { get; set; } = Guid.Empty;
+    public long ExchangeCoins { get; set; }
+    public long ExchangeHostCents { get; set; }
+    public string ExchangeSaveKey { get; set; } = "";
 }
 
 internal sealed record OrderStampDef(string Id, string Name, string Description);
 
 internal sealed record OrderSubmitResult(bool Ok, string Error = "", long Coins = 0, int Xp = 0,
-    string BaitId = "", int BaitUses = 0, string[] Stamps = null, long HostMoneyCents = 0,
-    HostPayoutState HostPayout = HostPayoutState.None);
+    string BaitId = "", int BaitUses = 0, string[] Stamps = null);
 
-internal sealed record HostPayoutResult(bool Ok, string Error = "", double Amount = 0,
-    HostPayoutState State = HostPayoutState.None);
+internal sealed record HostExchangeResult(bool Ok, string Error = "", long CoinsSpent = 0,
+    long HostMoneyCents = 0, long DailyUsedCents = 0, long DailyCapCents = 0);
 
 internal static class OrderCatalog
 {
@@ -88,23 +94,27 @@ internal static class OrderCatalog
 internal static class OrderEngine
 {
     public const int DailyCount = 3;
-    public const int HostMoneyBaseCentsPerFish = 20; // 0.20 host money at host Lv.1, LevelMax 0.
-    public const int HostMoneyPerFishLevelCap = 1000;
-    public const int HostMoneyPerFishRebirthCap = 10;
-    public const long HostMoneyMaxCentsPerOrder = 100; // 1.00 per order.
-    public const long HostMoneyMaxCentsPerDay = 200; // 2.00 per natural day; see docs/0.8.0/HOST_MONEY_MATH.md.
+    public const int HostLevelCap = 1000;
+    public const int HostRebirthCap = 10;
+    public const long HostExchangeHostCentsPerCoin = 1000; // 1 fisher coin -> 10 host money (1000 cents).
+    public const long HostExchangeBaseDailyHostMoneyCents = 5000; // 50 host money cap at Lv.1, LevelMax 0.
 
-    // Host level and rebirth scale the per-fish amount linearly and conservatively:
-    // Lv.1->1.0x, Lv.1000->2.0x; LevelMax 0->1.0x, LevelMax 10->3.5x (max 1.40/fish).
-    public static int HostMoneyCentsPerFish(int level, int levelMax)
+    public static double HostLevelFactor(int level)
     {
-        int lv = Math.Clamp(level, 1, HostMoneyPerFishLevelCap);
-        int rebirth = Math.Clamp(levelMax, 0, HostMoneyPerFishRebirthCap);
-        double levelFactor = 1.0 + (lv - 1) / (double)(HostMoneyPerFishLevelCap - 1);
-        double rebirthFactor = 1.0 + rebirth * 0.25;
-        return (int)Math.Round(HostMoneyBaseCentsPerFish * levelFactor * rebirthFactor,
-            MidpointRounding.AwayFromZero);
+        int lv = Math.Clamp(level, 1, HostLevelCap);
+        return 1.0 + (lv - 1) / (double)(HostLevelCap - 1); // 1.0 at Lv.1 -> 2.0 at Lv.1000.
     }
+
+    public static double HostRebirthFactor(int levelMax)
+    {
+        int rebirth = Math.Clamp(levelMax, 0, HostRebirthCap);
+        return 1.0 + rebirth * 0.25; // 1.0 at 0 -> 3.5 at 10.
+    }
+
+    // Daily host money cap = 50 x level factor x rebirth factor (stored in cents).
+    public static long HostExchangeDailyCapCents(int level, int levelMax) =>
+        (long)Math.Round(HostExchangeBaseDailyHostMoneyCents * HostLevelFactor(level) *
+            HostRebirthFactor(levelMax), MidpointRounding.AwayFromZero);
 
     public static string Today(DateTime now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -154,6 +164,8 @@ internal static class OrderEngine
         {
             state.CompletedDay = today;
             state.CompletedToday = 0;
+            if (state.ExchangeState == HostPayoutState.None)
+                state.ExchangedHostCentsToday = 0;
         }
         return true;
     }
@@ -344,6 +356,7 @@ internal static class OrderEngine
                     o.SiteId == order.SiteId && o.MinRank == order.MinRank && o.Count == order.Count))
             {
                 int count = rng.Next(2) + 1;
+                state.NextNumber--;
                 order = MakeOrder(state, day, slot, OrderKind.Site, "", site.Id, count, 0, data);
             }
             result.Add(order);
@@ -382,23 +395,6 @@ internal static class OrderEngine
         (journal?.Inventory ?? []).Where(f => Eligible(order, f, data))
             .OrderBy(f => f.CaughtAt).ThenBy(f => f.Grams).ToList();
 
-    public static long HostMoneyCents(IEnumerable<FishInstance> fish, string day, HostProgress progress,
-        long alreadyTodayCents = 0)
-    {
-        int perFish = HostMoneyCentsPerFish(progress.Level, progress.LevelMax);
-        long cents = 0;
-        foreach (var item in fish ?? [])
-        {
-            if (item == null || item.Origin != FishOrigin.Manual) continue;
-            string caughtDay = item.CaughtAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            if (caughtDay != day) continue;
-            cents += perFish;
-        }
-        cents = Math.Min(cents, HostMoneyMaxCentsPerOrder);
-        long remaining = Math.Max(0, HostMoneyMaxCentsPerDay - Math.Max(0, alreadyTodayCents));
-        return Math.Min(cents, remaining);
-    }
-
     public static string[] GrantStamps(OrderState state, DailyOrder order)
     {
         var earned = new List<string>();
@@ -430,6 +426,22 @@ internal static class OrderEngine
             if (state.NextNumber < 0 || state.NextNumber > 1_000_000_000) return false;
             if (state.CompletedTotal < 0 || state.CompletedTotal > 1_000_000_000) return false;
             if (state.CompletedToday < 0 || state.CompletedToday > 1_000_000_000) return false;
+            if (state.ExchangedHostCentsToday < 0 || state.ExchangedHostCentsToday > 1_000_000_000_000) return false;
+            if (!Enum.IsDefined(state.ExchangeState)) return false;
+            if (state.ExchangeState == HostPayoutState.None)
+            {
+                if (state.ExchangeRequestId != Guid.Empty || state.ExchangeCoins != 0 ||
+                    state.ExchangeHostCents != 0 || !string.IsNullOrEmpty(state.ExchangeSaveKey)) return false;
+            }
+            else
+            {
+                if (state.ExchangeState is not (HostPayoutState.Pending or HostPayoutState.Requesting)) return false;
+                if (state.ExchangeRequestId == Guid.Empty || state.ExchangeCoins <= 0 ||
+                    state.ExchangeHostCents <= 0 || state.ExchangeCoins > 1_000_000_000 ||
+                    state.ExchangeHostCents > 1_000_000_000_000 ||
+                    string.IsNullOrWhiteSpace(state.ExchangeSaveKey) || state.ExchangeSaveKey.Length > 256)
+                    return false;
+            }
             if (state.Stamps.Count > 10_000 || state.CompletedBySite.Count > 10_000) return false;
             foreach (string stamp in state.Stamps)
                 if (string.IsNullOrWhiteSpace(stamp) || stamp.Length > 129) return false;

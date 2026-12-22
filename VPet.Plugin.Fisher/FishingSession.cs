@@ -60,6 +60,8 @@ internal sealed class FishingSession
     public bool RecoveryAvailable => settlement.RecoveryAvailable;
     public OrderState Orders => Journal.Orders;
     public bool HostLinkBlocked => settlement.HostLinkBlocked;
+    public long HostExchangeDailyCapCents => settlement.HostExchangeDailyCapCents();
+    public long ExchangedHostCentsToday => Math.Max(0, Journal.Orders?.ExchangedHostCentsToday ?? 0);
     public bool OrdersClockRollback => !string.IsNullOrEmpty(Orders?.Day) &&
         string.CompareOrdinal(OrderEngine.Today(DateTime.Now), Orders.Day) < 0;
     public bool Full => settlement.Full;
@@ -289,32 +291,20 @@ internal sealed class FishingSession
         return result;
     }
 
-    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds, bool hostMoneyEnabled)
+    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds)
     {
         if ((Running && Pause == PauseReason.None) || Manual.Active)
             return new OrderSubmitResult(false, "正在自动钓鱼");
-        var result = settlement.SubmitOrder(orderId, fishIds, hostMoneyEnabled, DateTime.Now);
-        if (result.Ok && result.HostPayout == HostPayoutState.Pending)
-        {
-            var host = settlement.SettlePendingHostMoney(orderId);
-            var current = Journal?.Orders?.Orders?.FirstOrDefault(o => o.Id == orderId);
-            var state = current?.HostPayout ?? HostPayoutState.Blocked;
-            result = result with
-            {
-                HostPayout = state,
-                HostMoneyCents = current?.HostMoneyCents ?? result.HostMoneyCents,
-                Error = host.Ok ? "" : host.Error
-            };
-        }
+        var result = settlement.SubmitOrder(orderId, fishIds, DateTime.Now);
         Changed?.Invoke();
         return result;
     }
 
-    public HostPayoutResult SettlePendingHostMoney(string orderId)
+    public HostExchangeResult ExchangeHostMoney(long coins, bool hostLinkEnabled)
     {
         if ((Running && Pause == PauseReason.None) || Manual.Active)
-            return new HostPayoutResult(false, "正在自动钓鱼", 0, HostPayoutState.Blocked);
-        var result = settlement.SettlePendingHostMoney(orderId);
+            return new HostExchangeResult(false, "正在自动钓鱼");
+        var result = settlement.ExchangeHostMoney(coins, hostLinkEnabled, DateTime.Now);
         Changed?.Invoke();
         return result;
     }
