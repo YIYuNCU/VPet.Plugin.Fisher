@@ -102,6 +102,7 @@ internal sealed class ContentSnapshot
     public const string BareHook = "core:barehook";
     public const string WoodRod = "core:lightwood", FiberRod = "core:fiberglass", CarbonRod = "core:carbon", SeaRod = "core:seabreeze";
     public const int AutoDeviceMax = 120, AutoDeviceRepair = 120, BreadRefillThreshold = 15;
+    public static int FreeRefillThreshold(string baitId) => baitId == Bread ? BreadRefillThreshold : 1;
     // Built-in site IDs retained for old saves and compatibility tests.
     public static readonly ImmutableArray<string> Sites = ["lake", "creek", "coast"];
     static readonly string[] Ranks = ["common", "fine", "rare", "epic", "legendary", "king"];

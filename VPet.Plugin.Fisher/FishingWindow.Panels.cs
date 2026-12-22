@@ -291,7 +291,9 @@ public partial class FishingWindow
                 FishingMode.Custom => Tr("不计图鉴与剧情"),
                 _ => ""
             };
-            string auto = Tr(p.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼");
+            string auto = p.AllowsAutoFishing
+                ? Tr(session.AutoFishingUnlocked ? "可自动" : "允许自动钓鱼（完成三章剧情后解锁）")
+                : Tr("禁止自动钓鱼");
             option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase:0}", auto, gain, tag),12));
             var button = ButtonFor(option,()=>
             {
@@ -579,7 +581,7 @@ public partial class FishingWindow
             string added=Format("新增 {0} 次",bait.UsesPerPortion);
             if (bait.FreeRefill)
             {
-                int threshold = bait.Id == ContentSnapshot.Bread ? ContentSnapshot.BreadRefillThreshold : 1;
+                int threshold = ContentSnapshot.FreeRefillThreshold(bait.Id);
                 detail = Join(detail, Format("低于 {0} 份可领取", threshold));
                 bool available = uses < threshold;
                 Item(name, bait.Icon, detail, Tr(available ? "免费领取" : "量足暂不可领"), 0, available ?

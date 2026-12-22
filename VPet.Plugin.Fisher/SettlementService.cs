@@ -543,7 +543,7 @@ internal sealed class SettlementService
             var def = content?.Invoke()?.Baits.FirstOrDefault(b => b.Id == id);
             int uses = j.BaitUses.TryGetValue(id, out var u) ? u : 0;
             if (!(def?.FreeRefill ?? false)) throw new TradeRejectedException("鱼饵无效");
-            int threshold = id == ContentSnapshot.Bread ? ContentSnapshot.BreadRefillThreshold : 1;
+            int threshold = ContentSnapshot.FreeRefillThreshold(id);
             if (uses >= threshold) throw new TradeRejectedException(id == ContentSnapshot.Bread ? "面包屑还有剩余" : "鱼饵还有剩余");
             if (j.ActiveRound != null) throw new TradeRejectedException("正在钓鱼");
             amount = def.UsesPerPortion;

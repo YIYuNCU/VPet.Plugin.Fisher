@@ -66,8 +66,14 @@ namespace VPet.Plugin.Fisher
                 (16, "16 · 中度（困难）"),
                 (26, "26 · 极高（噩梦）") })
                 CbCustomUnhook.Items.Add(new ComboBoxItem { Content = label.Translate(), Tag = val });
-            CbCustomUnhook.SelectedItem = CbCustomUnhook.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == plugin.Set.CustomUnhookBase)
-                ?? CbCustomUnhook.Items[1];
+            int currentUnhook = plugin.Set.CustomUnhookBase;
+            var selectedUnhook = CbCustomUnhook.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == currentUnhook);
+            if (selectedUnhook == null)
+            {
+                selectedUnhook = new ComboBoxItem { Content = currentUnhook.ToString(), Tag = currentUnhook };
+                CbCustomUnhook.Items.Add(selectedUnhook);
+            }
+            CbCustomUnhook.SelectedItem = selectedUnhook;
             SlCustomWaitMin.Value = plugin.Set.CustomWaitMin;
             SlCustomWaitMax.Value = plugin.Set.CustomWaitMax;
             SetWeather(SlWeatherSunny, LbWeatherSunny, plugin.Set.WeatherSunny);
@@ -126,7 +132,9 @@ namespace VPet.Plugin.Fisher
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
             SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
             BtnTestSound.IsEnabled = plugin.Set.SoundEnabled && plugin.Set.SoundVolume > 0;
-            string autoText = (profile.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼").Translate();
+            string autoText = profile.AllowsAutoFishing
+                ? (plugin.Session?.AutoFishingUnlocked == true ? "可自动" : "允许自动钓鱼（完成三章剧情后解锁）").Translate()
+                : "禁止自动钓鱼".Translate();
             string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
                 ? $" · {"渔币".Translate()}/{"经验".Translate()} ×{profile.CoinMultiplier:0.##}/×{profile.XpMultiplier:0.##}"
                 : "";

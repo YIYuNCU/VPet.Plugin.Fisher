@@ -523,10 +523,10 @@
 应用自定义设置#Apply:|
 钓鱼音效#Fishing Sound Effects:|
 音效音量#Sound Volume:|
-0 · 无脱钩（剧情）#None:|
-8 · 轻度（简单）#Light:|
-16 · 中度（困难）#Medium:|
-26 · 极高（噩梦）#High:|
+0 · 无脱钩（剧情）#0 · None:|
+8 · 轻度（简单）#8 · Light:|
+16 · 中度（困难）#16 · Medium:|
+26 · 极高（噩梦）#26 · High:|
 鱼儿挣脱脱钩了，注意控线。#The fish shook the hook. Steady the line.:|
 试听#Preview:|
 复看剧情#Replay story:|
@@ -540,7 +540,7 @@
 冲刺！松线#Sprint! Loosen line:|
 卸力！补线#Ease! Tighten line:|
 天气概率#Weather weights:|
-低于 {0} 份可领取#Less than {0} left to claim:|
+低于 {0} 份可领取#Less than {0} uses left to claim:|
 冲刺#Sprint:|
 卸力#Ease:|
 完成三章剧情后解锁自动钓鱼#Clear Ch.3 to unlock auto:|
@@ -550,9 +550,9 @@
 空竿直钩#Bare Hook:|
 空钩没有引来任何鱼。#The bare hook drew no fish.:|
 空钩余韵#Afterglow of the Bare Hook:|
-在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。#Nightmare bare-hook first normal catch · 600 coins + 5 nectar portions:|
+在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。#Nightmare bare-hook first normal catch · 600 coins + 5 nectar (50 uses):|
 无饵之证#Proof of the Baitless:|
-在噩梦难度用空竿直钩钓获鱼王，获得 3000 渔币与 15 份花蜜团。#Nightmare bare-hook first king catch · 3000 coins + 15 nectar portions:|
+在噩梦难度用空竿直钩钓获鱼王，获得 3000 渔币与 15 份花蜜团。#Nightmare bare-hook first king catch · 3000 coins + 15 nectar (150 uses):|
 收集品#Collectible:|
 仅限湖畔使用#Lake only:|
 青竹竿仅能在萝莉湖畔使用#Bamboo rod is lake-only:|
@@ -582,3 +582,4 @@
 按比例换算#Relative weights:|
 分钟#min:|
 结语#Epilogue:|
+可自动#Auto enabled:|
