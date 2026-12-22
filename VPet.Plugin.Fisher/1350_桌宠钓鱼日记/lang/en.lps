@@ -630,7 +630,7 @@
 需要提交 {0} 条符合条件的鱼#Requires {0} eligible fish:|
 所选鱼不符合委托条件#Selected fish do not match the order.:|
 本体金钱联动（实验）#Host money link (experimental):|
-默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得少量本体金钱；自动、旧档与自定义渔获不计。发放前会核对宿主存档，异常时停止发放。#Off by default. When enabled, only eligible fish caught manually today grant a small bonus in host money upon order turn-in; auto, legacy, and custom catches do not count. Host saves are verified before payout, and payouts stop on any mismatch.:|
+默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得本体金钱；收益随本体等级与转生次数提高，并设单笔与每日上限（自动、旧档与自定义渔获不计）。发放前会核对宿主存档，异常时停止发放。#Off by default. When enabled, only eligible fish caught manually today grant extra host money on order turn-in. Payout scales with host level and rebirths, with per-order and daily caps (auto, legacy, and custom catches excluded). Host saves are verified before payout; payouts stop on any mismatch.:|
 本体奖励待核对：{0} 金钱#Host reward pending check: {0} money:|
 核对并领取本体奖励#Verify & claim host reward:|
 本体奖励已发放：{0} 金钱#Host reward paid: {0} money:|

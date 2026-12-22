@@ -331,7 +331,7 @@ namespace VPet.Plugin.Fisher
             CbHostMoneyLink.IsEnabled = !session.HostLinkBlocked;
             HostMoneyWarning.Text = (session.HostLinkBlocked
                 ? "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"
-                : "默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得少量本体金钱；自动、旧档与自定义渔获不计。发放前会核对宿主存档，异常时停止发放。").Translate();
+                : "默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得本体金钱；收益随本体等级与转生次数提高，并设单笔与每日上限（自动、旧档与自定义渔获不计）。发放前会核对宿主存档，异常时停止发放。").Translate();
             Status.Text = (plugin.Store.Pending ? "空闲后应用刷新。".Translate()+"\n" : "") +
                 "当前来源".Translate()+$": {plugin.Set.Rod} · {plugin.Set.Bait}\nModData/Fisher/Packs";
             Sources.Children.Clear();

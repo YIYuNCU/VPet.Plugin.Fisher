@@ -56,6 +56,16 @@ public class FisherPlugin : MainPlugin
         return $"{pet.Prefix}|{save.Name}|{save.HostName}";
     }
 
+    HostProgress CurrentHostProgress()
+    {
+        var pet = ReadPet();
+        if (pet?.Save is VPet_Simulator.Windows.Interface.GameSave_VPet gameSave)
+            return new HostProgress(gameSave.Level, gameSave.LevelMax);
+        if (pet?.Save is VPet_Simulator.Core.IGameSave save)
+            return new HostProgress(save.Level, 0);
+        return HostProgress.Default;
+    }
+
     double HostMoney()
     {
         var pet = ReadPet();
@@ -107,7 +117,7 @@ public class FisherPlugin : MainPlugin
         MW.Set[PluginName] = Set;
         desktop = new DesktopActionPlayer(MW, CurrentPet, Store, Set);
         session = new FishingSession(Store, ReadPet, null, null, () => Set.TestFixture,
-            HostSaveKey, HostMoney, CreditHostMoney);
+            HostSaveKey, HostMoney, CreditHostMoney, CurrentHostProgress);
         session.ConfigureMode(Set.ModeConfig());
         session.Changed += UpdateMenu;
         session.Changed += () => desktop?.OnSession(session);

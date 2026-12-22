@@ -15,6 +15,7 @@ internal sealed class SettlementService
     readonly Func<string> hostSaveKey;
     readonly Func<double> hostMoney;
     readonly Action<double> addHostMoney;
+    readonly Func<HostProgress> hostProgress;
     public Journal Journal { get; private set; } = new();
     public bool Error { get; private set; }
     public bool ReadOnly { get; private set; }
@@ -35,13 +36,15 @@ internal sealed class SettlementService
     public bool HostAdapterAvailable => hostSaveKey != null && hostMoney != null && addHostMoney != null;
 
     public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null,
-        Func<string> hostSaveKey = null, Func<double> hostMoney = null, Action<double> addHostMoney = null)
+        Func<string> hostSaveKey = null, Func<double> hostMoney = null, Action<double> addHostMoney = null,
+        Func<HostProgress> hostProgress = null)
     {
         this.content = content;
         this.fixture = fixture;
         this.hostSaveKey = hostSaveKey;
         this.hostMoney = hostMoney;
         this.addHostMoney = addHostMoney;
+        this.hostProgress = hostProgress;
         Reload();
     }
 
@@ -594,7 +597,13 @@ internal sealed class SettlementService
             {
                 string key = "";
                 try { key = hostSaveKey?.Invoke() ?? ""; } catch { key = ""; }
-                long cents = OrderEngine.HostMoneyCents(selected, order.Day);
+                HostProgress progress = HostProgress.Default;
+                try { if (hostProgress != null) progress = hostProgress(); } catch { progress = HostProgress.Default; }
+                long alreadyTodayCents = state.Orders
+                    .Where(o => o != null && o.Id != order.Id && o.Day == order.Day &&
+                        o.HostPayout is HostPayoutState.Pending or HostPayoutState.Requesting or HostPayoutState.Paid)
+                    .Sum(o => Math.Max(0, o.HostMoneyCents));
+                long cents = OrderEngine.HostMoneyCents(selected, order.Day, progress, alreadyTodayCents);
                 if (cents > 0)
                 {
                     if (!string.IsNullOrWhiteSpace(key) && addHostMoney != null && hostMoney != null)

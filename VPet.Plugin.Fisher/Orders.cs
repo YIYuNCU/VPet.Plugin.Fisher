@@ -9,6 +9,11 @@ namespace VPet.Plugin.Fisher;
 internal enum OrderKind { Species, Site, Quality }
 internal enum HostPayoutState { None, Pending, Requesting, Paid, Blocked }
 
+internal readonly record struct HostProgress(int Level, int LevelMax)
+{
+    public static HostProgress Default => new(1, 0);
+}
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class DailyOrder
 {
@@ -83,8 +88,23 @@ internal static class OrderCatalog
 internal static class OrderEngine
 {
     public const int DailyCount = 3;
-    public const long HostMoneyCentsPerFish = 10; // 0.10 host money per eligible manual same-day fish.
-    public const long HostMoneyMaxCentsPerOrder = 50; // Conservative cap per order; see docs/0.8.0/HOST_MONEY_MATH.md.
+    public const int HostMoneyBaseCentsPerFish = 20; // 0.20 host money at host Lv.1, LevelMax 0.
+    public const int HostMoneyPerFishLevelCap = 1000;
+    public const int HostMoneyPerFishRebirthCap = 10;
+    public const long HostMoneyMaxCentsPerOrder = 100; // 1.00 per order.
+    public const long HostMoneyMaxCentsPerDay = 200; // 2.00 per natural day; see docs/0.8.0/HOST_MONEY_MATH.md.
+
+    // Host level and rebirth scale the per-fish amount linearly and conservatively:
+    // Lv.1->1.0x, Lv.1000->2.0x; LevelMax 0->1.0x, LevelMax 10->3.5x (max 1.40/fish).
+    public static int HostMoneyCentsPerFish(int level, int levelMax)
+    {
+        int lv = Math.Clamp(level, 1, HostMoneyPerFishLevelCap);
+        int rebirth = Math.Clamp(levelMax, 0, HostMoneyPerFishRebirthCap);
+        double levelFactor = 1.0 + (lv - 1) / (double)(HostMoneyPerFishLevelCap - 1);
+        double rebirthFactor = 1.0 + rebirth * 0.25;
+        return (int)Math.Round(HostMoneyBaseCentsPerFish * levelFactor * rebirthFactor,
+            MidpointRounding.AwayFromZero);
+    }
 
     public static string Today(DateTime now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -362,17 +382,21 @@ internal static class OrderEngine
         (journal?.Inventory ?? []).Where(f => Eligible(order, f, data))
             .OrderBy(f => f.CaughtAt).ThenBy(f => f.Grams).ToList();
 
-    public static long HostMoneyCents(IEnumerable<FishInstance> fish, string day)
+    public static long HostMoneyCents(IEnumerable<FishInstance> fish, string day, HostProgress progress,
+        long alreadyTodayCents = 0)
     {
+        int perFish = HostMoneyCentsPerFish(progress.Level, progress.LevelMax);
         long cents = 0;
         foreach (var item in fish ?? [])
         {
             if (item == null || item.Origin != FishOrigin.Manual) continue;
             string caughtDay = item.CaughtAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (caughtDay != day) continue;
-            cents += HostMoneyCentsPerFish;
+            cents += perFish;
         }
-        return Math.Min(cents, HostMoneyMaxCentsPerOrder);
+        cents = Math.Min(cents, HostMoneyMaxCentsPerOrder);
+        long remaining = Math.Max(0, HostMoneyMaxCentsPerDay - Math.Max(0, alreadyTodayCents));
+        return Math.Min(cents, remaining);
     }
 
     public static string[] GrantStamps(OrderState state, DailyOrder order)

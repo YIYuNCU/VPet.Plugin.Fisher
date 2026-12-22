@@ -19,6 +19,7 @@ internal sealed class FishingSession
     readonly Func<string> hostSaveKey;
     readonly Func<double> hostMoney;
     readonly Action<double> addHostMoney;
+    readonly Func<HostProgress> hostProgress;
     readonly Random rng;
     readonly Func<double> now;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -94,7 +95,7 @@ internal sealed class FishingSession
 
     public FishingSession(ContentStore store, Func<PetStatus> status = null, Random rng = null, Func<double> seconds = null,
         Func<bool> fixture = null, Func<string> hostSaveKey = null, Func<double> hostMoney = null,
-        Action<double> addHostMoney = null)
+        Action<double> addHostMoney = null, Func<HostProgress> hostProgress = null)
     {
         this.store = store;
         this.status = status;
@@ -102,9 +103,11 @@ internal sealed class FishingSession
         this.hostSaveKey = hostSaveKey;
         this.hostMoney = hostMoney;
         this.addHostMoney = addHostMoney;
+        this.hostProgress = hostProgress;
         this.rng = rng ?? Random.Shared;
         now = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
-        settlement = new SettlementService(() => store.Current, this.fixture, hostSaveKey, hostMoney, addHostMoney);
+        settlement = new SettlementService(() => store.Current, this.fixture, hostSaveKey, hostMoney, addHostMoney,
+            hostProgress);
         timer.Tick += (_,_) => Pulse();
     }
 

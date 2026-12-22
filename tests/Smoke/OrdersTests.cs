@@ -85,7 +85,7 @@ internal static class OrdersTests
         var state = service.Journal.Orders;
         R(state.Day == "2026-12-22" && state.LatestDay == "2026-12-22" && state.Orders.Count == 3 &&
             state.NextNumber == 3 && state.CompletedToday == 0 && state.CompletedDay == state.Day,
-            "Daily board has three orders and counters");
+            $"Daily board has three orders and counters: day={state.Day} latest={state.LatestDay} count={state.Orders.Count} next={state.NextNumber} today={state.CompletedToday} completedDay={state.CompletedDay}");
         R(state.Orders.Select(o => o.Slot).OrderBy(x => x).SequenceEqual([0, 1, 2]) &&
             state.Orders.Select(o => o.Id).Distinct().Count() == 3,
             "Daily boards have three unique slots and IDs");
@@ -540,14 +540,66 @@ internal static class OrdersTests
         R(!review.Ok && calls == 0 && review.State == HostPayoutState.Blocked,
             "Unverified Requesting state never auto-pays again");
 
-        // Per-fish 0.10 with a hard 0.50 per-order cap; only same-day manual fish count.
+        // Level/rebirth scaling: base 0.20, linear up to 1.40/fish; 1.00/order and 2.00/day caps.
         string hostDay = OrderEngine.Today(now);
+        R(OrderEngine.HostMoneyCentsPerFish(1, 0) == 20 &&
+            OrderEngine.HostMoneyCentsPerFish(0, -3) == 20 &&
+            OrderEngine.HostMoneyCentsPerFish(100, 0) == 22 &&
+            OrderEngine.HostMoneyCentsPerFish(500, 0) == 30 &&
+            OrderEngine.HostMoneyCentsPerFish(1000, 0) == 40 &&
+            OrderEngine.HostMoneyCentsPerFish(1, 1) == 25 &&
+            OrderEngine.HostMoneyCentsPerFish(1000, 10) == 140 &&
+            OrderEngine.HostMoneyCentsPerFish(2000, 99) == 140,
+            "Host money per-fish scaling by level and rebirth");
         var capFish = Enumerable.Range(0, 12).Select(i => new FishInstance(Guid.NewGuid(), "01", 100 + i, now, false,
             i < 8 ? FishOrigin.Manual : FishOrigin.Automatic, FishLocation.FishBag, false, 8, "lake")).ToArray();
-        R(OrderEngine.HostMoneyCents(capFish, hostDay) == 50, "Host money per-order cap is 0.50");
-        R(OrderEngine.HostMoneyCents(capFish.Where(f => f.Origin == FishOrigin.Automatic), hostDay) == 0,
+        var baseProgress = new HostProgress(1, 0);
+        R(OrderEngine.HostMoneyCents(capFish, hostDay, baseProgress) == 100, "Host money per-order cap is 1.00");
+        R(OrderEngine.HostMoneyCents(capFish.Where(f => f.Origin == FishOrigin.Automatic), hostDay, baseProgress) == 0,
             "Automatic fish never contribute host money");
-        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay) == 40, "Host money is 0.10 per eligible manual fish");
+        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress) == 80,
+            "Host money is 0.20 per eligible manual fish at Lv.1");
+        R(OrderEngine.HostMoneyCents(capFish.Take(1), hostDay, new HostProgress(1000, 10)) == 100,
+            "High level/rebirth single fish reaches per-order cap");
+        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 150) == 50 &&
+            OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 200) == 0 &&
+            OrderEngine.HostMoneyCents(capFish.Take(4), hostDay, baseProgress, 250) == 0,
+            "Host money daily cap is 2.00");
+
+        // Integration: high level/rebirth orders stop at 2.00 host money per day.
+        Fresh(root, "orders-host-dailycap", out folder);
+        double cappedPaid = 0;
+        int cappedCredits = 0;
+        var capped = new SettlementService(() => content, () => false, () => "cap-key", () => 10,
+            amount => { cappedPaid += amount; cappedCredits++; }, () => new HostProgress(1000, 10));
+        capped.RefreshOrders(now);
+        var cappedOrders = capped.Journal.Orders.Orders.OrderBy(o => o.Slot).ToArray();
+        for (int i = 0; i < cappedOrders.Length; i++)
+        {
+            var item = cappedOrders[i];
+            R(capped.AcceptOrder(item.Id, now).Ok, "Daily cap order accepted");
+            var ids = new List<Guid>();
+            ModStorage.Update(j =>
+            {
+                ids.AddRange(AddMatchingFish(j, content, item, FishOrigin.Manual, caughtAt: now));
+                return true;
+            });
+            capped.Reload();
+            var result = capped.SubmitOrder(item.Id, ids, true, now);
+            R(result.Ok, "Daily cap order submitted");
+            if (i < 2)
+            {
+                R(result.HostPayout == HostPayoutState.Pending && result.HostMoneyCents == 100,
+                    "High progress order queues up to 1.00 each");
+                R(capped.SettlePendingHostMoney(item.Id).Ok, "High progress order host payout settles");
+            }
+            else
+                R(result.HostPayout == HostPayoutState.None && result.HostMoneyCents == 0,
+                    "Third same-day order exceeds the 2.00 daily cap");
+        }
+        R(cappedCredits == 2 && Math.Abs(cappedPaid - 2.0) < 1e-9 &&
+            capped.Journal.Orders.Orders.Sum(o => o.HostMoneyCents) == 200,
+            "Host money daily cap caps total at 2.00 even at max level and rebirth");
 
         // Credit failure blocks linkage instead of leaving a retry loop.
         Fresh(root, "orders-host-fail", out folder);
@@ -577,7 +629,8 @@ internal static class OrdersTests
         double sessionPaid = 0;
         int sessionCalls = 0;
         var session = new FishingSession(store, () => pet, new Random(1), () => 0, () => false,
-            () => "slot|pet|host", () => 20, amount => { sessionPaid += amount; sessionCalls++; });
+            () => "slot|pet|host", () => 20, amount => { sessionPaid += amount; sessionCalls++; },
+            () => new HostProgress(1000, 10));
         R(session.RefreshOrders(), "Session refreshes orders");
         var sessionOrder = session.Orders.Orders.Single(o => o.Slot == 0);
         var sessionFishIds = new List<Guid>();
@@ -590,7 +643,9 @@ internal static class OrdersTests
         R(session.AcceptOrder(sessionOrder.Id).Ok, "Session accepts order");
         var sessionResult = session.SubmitOrder(sessionOrder.Id, sessionFishIds, true);
         R(sessionResult.Ok && sessionResult.HostPayout == HostPayoutState.Paid &&
-            sessionCalls == 1 && sessionPaid > 0, "Session auto-settles pending host reward");
+            sessionResult.HostMoneyCents == 100 && sessionCalls == 1 &&
+            Math.Abs(sessionPaid - 1.0) < 1e-9,
+            "Session auto-settles scaled pending host reward with host progress callback");
         Console.WriteLine("PASS 0.8.0 optional host-money linkage: off default, manual same-day only, pending/verify/paid, no double pay, crash review and mismatch block");
     }
 
