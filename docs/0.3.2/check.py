@@ -53,7 +53,21 @@ def main():
     assert not validator.is_valid({**pack,'rods':[{**rod,'yellowLeft':12}]})
     assert not validator.is_valid({**pack,'fish':[{**fish,'bandFactor':0}]})
     assert not validator.is_valid({**pack,'baits':[{**bait,'defaultRate':.01}]})
-    print('PASS schema, sample, 3120 band combinations, pull, bite rates and zero-bite cases')
+    schema12 = load('pack.schema.v1_2.json')
+    Draft202012Validator.check_schema(schema12)
+    v12 = {
+        'apiVersion': '1.2', 'id': 'example.orders', 'version': '1.0.0',
+        'name': {'zh-Hans': '委托样例'},
+        'orders': [{
+            'id': 'first_delivery', 'requirement': {'zh-Hans': '提交 1 条鲫鱼'},
+            'kind': 'species', 'speciesId': 'core:01', 'siteId': 'lake', 'count': 1,
+            'rewardCoins': 33, 'rewardXp': 17, 'rewardBaitId': 'core:worm',
+            'rewardBaitUses': 7, 'weight': 1.5,
+        }],
+    }
+    Draft202012Validator(schema12).validate(v12)
+    assert not Draft202012Validator(load('pack.schema.v1_1.json')).is_valid(v12)
+    print('PASS schema, sample, 3120 band combinations, pull, bite rates, zero-bite and API 1.2 orders')
 
 
 if __name__ == '__main__':

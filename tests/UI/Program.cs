@@ -288,8 +288,34 @@ class Program
         Console.WriteLine("PASS automatic controls, catch/miss, close, sleep and reattach");
     }
 
+    static void OrdersCheck()
+    {
+        Click(window.OrderButton);
+        Assert(window.PanelTitle.Text=="每日委托","Order panel title");
+        var accept = Body<Button>().Where(b=>(b.Content as string)=="接取").ToArray();
+        Assert(accept.Length==3,"Three daily orders available");
+        foreach (var button in accept)
+        {
+            var parent = VisualTreeHelper.GetParent(button) as FrameworkElement;
+            Assert(parent is StackPanel && Grid.GetColumn(parent)==1 && parent.HorizontalAlignment==HorizontalAlignment.Right,
+                "Order action buttons are placed on the right");
+        }
+        Click(accept[0]);
+        Assert(Body<TextBlock>().Any(t=>t.Text=="已接取委托"),"Order accepted notice");
+        var submit = Body<Button>().FirstOrDefault(b=>(b.Content as string)=="提交渔获");
+        Assert(submit!=null,"Accepted order shows submit button");
+        Click(submit);
+        Assert(window.PanelTitle.Text=="选择要提交的鱼","Order submit panel");
+        Assert(Body<TextBlock>().Any(t=>t.Text=="没有符合条件的鱼。"),"Empty eligible fish notice");
+        Click(window.ClosePanel);
+        Assert(window.PanelTitle.Text=="每日委托","Back to order panel");
+        Click(window.ClosePanel);
+        Console.WriteLine("PASS order panel, right-aligned buttons, accept and empty submit selection");
+    }
+
     static async Task Interaction()
     {
+        OrdersCheck();
         Click(window.SiteButton);
         Assert(Body<Button>().Length==3 && !Body<Button>()[1].IsEnabled,"Site locks");
         Click(Body<Button>()[0]);

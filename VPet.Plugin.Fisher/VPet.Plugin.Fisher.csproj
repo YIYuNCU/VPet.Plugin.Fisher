@@ -12,6 +12,7 @@
     <InternalsVisibleTo Include="Check" />
     <Content Include="../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../docs/0.3.2/pack.schema.v1_2.json" Link="pack.schema.v1_2.json" CopyToOutputDirectory="PreserveNewest" />
     <GameAssets Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png;Art\Fish\*.png;Art\Audio\*.mp3;Art\Pet\**\*.png;Art\Story\**\*.png" />
     <Content Include="@(GameAssets)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="1350_桌宠钓鱼日记\**" />
@@ -33,7 +34,7 @@
     </PropertyGroup>
     <Message Text="Copying plugin to $(PluginDir)" Importance="high" />
     <MakeDir Directories="$(PluginDir)" />
-    <Copy SourceFiles="$(TargetDir)pack.schema.json;$(TargetDir)pack.schema.v1_1.json" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)pack.schema.json;$(TargetDir)pack.schema.v1_1.json;$(TargetDir)pack.schema.v1_2.json" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(PluginDll)" OverWriteReadOnlyFiles="true" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFiles="$(PluginPdb)" OverWriteReadOnlyFiles="true" Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" />
     <Copy SourceFiles="@(GameAssets)" DestinationFiles="@(GameAssets->'$(PluginDir)%(Identity)')" SkipUnchangedFiles="true" />

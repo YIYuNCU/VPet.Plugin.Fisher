@@ -26,9 +26,9 @@ internal record PackScan(List<Pack> Packs, List<PackIssue> Issues);
 internal static class PackLoader
 {
     const int JsonLimit = 1 << 20, ImageLimit = 128 << 20;
-    public const int CurrentApiMajor = 1, CurrentApiMinor = 1;
+    public const int CurrentApiMajor = 1, CurrentApiMinor = 2;
     static JsonElement Schema;
-    internal static readonly string[] Kinds = ["fish", "rods", "baits", "animations", "sites"];
+    internal static readonly string[] Kinds = ["fish", "rods", "baits", "animations", "sites", "orders"];
     static JsonElement ReadSchema(int major, int minor)
     {
         string directory=Path.GetDirectoryName(typeof(PackLoader).Assembly.Location);
@@ -37,6 +37,7 @@ internal static class PackLoader
         {
             (1, 0) => "4E5548769C64DE81D2AA1BE63965CD5F598A231641553C24B3B81630A3A5E79D",
             (1, 1) => "451B764D94946220170A50D1DFE269CA8FCAE453844B84415C1BF739DC5F68C4",
+            (1, 2) => "EE182C3BEBA7EEA886566DD116CF60785E506A8E2B2B222671D986BF05E13618",
             _ => null
         };
         if (expected == null) throw new InvalidDataException();
@@ -74,7 +75,7 @@ internal static class PackLoader
     {
         var result = new PackScan([], []);
         if (!Directory.Exists(root)) return result;
-        try { _ = ReadSchema(1, 0); _ = ReadSchema(1, 1); }
+        try { _ = ReadSchema(1, 0); _ = ReadSchema(1, 1); _ = ReadSchema(1, 2); }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             result.Issues.Add(new("plugin", "pack.schema.json", "规格文件无效，请重新安装完整插件。"));

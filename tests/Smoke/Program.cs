@@ -113,6 +113,7 @@ for (int i=0; i<fixture.Length; i++)
 }
 Console.WriteLine("Catalog matches v0.2 save IDs and weights");
 ExtensionTests.Packs();
+ExtensionTests.CommissionPacks();
 ExtensionTests.Validation();
 ExtensionTests.StableSiteIds();
 ExtensionTests.CodeApi();

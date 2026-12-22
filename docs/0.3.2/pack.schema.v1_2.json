@@ -1,0 +1,758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fisher content pack API 1.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "id",
+    "version",
+    "name"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "animations"
+      ]
+    },
+    {
+      "required": [
+        "fish"
+      ]
+    },
+    {
+      "required": [
+        "rods"
+      ]
+    },
+    {
+      "required": [
+        "baits"
+      ]
+    },
+    {
+      "required": [
+        "sites"
+      ]
+    },
+    {
+      "required": [
+        "orders"
+      ]
+    }
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "maxLength": 16
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,30}(\\.[a-z][a-z0-9_-]{0,30})+$",
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "animations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/animation"
+      }
+    },
+    "fish": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/fish"
+      }
+    },
+    "rods": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/rod"
+      }
+    },
+    "baits": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/bait"
+      }
+    },
+    "sites": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/site"
+      }
+    },
+    "orders": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/order"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+    },
+    "name": {
+      "type": "object",
+      "required": [
+        "zh-Hans"
+      ],
+      "propertyNames": {
+        "enum": [
+          "zh-Hans",
+          "zh-Hant",
+          "en",
+          "ja"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
+    "png": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^assets/([a-z0-9_-]+/)*[a-z0-9_-]+\\.png$"
+    },
+    "point": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "pixelPoint": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 2048
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image",
+        "ms",
+        "feet",
+        "tip"
+      ],
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/png"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 3000
+        },
+        "feet": {
+          "$ref": "#/$defs/point"
+        },
+        "tip": {
+          "$ref": "#/$defs/point"
+        }
+      }
+    },
+    "clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frames"
+      ],
+      "properties": {
+        "desktopGraph": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,79}$"
+        },
+        "frames": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/frame"
+          }
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "petId",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "petId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^/\\\\:*?\"<>|\\s]+$"
+        },
+        "actions": {
+          "type": "object",
+          "required": [
+            "wait"
+          ],
+          "propertyNames": {
+            "enum": [
+              "ready",
+              "charge",
+              "cast",
+              "wait",
+              "nibble",
+              "hook",
+              "reel",
+              "land",
+              "miss",
+              "end"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/clip"
+          }
+        }
+      }
+    },
+    "rate": {
+      "anyOf": [
+        {
+          "const": 0
+        },
+        {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 4
+        }
+      ]
+    },
+    "rates": {
+      "type": "object",
+      "maxProperties": 256,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$",
+        "maxLength": 129
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/rate"
+      }
+    },
+    "siteRef": {
+      "type": "string",
+      "maxLength": 129,
+      "pattern": "^([a-z][a-z0-9_-]{0,30}(\\.[a-z][a-z0-9_-]{0,30})+:[a-z][a-z0-9_-]{0,47}|lake|creek|coast)$"
+    },
+    "group": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+    },
+    "weightDifficulty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "max": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        }
+      }
+    },
+    "fish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "image",
+        "sites",
+        "rank",
+        "weight",
+        "grams",
+        "energy",
+        "reactionSeconds",
+        "bandFactor",
+        "pullSpeed",
+        "baseWaitSeconds",
+        "baitRates"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "image": {
+          "$ref": "#/$defs/png"
+        },
+        "sites": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/siteRef"
+          }
+        },
+        "rank": {
+          "enum": [
+            "common",
+            "fine",
+            "rare",
+            "epic",
+            "legendary",
+            "king"
+          ]
+        },
+        "group": {
+          "$ref": "#/$defs/group"
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
+        },
+        "grams": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        },
+        "energy": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600
+        },
+        "reactionSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 6
+        },
+        "bandFactor": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.1
+        },
+        "pullSpeed": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 18
+        },
+        "baseWaitSeconds": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 120
+        },
+        "baitRates": {
+          "$ref": "#/$defs/rates"
+        },
+        "behavior": {
+          "enum": [
+            "legacy",
+            "gentle",
+            "drift",
+            "sprint",
+            "stop_go",
+            "endurance",
+            "cunning",
+            "king"
+          ]
+        },
+        "period": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 120
+        },
+        "amplitude": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wear": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "star": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "landingPref": {
+          "enum": [
+            "any",
+            "shallow",
+            "mid",
+            "deep"
+          ]
+        },
+        "timePref": {
+          "enum": [
+            "none",
+            "dawn",
+            "day",
+            "afternoon",
+            "dusk",
+            "night",
+            "dawn_dusk"
+          ]
+        },
+        "tidePref": {
+          "enum": [
+            "none",
+            "high",
+            "low"
+          ]
+        },
+        "weatherPref": {
+          "enum": [
+            "none",
+            "rain",
+            "sun"
+          ]
+        },
+        "preferredBait": {
+          "type": "string",
+          "maxLength": 129,
+          "pattern": "^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$"
+        },
+        "priceBase": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "xpBase": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "weightDifficulty": {
+          "$ref": "#/$defs/weightDifficulty"
+        }
+      }
+    },
+    "rod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "yellowRight"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "icon": {
+          "$ref": "#/$defs/png"
+        },
+        "yellowRight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "maxDurability": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "repairPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "purchasable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "bait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "fishRates",
+        "defaultRate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "icon": {
+          "$ref": "#/$defs/png"
+        },
+        "fishRates": {
+          "$ref": "#/$defs/rates"
+        },
+        "defaultRate": {
+          "$ref": "#/$defs/rate"
+        },
+        "usesPerPortion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "purchasable": {
+          "type": "boolean"
+        },
+        "freeRefill": {
+          "type": "boolean"
+        }
+      }
+    },
+    "boss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fishId"
+      ],
+      "properties": {
+        "fishId": {
+          "type": "string",
+          "maxLength": 129,
+          "pattern": "^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$"
+        },
+        "time": {
+          "enum": [
+            "any",
+            "dawn_dusk"
+          ]
+        },
+        "weather": {
+          "enum": [
+            "any",
+            "rain",
+            "sun"
+          ]
+        },
+        "tide": {
+          "enum": [
+            "any",
+            "high",
+            "low"
+          ]
+        },
+        "bait": {
+          "type": "string",
+          "maxLength": 129,
+          "pattern": "^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$"
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "image",
+        "leftYellow",
+        "pullFactor"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "image": {
+          "$ref": "#/$defs/png"
+        },
+        "leftYellow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 26
+        },
+        "pullFactor": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.3
+        },
+        "unlockLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "requiresChapter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "allowedGroups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        },
+        "petPlace": {
+          "$ref": "#/$defs/pixelPoint"
+        },
+        "petOffset": {
+          "type": "number",
+          "minimum": -300,
+          "maximum": 300
+        },
+        "showTide": {
+          "type": "boolean"
+        },
+        "boss": {
+          "$ref": "#/$defs/boss"
+        }
+      }
+    },
+    "orderText": {
+      "type": "object",
+      "required": [
+        "zh-Hans"
+      ],
+      "propertyNames": {
+        "enum": [
+          "zh-Hans",
+          "zh-Hant",
+          "en",
+          "ja"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      }
+    },
+    "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "requirement",
+        "kind",
+        "siteId",
+        "count",
+        "rewardCoins",
+        "rewardXp"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "requirement": {
+          "$ref": "#/$defs/orderText"
+        },
+        "kind": {
+          "enum": [
+            "species",
+            "site",
+            "quality"
+          ]
+        },
+        "speciesId": {
+          "type": "string",
+          "maxLength": 129,
+          "pattern": "^([a-z][a-z0-9_-]{0,30}(\\.[a-z][a-z0-9_-]{0,30})+:[a-z][a-z0-9_-]{0,47}|core:[0-9]{2})$"
+        },
+        "siteId": {
+          "$ref": "#/$defs/siteRef"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "minRank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "rewardCoins": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "rewardXp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "rewardBaitId": {
+          "type": "string",
+          "maxLength": 129,
+          "pattern": "^[a-z][a-z0-9_.-]*:[a-z0-9_-]+$"
+        },
+        "rewardBaitUses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}

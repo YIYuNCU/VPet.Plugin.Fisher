@@ -694,6 +694,8 @@ public partial class FishingWindow
 
     string OrderRequirement(DailyOrder order)
     {
+        if (!string.IsNullOrEmpty(order.DefinitionId) && Data.OrderDefAt(order.DefinitionId) is { } external)
+            return Text(external.Requirement);
         var species = Data.Fish.FirstOrDefault(f => f.SaveId == order.SpeciesId);
         string speciesName = species != null ? Text(species.Name) : order.SpeciesId;
         var site = Data.SiteAt(order.SiteId);

@@ -95,6 +95,9 @@ internal record SiteDef(string Id, LocalName Name, string Image, int LeftYellow,
     public bool Builtin { get; init; }
 }
 internal record AnimationDef(string Id, string PetId, JsonElement Actions, ImmutableDictionary<string,string> Resources);
+internal record OrderDef(string Id, LocalName Requirement, OrderKind Kind, string SpeciesId, string SiteId,
+    int Count, int MinRank, long RewardCoins, int RewardXp, string RewardBaitId, int RewardBaitUses,
+    double Weight, string PackId);
 internal record PackInfo(string Id, LocalName Name, string Version, bool Enabled,
     string ApiVersion = "1.0", string Status = "Ok", bool Outdated = false);
 
@@ -113,6 +116,7 @@ internal sealed class ContentSnapshot
     public readonly ImmutableArray<FishDef> Fish;
     public readonly ImmutableArray<RodDef> Rods;
     public readonly ImmutableArray<BaitDef> Baits;
+    public readonly ImmutableArray<OrderDef> OrderDefs;
     public readonly ImmutableArray<AnimationDef> Animations;
     public readonly ImmutableArray<PackInfo> Packs;
     public readonly ImmutableArray<PackIssue> Issues;
@@ -121,6 +125,7 @@ internal sealed class ContentSnapshot
     public readonly string Version = Guid.NewGuid().ToString("N");
     public Stream OpenImage(string key) => images.TryGetValue(key, out var bytes) ? new MemoryStream(bytes, false) : null;
     public SiteDef SiteAt(string siteId) => siteId != null && siteById.TryGetValue(siteId, out var site) ? site : null;
+    public OrderDef OrderDefAt(string id) => string.IsNullOrEmpty(id) ? null : OrderDefs.FirstOrDefault(o => o.Id == id);
     public int SiteIndex(string siteId) => string.IsNullOrEmpty(siteId) ? -1 : SiteIds.IndexOf(siteId);
     public IEnumerable<FishDef> At(string siteId)
     {
@@ -145,6 +150,7 @@ internal sealed class ContentSnapshot
                 UnlockLevel = 10, RequiresChapter = StoryCatalog.Ch2Id}
         };
         var baits = new List<BaitDef>();
+        var orderDefs = new List<OrderDef>();
         var animations = new List<AnimationDef>();
         var assets = ImmutableDictionary.CreateBuilder<string,byte[]>();
         var empty = ImmutableDictionary<string,double>.Empty;
@@ -452,6 +458,125 @@ internal sealed class ContentSnapshot
                 issues.AddRange(packIssues);
                 continue;
             }
+            var packOrders = new List<OrderDef>();
+            int orderIndex = 0;
+            foreach (var item in pack.Items("orders"))
+            {
+                string field = $"$.orders[{orderIndex++}]";
+                OrderKind kind = item.GetProperty("kind").GetString() switch
+                {
+                    "species" => OrderKind.Species, "quality" => OrderKind.Quality, _ => OrderKind.Site
+                };
+                string siteId = item.GetProperty("siteId").GetString();
+                if (!sitesById.ContainsKey(siteId))
+                {
+                    if (siteId.StartsWith(pack.Id + ":", StringComparison.Ordinal) || siteId is "lake" or "creek" or "coast")
+                    {
+                        packIssues.Add(new(pack.Id, field + ".siteId", "引用的场地不存在。", siteId));
+                        valid = false; break;
+                    }
+                    packIssues.Add(new(pack.Id, field + ".siteId", "引用的场地未安装，已忽略该鱼。", siteId, true));
+                    continue;
+                }
+                string speciesRaw = item.TryGetProperty("speciesId", out var sp) && sp.ValueKind == JsonValueKind.String
+                    ? sp.GetString() : "";
+                string speciesId = "";
+                if (kind == OrderKind.Species)
+                {
+                    if (string.IsNullOrEmpty(speciesRaw))
+                    {
+                        packIssues.Add(new(pack.Id, field + ".speciesId", "字段无效，请按约束修改。", "species"));
+                        valid = false; break;
+                    }
+                    if (!rawFish.TryGetValue(speciesRaw, out var target))
+                    {
+                        bool own = speciesRaw.StartsWith(pack.Id + ":", StringComparison.Ordinal) ||
+                            speciesRaw.StartsWith("core:", StringComparison.Ordinal);
+                        if (own)
+                        {
+                            packIssues.Add(new(pack.Id, field + ".speciesId", "引用错误，请核对对象 ID。", speciesRaw));
+                            valid = false; break;
+                        }
+                        packIssues.Add(new(pack.Id, field + ".speciesId", "引用未安装，已忽略。", speciesRaw, true));
+                        continue;
+                    }
+                    int targetRank = Array.IndexOf(Ranks, target.Rank);
+                    if (targetRank == 5 || !target.Sites.Contains(siteId))
+                    {
+                        packIssues.Add(new(pack.Id, field + ".speciesId", "引用错误，请核对对象 ID。", speciesRaw + "@" + siteId));
+                        valid = false; break;
+                    }
+                    speciesId = speciesRaw.StartsWith("core:", StringComparison.Ordinal) ? speciesRaw[5..] : speciesRaw;
+                }
+                else if (kind == OrderKind.Site)
+                {
+                    if (!rawFish.Any(pair => pair.Value.Sites.Contains(siteId) && pair.Value.Rank != "king"))
+                    {
+                        packIssues.Add(new(pack.Id, field + ".siteId", "字段无效，请按约束修改。", "没有可钓鱼种"));
+                        valid = false; break;
+                    }
+                }
+                else
+                {
+                    if (!item.TryGetProperty("minRank", out var mr) || mr.ValueKind != JsonValueKind.Number)
+                    {
+                        packIssues.Add(new(pack.Id, field + ".minRank", "字段无效，请按约束修改。", "quality"));
+                        valid = false; break;
+                    }
+                    int minRank = (int)mr.GetDecimal();
+                    bool hasTarget = rawFish.Any(pair =>
+                    {
+                        if (!pair.Value.Sites.Contains(siteId) || pair.Value.Rank == "king") return false;
+                        int rank = Array.IndexOf(Ranks, pair.Value.Rank);
+                        return rank >= 0 && rank < 5 && rank >= minRank;
+                    });
+                    if (!hasTarget)
+                    {
+                        packIssues.Add(new(pack.Id, field + ".minRank", "字段无效，请按约束修改。", "没有对应品质鱼种"));
+                        valid = false; break;
+                    }
+                }
+                string baitRaw = item.TryGetProperty("rewardBaitId", out var baitEl) &&
+                    baitEl.ValueKind == JsonValueKind.String ? baitEl.GetString() : "";
+                int baitUses = item.TryGetProperty("rewardBaitUses", out var usesEl)
+                    ? (int)usesEl.GetDecimal() : 0;
+                if (baitUses > 0 && string.IsNullOrEmpty(baitRaw))
+                {
+                    packIssues.Add(new(pack.Id, field + ".rewardBaitId", "字段无效，请按约束修改。", "缺少鱼饵"));
+                    valid = false; break;
+                }
+                if (!string.IsNullOrEmpty(baitRaw) && !baitIds.Contains(baitRaw))
+                {
+                    bool own = baitRaw.StartsWith(pack.Id + ":", StringComparison.Ordinal) ||
+                        baitRaw.StartsWith("core:", StringComparison.Ordinal);
+                    if (own)
+                    {
+                        packIssues.Add(new(pack.Id, field + ".rewardBaitId", "引用错误，请核对对象 ID。", baitRaw));
+                        valid = false; break;
+                    }
+                    packIssues.Add(new(pack.Id, field + ".rewardBaitId", "引用未安装，已忽略。", baitRaw, true));
+                    continue;
+                }
+                int rewardXp = (int)item.GetProperty("rewardXp").GetDecimal();
+                if (rewardXp <= 0 && baitUses <= 0)
+                {
+                    packIssues.Add(new(pack.Id, field + ".rewardXp", "字段无效，请按约束修改。", "需要经验或鱼饵次数"));
+                    valid = false; break;
+                }
+                int minRankValue = kind == OrderKind.Quality ? (int)item.GetProperty("minRank").GetDecimal() : 0;
+                long rewardCoins = (long)item.GetProperty("rewardCoins").GetDecimal();
+                int count = (int)item.GetProperty("count").GetDecimal();
+                double weight = item.TryGetProperty("weight", out var weightEl) ? weightEl.GetDouble() : 1.0;
+                packOrders.Add(new OrderDef(Id(item), new(null, item.GetProperty("requirement")), kind,
+                    speciesId, siteId, count, minRankValue, rewardCoins, rewardXp, baitRaw, baitUses, weight, pack.Id));
+            }
+            if (!valid)
+            {
+                rejectedPacks.Add(pack.Id);
+                RemovePackSites(pack.Id);
+                issues.AddRange(packIssues);
+                continue;
+            }
             foreach (var item in pack.Items("rods"))
             {
                 int price = item.TryGetProperty("price", out var pr) ? (int)pr.GetDecimal() : 0;
@@ -489,6 +614,7 @@ internal sealed class ContentSnapshot
             fish.AddRange(packFish);
             rods.AddRange(packRods);
             baits.AddRange(packBaits);
+            orderDefs.AddRange(packOrders);
             animations.AddRange(packAnimations);
             issues.AddRange(packIssues);
         }
@@ -496,12 +622,16 @@ internal sealed class ContentSnapshot
         {
             Builtin = true, UsesPerPortion = 0, Price = 0, Infinite = true, Purchasable = false
         });
+        // Drop orders whose optional cross-pack targets were rejected or removed.
+        orderDefs.RemoveAll(o => !sitesById.ContainsKey(o.SiteId) ||
+            (o.Kind == OrderKind.Species && !fish.Any(f => f.SaveId == o.SpeciesId)) ||
+            (!string.IsNullOrEmpty(o.RewardBaitId) && !baits.Any(b => b.Id == o.RewardBaitId)));
         SiteDefs = [..sites];
         SiteIds = [..sites.Select(s => s.Id)];
         siteById = sitesById.ToImmutableDictionary(StringComparer.Ordinal);
         Packs = scan.Packs.Select(p => new PackInfo(p.Id, SafeName(p.Data), SafeGet(p.Data, "version"),
             active.Contains(p) && !rejectedPacks.Contains(p.Id), p.ApiVersion, p.Status, p.Status == "Outdated")).ToImmutableArray();
-        Fish = [..fish]; Rods = [..rods]; Baits = [..baits]; Animations = [..animations]; Issues = [..issues]; images = assets.ToImmutable();
+        Fish = [..fish]; Rods = [..rods]; Baits = [..baits]; OrderDefs = [..orderDefs]; Animations = [..animations]; Issues = [..issues]; images = assets.ToImmutable();
     }
 }
 

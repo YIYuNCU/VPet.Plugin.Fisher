@@ -25,7 +25,7 @@ files+=['plugin/Art/Pet/vup/'+name for name in [
  'P06_0.png','P06_1.png','P06_2.png','P07_0.png','P07_1.png','P07_2.png','P08_0.png','P08_1.png',
  'P09_0.png','P09_1.png','AutoSit_0.png','AutoSit_1.png']]
 files+=[f'plugin/Art/Fish/{i:02}.png' for i in range(30)]
-files+=['plugin/pack.schema.json','plugin/pack.schema.v1_1.json']
+files+=['plugin/pack.schema.json','plugin/pack.schema.v1_1.json','plugin/pack.schema.v1_2.json']
 files+=['pet/vup.lps']
 files+=['pet/vup/'+folder+'/info.lps' for folder in ['FisherWaitA','FisherWaitB','FisherWaitC','FisherReelA','FisherReelB','FisherReelC','FisherLand','FisherMiss']]
 files+=['pet/vup/'+folder+'/'+name for folder,name in [
@@ -41,6 +41,8 @@ if (mod/'plugin/pack.schema.json').read_bytes() != (root/'docs/0.3.2/pack.schema
     raise RuntimeError('Pack schema differs from the specification')
 if (mod/'plugin/pack.schema.v1_1.json').read_bytes() != (root/'docs/0.3.2/pack.schema.v1_1.json').read_bytes():
     raise RuntimeError('Pack schema v1.1 differs from the specification')
+if (mod/'plugin/pack.schema.v1_2.json').read_bytes() != (root/'docs/0.3.2/pack.schema.v1_2.json').read_bytes():
+    raise RuntimeError('Pack schema v1.2 differs from the specification')
 output=root/'artifacts/build'
 output.mkdir(parents=True,exist_ok=True)
 with TemporaryDirectory(dir=output) as tmp:

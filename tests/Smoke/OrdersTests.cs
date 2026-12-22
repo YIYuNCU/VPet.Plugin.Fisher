@@ -155,6 +155,123 @@ internal static class OrdersTests
         Console.WriteLine("PASS 0.8.0 daily orders generation, bread-free guarantee, progress sites, natural-day refresh and anti-rollback");
     }
 
+    static ContentSnapshot ExternalOrderSnapshot(DirectoryInfo root, out DirectoryInfo packRoot)
+    {
+        packRoot = root.CreateSubdirectory("orders-api12-pack");
+        var dir = packRoot.CreateSubdirectory("commission.test");
+        File.WriteAllText(Path.Combine(dir.FullName, "pack.json"), """
+            {
+              "apiVersion": "1.2",
+              "id": "commission.test",
+              "version": "1.0.0",
+              "name": { "zh-Hans": "委托外部包" },
+              "orders": [
+                {
+                  "id": "lake_site",
+                  "requirement": { "zh-Hans": "提交 1 条湖畔渔获", "en": "Submit 1 lake catch" },
+                  "kind": "site", "siteId": "lake", "count": 1,
+                  "rewardCoins": 77, "rewardXp": 27, "rewardBaitId": "core:worm", "rewardBaitUses": 9,
+                  "weight": 100
+                },
+                {
+                  "id": "creek_site",
+                  "requirement": { "zh-Hans": "提交 1 条溪谷渔获" },
+                  "kind": "site", "siteId": "creek", "count": 1,
+                  "rewardCoins": 88, "rewardXp": 28, "rewardBaitId": "core:corn", "rewardBaitUses": 8
+                }
+              ]
+            }
+            """);
+        var scan = PackLoader.Scan(packRoot.FullName);
+        R(scan.Issues.Count == 0, "External order pack scans cleanly: " +
+            string.Join(";", scan.Issues.Select(i => i.Path + ":" + i.Reason)));
+        return new ContentSnapshot(scan);
+    }
+
+    static void ExternalOrderPacks(DirectoryInfo root)
+    {
+        var external = ExternalOrderSnapshot(root, out _);
+        R(external.OrderDefs.Length == 2 && external.OrderDefAt("commission.test:lake_site") != null,
+            "API 1.2 orders loaded into snapshot");
+        var now = DateTime.Now;
+        var today = OrderEngine.Today(now);
+        bool generatedExternal = false;
+        for (int i = 0; i < 80 && !generatedExternal; i++)
+        {
+            var j = new Journal { SaveId = Guid.NewGuid() };
+            R(OrderEngine.Refresh(j, external, false, now), "External board generated");
+            R(j.Orders.Orders.Count == 3, "External board keeps three orders");
+            var slot0 = j.Orders.Orders.Single(o => o.Slot == 0);
+            R(slot0.DefinitionId == "" && slot0.Kind == OrderKind.Species && slot0.SiteId == "lake" &&
+                BuiltinRules.TryParse(slot0.SpeciesId, out int fishIndex) && BuiltinRules.BreadAllowed(fishIndex) &&
+                Species.All[fishIndex].Rank <= 1,
+                "Slot 0 remains guaranteed builtin bread-free order");
+            R(j.Orders.Orders.All(o => o.SiteId != "creek"),
+                "Orders never target locked creek or its external definitions");
+            generatedExternal |= j.Orders.Orders.Any(o => o.Slot is 1 or 2 && o.DefinitionId == "commission.test:lake_site");
+        }
+        R(generatedExternal, "External commission definitions can appear in daily slots 1-2");
+
+        // A generated external order can be accepted and submitted with its configured rewards.
+        Fresh(root, "orders-external-submit", out var folder);
+        var service = new SettlementService(() => external, () => false);
+        bool found = false;
+        for (int i = 0; i < 200 && !found; i++)
+        {
+            var id = Guid.NewGuid();
+            ModStorage.Save(new Journal { SaveId = id });
+            service.Reload();
+            if (!service.RefreshOrders(now)) continue;
+            var externalOrder = service.Journal.Orders.Orders.FirstOrDefault(o =>
+                o.DefinitionId == "commission.test:lake_site");
+            if (externalOrder == null) continue;
+            found = true;
+            var ids = new List<Guid>();
+            ModStorage.Update(j =>
+            {
+                ids.AddRange(AddMatchingFish(j, external, externalOrder, FishOrigin.Manual, caughtAt: now));
+                return true;
+            });
+            service.Reload();
+            R(service.AcceptOrder(externalOrder.Id, now).Ok, "External order accepted");
+            var coinsBefore = service.Journal.Coins;
+            var xpBefore = service.Journal.Experience;
+            var result = service.SubmitOrder(externalOrder.Id, ids, false, now);
+            R(result.Ok && result.Coins == 77 && result.Xp == 27 && result.BaitId == ContentSnapshot.Worm &&
+                result.BaitUses == 9 && service.Journal.Coins == coinsBefore + 77 &&
+                service.Journal.Experience == xpBefore + 27, "External order rewards settle as configured");
+        }
+        R(found, "External lake order generated for submission test");
+
+        // Progressed journal can also receive creek external commission once creek is unlocked.
+        var progressed = new Journal
+        {
+            SaveId = Guid.NewGuid(),
+            Experience = 155_000,
+            Story = new StoryState { CompletedChapters = [StoryCatalog.Ch1Id, StoryCatalog.Ch2Id] }
+        };
+        bool sawCreek = false;
+        for (int i = 0; i < 100 && !sawCreek; i++)
+        {
+            OrderEngine.Refresh(progressed, external, false, now.AddDays(i));
+            sawCreek = progressed.Orders.Orders.Any(o => o.DefinitionId == "commission.test:creek_site");
+        }
+        R(sawCreek, "Unlocked creek external order can be generated");
+
+        // Disabled/removed pack: stored orders remain readable/submittable through their persisted fields.
+        var removed = new ContentSnapshot(PackLoader.Scan(root.CreateSubdirectory("empty-packs").FullName));
+        var persisted = new DailyOrder
+        {
+            Id = "order:09999", Day = today, Slot = 1, DefinitionId = "commission.test:lake_site",
+            Kind = OrderKind.Site, SiteId = "lake", Count = 1, RewardCoins = 77, RewardXp = 27,
+            RewardBaitId = ContentSnapshot.Worm, RewardBaitUses = 9
+        };
+        var persistedFish = new FishInstance(Guid.NewGuid(), "01", 200, now, false, FishOrigin.Manual,
+            FishLocation.FishBag, false, 16, "lake");
+        R(OrderEngine.Eligible(persisted, persistedFish, removed), "Stored external order remains eligible after pack removal");
+        Console.WriteLine("PASS 0.8.0 external API 1.2 commission packs: generation, rewards, unlock gating and removal fallback");
+    }
+
     static void AcceptanceAndSubmission(DirectoryInfo root, ContentSnapshot content)
     {
         Fresh(root, "orders-submit", out var folder);
@@ -516,6 +633,7 @@ internal static class OrdersTests
         try
         {
             Generation(root, content);
+            ExternalOrderPacks(root);
             AcceptanceAndSubmission(root, content);
             HostMoney(root, content);
             Validation(root, content);

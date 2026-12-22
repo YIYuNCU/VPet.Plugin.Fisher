@@ -39,15 +39,16 @@ internal static class ExtensionTests
         R(outdated.Packs.Single().Status == "Outdated", "Outdated version parse");
         R(outdated.Packs.Single() is { Supported: false, Status: "Outdated" } &&
             outdated.Issues.Any(i => i.Path == "$.apiVersion" && i.Reason.Contains("过时")), "Outdated pack blocked");
-        var future = ScanWith("1.2", "future.pack");
+        var future = ScanWith("1.3", "future.pack");
         R(future.Packs.Single() is { Supported: false, Status: "NeedsUpdate" }, "Future minor blocked");
         var futureMajor = ScanWith("2.0", "future2.pack");
         R(futureMajor.Packs.Single() is { Supported: false, Status: "NeedsUpdate" }, "Future major blocked");
-        R(PackLoader.CurrentApiMajor == 1 && PackLoader.CurrentApiMinor == 1 && FisherApi.CodeApiVersion == "1.0",
+        R(PackLoader.CurrentApiMajor == 1 && PackLoader.CurrentApiMinor == 2 && FisherApi.CodeApiVersion == "1.0",
             "Current API versions");
         var malformed = ScanWith("1", "bad.pack");
         R(malformed.Packs.Count == 0 && malformed.Issues.Any(i => i.Path == "$.apiVersion"), "Malformed version rejected");
         R(ScanWith("1.1", "good.pack").Packs.Single() is { Supported: true, Status: "Ok", ApiVersion: "1.1" }, "1.1 accepted");
+        R(ScanWith("1.2", "good12.pack").Packs.Single() is { Supported: true, Status: "Ok", ApiVersion: "1.2" }, "1.2 accepted");
 
         var root = Temp("api11");
         try
@@ -144,6 +145,103 @@ internal static class ExtensionTests
         }
         finally { root.Delete(true); }
         Console.WriteLine("PASS API 1.1 sites, fish fields, group filter, rod/bait economy and version gate");
+    }
+
+    public static void CommissionPacks()
+    {
+        var root = Temp("api12");
+        try
+        {
+            var dir = root.CreateSubdirectory("commission.pack");
+            File.WriteAllText(Path.Combine(dir.FullName, "pack.json"), """
+                {
+                  "apiVersion": "1.2",
+                  "id": "commission.pack",
+                  "version": "1.0.0",
+                  "name": { "zh-Hans": "委托测试包", "en": "Commission Pack" },
+                  "orders": [
+                    {
+                      "id": "lake_dace",
+                      "requirement": { "zh-Hans": "提交 1 条鲫鱼", "en": "Submit 1 crucian carp" },
+                      "kind": "species", "speciesId": "core:01", "siteId": "lake", "count": 1,
+                      "rewardCoins": 33, "rewardXp": 17, "rewardBaitId": "core:worm", "rewardBaitUses": 7,
+                      "weight": 3.0
+                    },
+                    {
+                      "id": "lake_site",
+                      "requirement": { "zh-Hans": "提交 2 条湖畔渔获" },
+                      "kind": "site", "siteId": "lake", "count": 2,
+                      "rewardCoins": 44, "rewardXp": 11, "rewardBaitId": "core:corn", "rewardBaitUses": 5
+                    },
+                    {
+                      "id": "lake_quality",
+                      "requirement": { "zh-Hans": "提交 1 条湖畔优秀及以上渔获" },
+                      "kind": "quality", "siteId": "lake", "minRank": 1, "count": 1,
+                      "rewardCoins": 55, "rewardXp": 13, "rewardBaitId": "core:bread", "rewardBaitUses": 10
+                    },
+                    {
+                      "id": "creek_locked",
+                      "requirement": { "zh-Hans": "提交 1 条溪哥" },
+                      "kind": "species", "speciesId": "core:10", "siteId": "creek", "count": 1,
+                      "rewardCoins": 66, "rewardXp": 14, "rewardBaitId": "core:worm", "rewardBaitUses": 6
+                    }
+                  ]
+                }
+                """);
+            var scan = PackLoader.Scan(root.FullName);
+            R(scan.Issues.Count == 0, "API 1.2 pack invalid: " + string.Join(";", scan.Issues.Select(i => i.Path + ":" + i.Reason)));
+            var content = new ContentSnapshot(scan);
+            R(content.OrderDefs.Length == 4 &&
+                content.OrderDefs.Single(o => o.Id == "commission.pack:lake_dace") is
+                { Kind: OrderKind.Species, SpeciesId: "01", SiteId: "lake", Count: 1, RewardCoins: 33,
+                  RewardXp: 17, RewardBaitId: ContentSnapshot.Worm, RewardBaitUses: 7, Weight: 3.0, PackId: "commission.pack" },
+                "API 1.2 order definitions");
+            var def = content.OrderDefAt("commission.pack:lake_dace");
+            R(def != null && def.Requirement.Text("en", null) == "Submit 1 crucian carp" &&
+                def.Requirement.Text("ja", null) == "提交 1 条鲫鱼", "Order requirement localization fallback");
+
+            // Optional cross-pack target that is not installed: skipped with warning, and local order-only packs stay valid.
+            File.WriteAllText(Path.Combine(dir.FullName, "pack.json"), """
+                {
+                  "apiVersion": "1.2", "id": "commission.pack", "version": "1.0.0",
+                  "name": { "zh-Hans": "委托测试包" },
+                  "orders": [{
+                    "id": "missing_pack", "requirement": { "zh-Hans": "缺失包委托" },
+                    "kind": "species", "speciesId": "missing.pack:fish", "siteId": "lake", "count": 1,
+                    "rewardCoins": 10, "rewardXp": 5
+                  }]
+                }
+                """);
+            var bad = new ContentSnapshot(PackLoader.Scan(root.FullName));
+            R(bad.OrderDefs.Length == 0 && bad.Issues.Any(i => i.Warning && i.Path == "$.orders[0].speciesId") &&
+                bad.Packs.Single(p => p.Id == "commission.pack").Enabled,
+                "Missing optional pack order target skipped");
+            // Pure-coin rewards and missing local references reject the pack in ContentSnapshot validation.
+            var dir2 = root.CreateSubdirectory("badorder.pack");
+            File.WriteAllText(Path.Combine(dir2.FullName, "pack.json"), """
+                {
+                  "apiVersion": "1.2", "id": "badorder.pack", "version": "1.0.0",
+                  "name": { "zh-Hans": "坏委托包" },
+                  "orders": [{
+                    "id": "pure_coin", "requirement": { "zh-Hans": "纯渔币委托" },
+                    "kind": "site", "siteId": "lake", "count": 1, "rewardCoins": 10, "rewardXp": 0
+                  }]
+                }
+                """);
+            var invalid = new ContentSnapshot(PackLoader.Scan(root.FullName));
+            R(invalid.OrderDefs.Length == 0 && invalid.Issues.Any(i => i.Folder == "badorder.pack" && i.Path == "$.orders[0].rewardXp"),
+                "Order must include xp or bait reward");
+            // 1.1 schema still rejects orders[] because API 1.2 fields are opt-in.
+            var dir3 = root.CreateSubdirectory("old11.pack");
+            File.WriteAllText(Path.Combine(dir3.FullName, "pack.json"), """
+                {"apiVersion":"1.1","id":"old11.pack","version":"1.0.0","name":{"zh-Hans":"旧版"},
+                 "orders":[{"id":"x","requirement":{"zh-Hans":"x"},"kind":"site","siteId":"lake","count":1,"rewardCoins":1,"rewardXp":1}]}
+                """);
+            var old11 = PackLoader.Scan(root.FullName);
+            R(old11.Issues.Any(i => i.Folder == "old11.pack" && i.Path == "$.orders"), "API 1.1 rejects orders");
+        }
+        finally { root.Delete(true); }
+        Console.WriteLine("PASS API 1.2 commission packs, order validation, optional target isolation and version gate");
     }
 
     static ContentSnapshot SiteOrderSnapshot(bool reverse)

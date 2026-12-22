@@ -15,6 +15,7 @@ internal sealed class DailyOrder
     public string Id { get; set; } = "";
     public string Day { get; set; } = "";
     public int Slot { get; set; }
+    public string DefinitionId { get; set; } = "";
     public OrderKind Kind { get; set; }
     public string SpeciesId { get; set; } = "";
     public string SiteId { get; set; } = "";
@@ -202,6 +203,41 @@ internal static class OrderEngine
     static FishDef[] SiteFish(ContentSnapshot data, string siteId) =>
         data.Fish.Where(f => f.Builtin && f.Rank < 5 && f.Sites.Contains(siteId)).ToArray();
 
+    static DailyOrder MakeExternalOrder(OrderState state, string day, int slot, OrderDef def)
+    {
+        string id = $"order:{state.NextNumber:D5}";
+        state.NextNumber++;
+        return new DailyOrder
+        {
+            Id = id,
+            Day = day,
+            Slot = slot,
+            DefinitionId = def.Id,
+            Kind = def.Kind,
+            SpeciesId = def.SpeciesId ?? "",
+            SiteId = def.SiteId ?? "",
+            Count = def.Count,
+            MinRank = def.MinRank,
+            RewardCoins = def.RewardCoins,
+            RewardXp = def.RewardXp,
+            RewardBaitId = def.RewardBaitId ?? "",
+            RewardBaitUses = def.RewardBaitUses
+        };
+    }
+
+    static bool OrderDefAvailable(OrderDef def, ContentSnapshot data)
+    {
+        if (def == null || data == null || data.SiteAt(def.SiteId) == null) return false;
+        if (!string.IsNullOrEmpty(def.RewardBaitId) && !data.Baits.Any(b => b.Id == def.RewardBaitId)) return false;
+        var candidates = data.At(def.SiteId).Where(f => f.Rank < 5).ToArray();
+        if (def.Kind == OrderKind.Species)
+            candidates = candidates.Where(f => f.SaveId == def.SpeciesId).ToArray();
+        else if (def.Kind == OrderKind.Quality)
+            candidates = candidates.Where(f => f.Rank >= def.MinRank).ToArray();
+        return candidates.Length > 0 && candidates.Any(f =>
+            data.Baits.Any(b => !b.Infinite && BaitResolver.Rate(f, b) > 0));
+    }
+
     static List<DailyOrder> Generate(Journal journal, ContentSnapshot data, bool fixture, OrderState state, string day)
     {
         var unlocked = data.SiteDefs
@@ -229,8 +265,33 @@ internal static class OrderEngine
             int count = pick.Rank == 0 && rng.Next(2) == 0 ? 2 : 1;
             result.Add(MakeOrder(state, day, 0, OrderKind.Species, pick.SaveId, "lake", count, 0, data));
         }
+        var unlockedAll = data.SiteDefs
+            .Where(s => JournalRules.IsSiteUnlocked(journal, s.Id, fixture, data))
+            .Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var external = data.OrderDefs
+            .Where(o => unlockedAll.Contains(o.SiteId) && OrderDefAvailable(o, data))
+            .ToArray();
+        var usedExternal = new HashSet<string>(StringComparer.Ordinal);
         for (int slot = 1; slot < DailyCount; slot++)
         {
+            if (external.Length > 0 && rng.Next(100) < 50)
+            {
+                var candidates = external.Where(o => !usedExternal.Contains(o.Id)).ToArray();
+                if (candidates.Length > 0)
+                {
+                    double total = candidates.Sum(o => Math.Max(0.1, o.Weight));
+                    double externalRoll = rng.NextDouble() * total;
+                    OrderDef chosen = candidates[^1];
+                    foreach (var candidate in candidates)
+                    {
+                        externalRoll -= Math.Max(0.1, candidate.Weight);
+                        if (externalRoll < 0) { chosen = candidate; break; }
+                    }
+                    usedExternal.Add(chosen.Id);
+                    result.Add(MakeExternalOrder(state, day, slot, chosen));
+                    continue;
+                }
+            }
             var site = unlocked[rng.Next(unlocked.Length)];
             var pool = SiteFish(data, site.Id);
             if (pool.Length == 0)
@@ -361,6 +422,8 @@ internal static class OrderEngine
                     !ids.Add(order.Id)) return false;
                 if (order.Day != state.Day) return false;
                 if (order.Slot < 0 || order.Slot >= DailyCount || !slots.Add(order.Slot)) return false;
+                if (order.DefinitionId == null || order.DefinitionId.Length > 129 ||
+                    (order.DefinitionId.Length > 0 && order.DefinitionId.IndexOf(':') < 1)) return false;
                 if (!Enum.IsDefined(order.Kind)) return false;
                 if (order.Count < 1 || order.Count > 99) return false;
                 if (order.MinRank < 0 || order.MinRank > 5) return false;
