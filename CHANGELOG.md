@@ -1,5 +1,14 @@
 # Fisher 开发记录
 
+## 1.0.0 · 正式发布：规则与 v2 存档结构冻结 / 正式归档（2026-12-23，本地实现、自动化验证、正式归档 ZIP 与 0.9.0 回退包已生成；未部署 Steam VPet、未打 `v1.0.0` 标签、未推送）
+
+- 版本与存档：工程版本 `1.0.0`、清单 `ver#10000`（按负责人要求使用五位清单号对应 1.00.00，初稿 `ver#1000` 已修正）、DLL `1.0.0.0`；存档冻结 `Version=2, Revision=4`，根字段固定为 `Version/Revision/SaveId/Sequence/UpdatedAt/Inventory/Codex/Coins/Experience/UnlockedSites/Rods/AutoDeviceDurability/BaitUses/Pity/ActiveRound/Transactions/Story/Orders`，不新增字段、不递增修订号。
+- **规则冻结**：三处钓场、30 种内置鱼、5 竿 5 饵、五种钓鱼模式、每日 3 单委托与 6 集章、商店手动单向渔币兑换、首卷三章 + 隐藏尾声 + 终局收集与三鱼王展示插画、四语 671 键文案保持 0.9.0；1.0.0 无新增玩家可见文案，未改动 `.lps`。
+- **全升级链回归**：新增 `tests/Smoke/UpgradeChainTests.cs`，逐一构造 v1、v2 Rev1、v2 Rev2、v2 Rev3、v2 Rev4 样本并打开/迁移/重载，校验独立备份（`journal.v1.backup.json` / `journal.v2r1.backup.json` / `journal.v2r2.backup.json` / `journal.rev3.backup.json`）、`Legacy/Manual/Automatic/Custom` 四类 `Origin` 与全部既有字段、故事/订单/集章/兑换状态、冻结根字段精确匹配；Smoke 实跑 `PASS 1.0.0 formal upgrade chain: v1 and v2 Rev1-Rev4 to frozen v2 Rev4 with backups and field retention`。
+- **验证（正式归档构建 `6ee6a2e`）**：Release Rebuild 0 警告 0 错误；Smoke 全部 PASS；`docs/0.3.2/check.py` PASS；Simulation 重跑 164 行仅生成日期行不同、数值零漂移；`Simulation`/`Scan`/`Check` 编译 0/0；四语 `.lps` 各 671 键对齐；真实 WPF `Check.exe` 默认两轮（`20 reopens, peers=0, alive=0` 两次）、`--story-only`、`--story-gallery`（11 events / 13 frames）、`--interaction-only`、`--auto`、`--hold-peers`（`peers=40, alive=0`）、`--perf` 全部 EXIT=0 PASS。
+- **正式归档与回退包**：`tools/package.py` 生成 `artifacts/build/Fisher-local-WPF.zip` **123 文件**，85,835,209 字节，1/1 DLL 扫描无阻止项，DLL `1.0.0+6ee6a2e47c5020eecc2bb7a5f6641b0ea185b4e2`（SHA-256 `eaf0b690943ed7de9a9802c49a1d0b2dc4c9ccbb1b4e8dd6dc8c514cc57ef884`），ZIP SHA-256 `2974e9924aa2d45fdcb3c66c6e0d3564274b1838037733d6b7cac7bf5f8323ce`；正式归档 `artifacts/releases/Fisher-1.0.0-6ee6a2e-WPF.zip`；回退包 `artifacts/releases/Fisher-1.0.0-rollback-0.9.0-WPF.zip`（0.9.0 候选归档，85,835,222 字节，SHA-256 `d048b64cbe386ea9a984c43745188953fae8453c04bbc1c41dae7c824d37985d`）。
+- **未验证项/待办**：1.0.0 尚未部署 Steam VPet（线上仍为 0.9.0，PID 49944），未打 `v1.0.0` 标签、未推送、未上架；真实宿主人工验收、物理多屏混合 DPI 待负责人确认；两小时自动回归按负责人 2026-12-23 指示不做；详见 [1.0.0 验收记录](docs/1.0.0/RESULTS.md)。
+
 ## 0.9.0 · 公开测试 / 发布候选：终局收集与三鱼王展示插画（2026-12-23，本地实现、自动化验证、候选 ZIP 打包并部署 Steam VPet PID 49944；未打标签、未推送）
 
 - 版本与存档：工程版本 `0.9.0`、清单 `ver#900`、DLL `0.9.0.0`；存档维持 `Version=2, Revision=4`，无新增字段、无迁移。
