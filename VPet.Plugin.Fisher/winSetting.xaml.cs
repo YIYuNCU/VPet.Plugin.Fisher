@@ -46,6 +46,7 @@ namespace VPet.Plugin.Fisher
             CbReduceMotion.IsChecked = plugin.Set.ReduceMotion;
             CbHighContrast.IsChecked = plugin.Set.HighContrastHints;
             CbAllowExtensionWrites.IsChecked = plugin.Set.AllowExtensionWrites;
+            CbHostMoneyLink.IsChecked = plugin.Set.HostMoneyLinkEnabled;
             CbSoundEnabled.IsChecked = plugin.Set.SoundEnabled;
             SlSoundVolume.Value = plugin.Set.SoundVolume;
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
@@ -101,6 +102,7 @@ namespace VPet.Plugin.Fisher
             Bind(CbReduceMotion);
             Bind(CbHighContrast);
             Bind(CbAllowExtensionWrites);
+            Bind(CbHostMoneyLink);
             Bind(CbSoundEnabled);
             ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
             UpdateModeControls();
@@ -162,6 +164,7 @@ namespace VPet.Plugin.Fisher
             plugin.Set.ReduceMotion = CbReduceMotion.IsChecked == true;
             plugin.Set.HighContrastHints = CbHighContrast.IsChecked == true;
             plugin.Set.AllowExtensionWrites = CbAllowExtensionWrites.IsChecked == true;
+            plugin.Set.HostMoneyLinkEnabled = CbHostMoneyLink.IsChecked == true;
             plugin.Set.SoundEnabled = CbSoundEnabled.IsChecked == true;
             plugin.Set.SoundVolume = (int)Math.Round(SlSoundVolume.Value);
             if (CbFishingMode.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string modeTag)
@@ -272,6 +275,7 @@ namespace VPet.Plugin.Fisher
             CbReduceMotion.IsChecked = false;
             CbHighContrast.IsChecked = false;
             CbAllowExtensionWrites.IsChecked = false;
+            CbHostMoneyLink.IsChecked = false;
             CbSoundEnabled.IsChecked = true;
             SlSoundVolume.Value = 70;
             CbFishingMode.SelectedItem = CbFishingMode.Items[0];
@@ -308,6 +312,7 @@ namespace VPet.Plugin.Fisher
                     Recovery.Children.Add(button);
                 }
                 if (session.HasRollingBackup) Option("bak", "从滚动备份恢复");
+                if (session.HasRev3Backup) Option("rev3", "从 0.7.4 备份恢复");
                 if (session.HasRev2Backup) Option("rev2", "从 0.7.0 备份恢复");
                 if (session.HasRevisionBackup) Option("rev", "从 0.6.0 备份恢复");
                 if (session.HasV1Backup) Option("v1", "从旧档备份恢复");
@@ -323,6 +328,10 @@ namespace VPet.Plugin.Fisher
                         report.Kept, report.CodexSpecies, report.DuplicateEntries, report.Overflow);
                 JournalStatus.Text = text;
             }
+            CbHostMoneyLink.IsEnabled = !session.HostLinkBlocked;
+            HostMoneyWarning.Text = (session.HostLinkBlocked
+                ? "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"
+                : "默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得少量本体金钱；自动、旧档与自定义渔获不计。发放前会核对宿主存档，异常时停止发放。").Translate();
             Status.Text = (plugin.Store.Pending ? "空闲后应用刷新。".Translate()+"\n" : "") +
                 "当前来源".Translate()+$": {plugin.Set.Rod} · {plugin.Set.Bait}\nModData/Fisher/Packs";
             Sources.Children.Clear();

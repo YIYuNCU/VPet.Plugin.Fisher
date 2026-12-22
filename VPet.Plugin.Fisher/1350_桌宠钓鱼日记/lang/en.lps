@@ -585,3 +585,57 @@
 分钟#min:|
 结语#Epilogue:|
 可自动#Auto enabled:|
+委托#Orders:|
+每日委托#Daily Orders:|
+今日委托 · {0}#Today's Orders · {0}:|
+可接取#Available:|
+已接取#Accepted:|
+接取#Accept:|
+提交渔获#Submit Catch:|
+委托当日有效，次日刷新。#Orders last for the day and refresh tomorrow.:|
+委托奖励#Order Rewards:|
+获得集章：{0}#Stamp earned: {0}:|
+委托集章#Order Stamps:|
+提交 {0} 条{1}#Submit {0} {1}:|
+提交 {0} 条{1}渔获#Submit {0} {1} fish:|
+提交 {0} 条{2}{1}及以上渔获#Submit {0} {1}+ {2} fish:|
+选择要提交的鱼#Select fish to submit:|
+默认仅选中未保护的鱼。#Only unprotected fish are selected by default.:|
+可提交的鱼#Eligible fish:|
+没有符合条件的鱼。#No eligible fish found.:|
+已选 {0}/{1} 条#Selected {0}/{1}:|
+提交后将从鱼篓移除所选鱼，图鉴记录不会减少。#Selected fish leave your bag upon turn-in; codex records stay.:|
+确认提交#Confirm submit:|
+包含 {0} 条保护鱼，确定一并提交？#Includes {0} protected fish. Submit them too?:|
+委托完成#Order complete:|
+已接取委托#Order accepted:|
+今日委托已刷新。#Today's orders have refreshed.:|
+系统日期早于委托日期，已保持当前委托。#System date precedes the order date; keeping current orders.:|
+已提交全部今日委托。#All of today's orders are done.:|
+初章委托#First Stamp:|
+完成第一笔委托#Complete your first order:|
+湖畔熟客#Lake Regular:|
+完成 3 笔湖畔委托#Complete 3 lake orders:|
+溪谷熟客#Gorge Regular:|
+完成 3 笔溪谷委托#Complete 3 gorge orders:|
+海岸熟客#Coast Regular:|
+完成 3 笔海岸委托#Complete 3 coast orders:|
+一日三单#Three in a Day:|
+在同一天完成全部三笔委托#Complete all three orders in one day:|
+委托达人#Order Veteran:|
+累计完成 10 笔委托#Complete 10 orders in total:|
+该委托已失效#This order has expired.:|
+请先接取委托#Accept this order first.:|
+该委托已经完成#This order is already completed.:|
+需要提交 {0} 条符合条件的鱼#Requires {0} eligible fish:|
+所选鱼不符合委托条件#Selected fish do not match the order.:|
+本体金钱联动（实验）#Host money link (experimental):|
+默认关闭。开启后，仅当日手动钓获的合格鱼在提交委托时额外获得少量本体金钱；自动、旧档与自定义渔获不计。发放前会核对宿主存档，异常时停止发放。#Off by default. When enabled, only eligible fish caught manually today grant a small bonus in host money upon order turn-in; auto, legacy, and custom catches do not count. Host saves are verified before payout, and payouts stop on any mismatch.:|
+本体奖励待核对：{0} 金钱#Host reward pending check: {0} money:|
+核对并领取本体奖励#Verify & claim host reward:|
+本体奖励已发放：{0} 金钱#Host reward paid: {0} money:|
+宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。#Host save could not be verified; host money link is disabled. Orders still grant coins.:|
+宿主存档与委托记录不一致，已停用本体金钱联动。#Host save does not match order records; host money link is disabled.:|
+从 0.7.4 备份恢复#Restore 0.7.4 backup:|
+将清除鱼篓、图鉴、剧情、委托、渔币与全部备份，无法恢复；设置与内容包保留。#This clears the bag, codex, story, orders, coins and all backups permanently. Settings and content packs are kept.:|
+正在自动钓鱼#Auto fishing is running:|

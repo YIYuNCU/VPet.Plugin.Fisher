@@ -92,6 +92,7 @@ public partial class FishingWindow
         {
             case "Story": EndStory(true); return;
             case "Confirm": ShowPanel(returnTo); return;
+            case "OrderSubmit": ShowPanel("Order"); return;
             case "Refusal": case null: CancelInput(); return;
             case "Result":
                 Emit("end");
@@ -116,6 +117,8 @@ public partial class FishingWindow
             case "Shop": Shop(refresh); break;
             case "Bag": Bag(refresh); break;
             case "Auto": SetupAuto(); break;
+            case "Order": Orders(refresh); break;
+            case "OrderSubmit": OrderDetail(refresh); break;
             case "Result":
                 BeginPanel(key,Tr(result != null ? "钓鱼成功" : round.State == Phase.Caught ? "渔获未保存" :
                     round.State == Phase.Retrieved ? "已收竿" : "鱼儿跑了"),332);
@@ -684,5 +687,248 @@ public partial class FishingWindow
         return Format("原生 {0}/{1} · 章节 {2}/{3}", found, native.Length, done, StoryCatalog.Chapters.Length);
     }
 
+    string orderDetailId = "", orderSelectionFor = "";
+    readonly HashSet<Guid> orderSelection = [];
 
+    static string OrderMoney(long cents) => (cents / 100.0).ToString("0.00");
+
+    string OrderRequirement(DailyOrder order)
+    {
+        var species = Data.Fish.FirstOrDefault(f => f.SaveId == order.SpeciesId);
+        string speciesName = species != null ? Text(species.Name) : order.SpeciesId;
+        var site = Data.SiteAt(order.SiteId);
+        string siteName = site != null ? Text(site.Name) : order.SiteId;
+        return order.Kind switch
+        {
+            OrderKind.Species => Format("提交 {0} 条{1}", order.Count, speciesName),
+            OrderKind.Site => Format("提交 {0} 条{1}渔获", order.Count, siteName),
+            OrderKind.Quality => Format("提交 {0} 条{2}{1}及以上渔获", order.Count,
+                Tr(Ranks[Math.Clamp(order.MinRank, 0, Ranks.Length - 1)]), siteName),
+            _ => ""
+        };
+    }
+
+    string OrderRewardLine(DailyOrder order)
+    {
+        var parts = new List<string>();
+        if (order.RewardCoins > 0) parts.Add($"{order.RewardCoins} {Tr("渔币")}");
+        if (order.RewardXp > 0) parts.Add($"{Tr("经验")} +{order.RewardXp}");
+        if (order.RewardBaitUses > 0 && !string.IsNullOrEmpty(order.RewardBaitId))
+        {
+            var bait = Data.Baits.FirstOrDefault(b => b.Id == order.RewardBaitId);
+            parts.Add((bait != null ? Text(bait.Name) : order.RewardBaitId) + $" ×{order.RewardBaitUses}");
+        }
+        return Join(parts.ToArray());
+    }
+
+    string OrderStatusText(DailyOrder order) =>
+        Tr(order.Submitted ? "已完成" : order.Accepted ? "已接取" : "可接取");
+
+    string OrderErrorText(string error, DailyOrder order) =>
+        error == "需要提交 {0} 条符合条件的鱼" ? Format(error, order?.Count ?? 0) : Tr(error);
+
+    string OriginName(FishOrigin origin) => Tr(origin switch
+    {
+        FishOrigin.Legacy => "旧档", FishOrigin.Automatic => "自动", FishOrigin.Custom => "自定义", _ => "手动"
+    });
+
+    void Orders(bool refresh = false)
+    {
+        if (!session.ReadOnly) session.RefreshOrders();
+        BeginPanel("Order", Tr("每日委托"), 720, refresh);
+        var state = session.Orders;
+        Body.Children.Add(Label(string.IsNullOrEmpty(state.Day) ? Tr("每日委托") :
+            Format("今日委托 · {0}", state.Day), 17, true));
+        Body.Children.Add(Label(Tr("委托当日有效，次日刷新。"), 12));
+        if (session.OrdersClockRollback)
+            Body.Children.Add(Label(Tr("系统日期早于委托日期，已保持当前委托。"), 12));
+        if (session.HostLinkBlocked)
+            Body.Children.Add(Label(Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"), 12));
+        if (uiNotice.Length > 0) Body.Children.Add(Label(uiNotice));
+        foreach (var order in state.Orders.OrderBy(o => o.Slot))
+        {
+            var box = new StackPanel();
+            box.Children.Add(Label(Join(OrderRequirement(order), OrderStatusText(order)), 15, true));
+            box.Children.Add(Label(Join(Tr("委托奖励"), OrderRewardLine(order)), 12));
+            if (order.HostPayout == HostPayoutState.Pending)
+            {
+                var hostRow = Row();
+                hostRow.Children.Add(Label(Format("本体奖励待核对：{0} 金钱", OrderMoney(order.HostMoneyCents)), 12));
+                var claim = ButtonFor(Tr("核对并领取本体奖励"), () =>
+                {
+                    if (!CanTrade) return;
+                    var result = session.SettlePendingHostMoney(order.Id);
+                    uiNotice = result.Ok
+                        ? Format("本体奖励已发放：{0} 金钱", OrderMoney((long)Math.Round(result.Amount * 100)))
+                        : Tr(result.Error);
+                    RefreshInfo();
+                    Orders(true);
+                }, true);
+                claim.IsEnabled = CanTrade && !session.HostLinkBlocked;
+                hostRow.Children.Add(claim);
+                box.Children.Add(hostRow);
+            }
+            else if (order.HostPayout == HostPayoutState.Paid)
+                box.Children.Add(Label(Format("本体奖励已发放：{0} 金钱", OrderMoney(order.HostMoneyCents)), 12));
+            else if (order.HostPayout == HostPayoutState.Blocked)
+                box.Children.Add(Label(Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"), 12));
+            var actions = Row();
+            if (!order.Submitted && !order.Accepted)
+            {
+                var accept = ButtonFor(Tr("接取"), () =>
+                {
+                    if (!CanTrade) return;
+                    var result = session.AcceptOrder(order.Id);
+                    uiNotice = result.Ok ? Tr("已接取委托") : Tr(result.Error);
+                    RefreshInfo();
+                    Orders(true);
+                }, true);
+                accept.IsEnabled = CanTrade;
+                actions.Children.Add(accept);
+            }
+            if (!order.Submitted && order.Accepted)
+            {
+                var submit = ButtonFor(Tr("提交渔获"), () =>
+                {
+                    if (!CanTrade) return;
+                    orderDetailId = order.Id;
+                    orderSelectionFor = "";
+                    uiNotice = "";
+                    ShowPanel("OrderSubmit");
+                }, true);
+                submit.IsEnabled = CanTrade;
+                actions.Children.Add(submit);
+            }
+            if (actions.Children.Count > 0) box.Children.Add(actions);
+            Body.Children.Add(Card(box));
+        }
+        if (state.Orders.Count > 0 && state.Orders.All(o => o.Submitted))
+            Body.Children.Add(Label(Tr("已提交全部今日委托。"), 13, true));
+        Body.Children.Add(Label(Tr("委托集章"), 17, true));
+        var stamps = new UniformGrid { Columns = 3 };
+        foreach (var stamp in OrderCatalog.Stamps)
+        {
+            bool earned = state.Stamps.Contains(stamp.Id);
+            var box = new StackPanel();
+            box.Children.Add(Label(Tr(stamp.Name), 14, true));
+            box.Children.Add(Label(Tr(stamp.Description), 12));
+            box.Children.Add(Label(Tr(earned ? "已获得" : "未获得"), 12));
+            stamps.Children.Add(Card(box));
+        }
+        Body.Children.Add(stamps);
+    }
+
+    void OrderDetail(bool refresh = false)
+    {
+        var state = session.Orders;
+        var order = state?.Orders?.FirstOrDefault(o => o.Id == orderDetailId);
+        if (order == null || order.Submitted || !order.Accepted)
+        {
+            orderDetailId = "";
+            orderSelection.Clear();
+            orderSelectionFor = "";
+            Orders(refresh);
+            return;
+        }
+        BeginPanel("OrderSubmit", Tr("选择要提交的鱼"), 720, refresh);
+        Body.Children.Add(Label(OrderRequirement(order), 16, true));
+        Body.Children.Add(Label(Join(Tr("委托奖励"), OrderRewardLine(order)), 12));
+        Body.Children.Add(Label(Tr("默认仅选中未保护的鱼。"), 12));
+        if (uiNotice.Length > 0) Body.Children.Add(Label(uiNotice));
+        var eligible = OrderEngine.EligibleFish(Journal, order, Data);
+        var eligibleIds = eligible.Select(f => f.Id).ToHashSet();
+        if (orderSelectionFor != order.Id)
+        {
+            orderSelectionFor = order.Id;
+            orderSelection.Clear();
+            foreach (var fish in eligible.Where(f => !f.Locked).Take(order.Count))
+                orderSelection.Add(fish.Id);
+        }
+        orderSelection.IntersectWith(eligibleIds);
+        Body.Children.Add(Label(Tr("可提交的鱼"), 14, true));
+        if (eligible.Count == 0) Body.Children.Add(Label(Tr("没有符合条件的鱼。")));
+        var countLabel = Label("", 13, true);
+        TextBlock lockWarning = Label("", 12, true);
+        var submit = ButtonFor(Tr("确认提交"), () => SubmitOrderNow(order), true);
+        void UpdateSelection()
+        {
+            countLabel.Text = Format("已选 {0}/{1} 条", orderSelection.Count, order.Count);
+            int lockedCount = eligible.Count(f => f.Locked && orderSelection.Contains(f.Id));
+            lockWarning.Text = lockedCount > 0 ? Format("包含 {0} 条保护鱼，确定一并提交？", lockedCount) : "";
+            lockWarning.Visibility = ShowIf(lockWarning.Text.Length > 0);
+            submit.IsEnabled = CanTrade && orderSelection.Count == order.Count;
+        }
+        var grid = new UniformGrid { Columns = 2 };
+        foreach (var fish in eligible)
+        {
+            var def = Data.Fish.FirstOrDefault(f => f.SaveId == fish.SpeciesId);
+            var row = new DockPanel();
+            var check = new CheckBox
+            {
+                IsEnabled = CanTrade,
+                IsChecked = orderSelection.Contains(fish.Id),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            check.Click += (_, _) =>
+            {
+                if (check.IsChecked == true) orderSelection.Add(fish.Id);
+                else orderSelection.Remove(fish.Id);
+                UpdateSelection();
+            };
+            row.Children.Add(check);
+            if (def != null) row.Children.Add(Picture(def.Image, 42, 42));
+            var meta = new StackPanel();
+            meta.Children.Add(Label(def == null ? fish.SpeciesId : Text(def.Name), 13, true));
+            meta.Children.Add(Label(Join($"{fish.Grams} g", OriginName(fish.Origin), fish.Locked ? Tr("锁定") : ""), 12));
+            row.Children.Add(meta);
+            grid.Children.Add(Card(row));
+        }
+        Body.Children.Add(grid);
+        Body.Children.Add(Row(countLabel, submit));
+        Body.Children.Add(lockWarning);
+        Body.Children.Add(Label(Tr("提交后将从鱼篓移除所选鱼，图鉴记录不会减少。"), 12));
+        UpdateSelection();
+    }
+
+    void SubmitOrderNow(DailyOrder order)
+    {
+        if (!CanTrade || order == null) return;
+        var ids = orderSelection.ToArray();
+        if (ids.Length != order.Count) return;
+        var result = session.SubmitOrder(order.Id, ids, settings.HostMoneyLinkEnabled);
+        if (!result.Ok)
+        {
+            uiNotice = OrderErrorText(result.Error, order);
+            RefreshInfo();
+            OrderDetail(true);
+            return;
+        }
+        var parts = new List<string> { Tr("委托完成") };
+        if (result.Coins > 0) parts.Add($"{result.Coins} {Tr("渔币")}");
+        if (result.Xp > 0) parts.Add($"{Tr("经验")} +{result.Xp}");
+        if (result.BaitUses > 0 && !string.IsNullOrEmpty(result.BaitId))
+        {
+            var bait = Data.Baits.FirstOrDefault(b => b.Id == result.BaitId);
+            parts.Add((bait != null ? Text(bait.Name) : result.BaitId) + $" ×{result.BaitUses}");
+        }
+        foreach (string stamp in result.Stamps ?? [])
+        {
+            var def = OrderCatalog.Stamp(stamp);
+            if (def != null) parts.Add(Format("获得集章：{0}", Tr(def.Name)));
+        }
+        if (result.HostPayout == HostPayoutState.Blocked)
+            parts.Add(string.IsNullOrEmpty(result.Error)
+                ? Tr("宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。")
+                : Tr(result.Error));
+        else if (result.HostPayout == HostPayoutState.Pending)
+            parts.Add(Format("本体奖励待核对：{0} 金钱", OrderMoney(result.HostMoneyCents)));
+        else if (result.HostPayout == HostPayoutState.Paid && result.HostMoneyCents > 0)
+            parts.Add(Format("本体奖励已发放：{0} 金钱", OrderMoney(result.HostMoneyCents)));
+        uiNotice = Join(parts.ToArray());
+        orderDetailId = "";
+        orderSelection.Clear();
+        orderSelectionFor = "";
+        RefreshInfo();
+        ShowPanel("Order");
+    }
 }

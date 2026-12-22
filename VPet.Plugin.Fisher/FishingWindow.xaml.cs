@@ -86,6 +86,7 @@ public partial class FishingWindow : Window
         session.ConfigureMode(settings.ModeConfig());
         NormalizeBaitForMode();
         session.Changed += OnSession;
+        if (!session.ReadOnly) session.RefreshOrders();
 
         timer.Tick += OnTick;
         Loaded += (_, _) => UpdateVisibility();
@@ -107,7 +108,7 @@ public partial class FishingWindow : Window
             ClearWindowFocus();
             session.ResetManual();
             // Retained UI Automation peers can keep the detached controls alive.
-            foreach (var button in new[] {SiteButton,ModeButton,AutoButton,BagButton,BookButton,DiaryButton,ShopButton,RodButton,BaitButton})
+            foreach (var button in new[] {SiteButton,ModeButton,AutoButton,BagButton,BookButton,DiaryButton,OrderButton,ShopButton,RodButton,BaitButton})
                 button.Click -= OpenPanel;
             Pause.Click -= TogglePause;
             Stop.Click -= StopAuto;
@@ -160,7 +161,7 @@ public partial class FishingWindow : Window
         };
         var clip = new GeometryGroup { FillRule = FillRule.Nonzero };
         foreach (var plate in new FrameworkElement[] { SiteButton, ModeButton, AutoButton, BagButton, BookButton,
-            DiaryButton, ShopButton, RodButton, BaitButton, Pause, GaugePlate, Charge, Hint })
+            DiaryButton, OrderButton, ShopButton, RodButton, BaitButton, Pause, GaugePlate, Charge, Hint })
         {
             if (!plate.IsVisible || plate.ActualWidth == 0) continue;
             var rect = plate.TransformToAncestor(Playfield).TransformBounds(new Rect(plate.RenderSize));
@@ -247,7 +248,7 @@ public partial class FishingWindow : Window
             return;
         }
         RefreshInfo();
-        if (panel is "Shop" or "Bag" or "Diary" or "Auto") ShowPanel(panel, true);
+        if (panel is "Shop" or "Bag" or "Diary" or "Auto" or "Order" or "OrderSubmit") ShowPanel(panel, true);
     }
 
     void Press(object sender, MouseButtonEventArgs e)
@@ -392,6 +393,7 @@ public partial class FishingWindow : Window
         if (DateTime.Now.Ticks/TimeSpan.TicksPerMinute!=minute || Actions.Current?.PetId != (currentPet?.Invoke() ?? ""))
         {
             if (confirmation!=null && confirmation!=Waters.At(Data,SiteId,settings.Bait,DateTime.Now,session.ModeConfig.Profile.Weather)) CancelInput();
+            if (!session.ReadOnly) session.RefreshOrders();
             RefreshInfo();
         }
         if (!round.Active) return true;
@@ -497,6 +499,8 @@ public partial class FishingWindow : Window
         var discovered = Journal.Codex.Where(c=>c.Count>0).Select(c=>c.SpeciesId).ToHashSet();
         BookCount.Text = $"{Data.Fish.Count(f => discovered.Contains(f.SaveId))}/{Data.Fish.Length}";
         DiaryCount.Text = $"{StoryCatalog.Chapters.Count(c=>StoryEngine.ChapterCompleted(Journal,c.Id))}/{StoryCatalog.Chapters.Length}";
+        var ordersToday = Journal.Orders?.Day == OrderEngine.Today(now) ? Journal.Orders.Orders : null;
+        OrderCount.Text = $"{ordersToday?.Count(o => o.Submitted) ?? 0}/{OrderEngine.DailyCount}";
         ShopCount.Text = Journal.Coins.ToString();
         var rod = Rod;
         var bait = Bait;
@@ -602,6 +606,7 @@ public partial class FishingWindow : Window
         bool auto = session.Running;
         SiteButton.IsEnabled = ModeButton.IsEnabled = RodButton.IsEnabled = BaitButton.IsEnabled = BookButton.IsEnabled = Idle;
         ShopButton.IsEnabled = CanTrade;
+        OrderButton.IsEnabled = CanTrade;
         AutoButton.IsEnabled = Idle && !session.Full && !session.ReadOnly && session.ModeAllowsAutoFishing;
         AutoButton.ToolTip = Tr(session.AllowsAutoFishing ? "自动钓鱼" :
             !session.ModeAllowsAutoFishing ? "当前钓鱼模式不支持自动钓鱼" : "完成三章剧情后解锁自动钓鱼");

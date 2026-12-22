@@ -100,6 +100,7 @@ RulesTests.Run(content);
 EconomyTests.Run(content);
 JournalTests.Run(content);
 StoryTests.Run(content);
+OrdersTests.Run(content);
 ModeTests.Run(content);
 // Verify that the original v0.2 catalog and the new typed data are identical.
 var fixture = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"Fish.psv"));

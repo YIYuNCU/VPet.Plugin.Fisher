@@ -88,5 +88,12 @@ namespace VPet.Plugin.Fisher
             get => GetBool("AllowExtensionWrites");
             set => SetBool("AllowExtensionWrites", value);
         }
+
+        // Optional host money linkage is off by default; orders still pay fisher coins and items.
+        public bool HostMoneyLinkEnabled
+        {
+            get => GetBool("HostMoneyLinkEnabled");
+            set => SetBool("HostMoneyLinkEnabled", value);
+        }
     }
 }

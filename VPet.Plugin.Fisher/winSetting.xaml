@@ -225,6 +225,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="44" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="{ll:Str 允许代码扩展写入存档}" VerticalAlignment="Center" Margin="10,0" />
                         <pu:Switch x:Name="CbAllowExtensionWrites" Grid.Row="0" Grid.Column="2" Margin="5,0"
@@ -245,6 +246,23 @@
                             <TextBlock x:Name="JournalStatus" TextWrapping="Wrap" />
                             <StackPanel x:Name="Recovery" Orientation="Horizontal" Margin="0,6,0,0" />
                         </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Margin="10,8,10,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{ll:Str 本体金钱联动（实验）}" VerticalAlignment="Center" />
+                                <pu:Switch x:Name="CbHostMoneyLink" Grid.Column="2" Margin="5,0"
+                                        BorderBrush="{DynamicResource DARKPrimaryDark}" CheckedBackground="{DynamicResource DARKPrimary}"
+                                        CheckedBorderBrush="{DynamicResource DARKPrimary}" Background="Transparent"
+                                        BoxWidth="35" BoxHeight="18" ToggleSize="14" ToggleShadowColor="{x:Null}"
+                                        ToggleBrush="{DynamicResource DARKPrimaryDark}" CheckedToggleBrush="{DynamicResource DARKPrimaryText}" />
+                            </Grid>
+                            <TextBlock x:Name="HostMoneyWarning" Margin="0,6,0,0" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource DARKPrimaryDark}" />
+                        </StackPanel>
                     </Grid>
                     <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="10,8,10,8" />
                     <Button x:Name="ResetSettings" Content="{ll:Str 恢复默认设置}" Click="ResetSettings_Click"
@@ -258,7 +276,7 @@
                     <Border x:Name="ClearProgressConfirm" Visibility="Collapsed" Margin="10,2,10,6" Padding="10"
                             Background="{DynamicResource PrimaryLight}" CornerRadius="6">
                         <StackPanel>
-                            <TextBlock Text="{ll:Str 将清除鱼篓、图鉴、剧情、渔币与全部备份，无法恢复；设置与内容包保留。}"
+                            <TextBlock Text="{ll:Str 将清除鱼篓、图鉴、剧情、委托、渔币与全部备份，无法恢复；设置与内容包保留。}"
                                        TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button x:Name="ConfirmClearProgress" Content="{ll:Str 确认清除}" Click="ConfirmClearProgress_Click"

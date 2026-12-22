@@ -504,7 +504,7 @@ internal static class EconomyTests
             new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } });
         File.WriteAllBytes(file, originalBytes);
         var opened = ModStorage.Open(content);
-        R(!opened.ReadOnly && opened.Journal.Revision == Journal.CurrentRevision && Journal.CurrentRevision == 3 &&
+        R(!opened.ReadOnly && opened.Journal.Revision == Journal.CurrentRevision && Journal.CurrentRevision == 4 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 7 &&
             opened.Journal.Inventory.Count == 3 && opened.Journal.Codex.Count == 3 &&
             opened.Journal.Coins == 0 && opened.Journal.Experience == 0 &&
@@ -806,8 +806,9 @@ internal static class EconomyTests
         File.WriteAllBytes(file, originalBytes);
         var opened = ModStorage.Open(content);
         R(!opened.ReadOnly && opened.Report == null && opened.Journal.Version == 2 &&
-            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 3,
-            "Rev2 -> Rev3 migration");
+            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 4 &&
+            opened.Journal.Orders is { Orders.Count: 0, Stamps.Count: 0, Day: "" },
+            "Rev2 -> Rev4 migration");
         R(opened.Journal.SaveId == saveId && opened.Journal.Sequence == 11 && opened.Journal.UpdatedAt == stamp &&
             opened.Journal.Coins == 123 && opened.Journal.Experience == 410 &&
             opened.Journal.UnlockedSites.SequenceEqual(["lake", "creek"]) &&
@@ -840,8 +841,9 @@ internal static class EconomyTests
         using (var doc = JsonDocument.Parse(migratedBytes))
         {
             var rootEl = doc.RootElement;
-            R(rootEl.GetProperty("Revision").GetInt32() == 3 && rootEl.TryGetProperty("Story", out var story) &&
-                story.ValueKind == JsonValueKind.Object, "Migrated rev3 root has Story");
+            R(rootEl.GetProperty("Revision").GetInt32() == 4 && rootEl.TryGetProperty("Story", out var story) &&
+                story.ValueKind == JsonValueKind.Object && rootEl.TryGetProperty("Orders", out var orders) &&
+                orders.ValueKind == JsonValueKind.Object, "Migrated rev4 root has Story and Orders");
             R(rootEl.GetProperty("Inventory")[1].GetProperty("CaughtSiteId").GetString() == "" &&
                 !rootEl.GetProperty("Inventory")[1].TryGetProperty("Encountered", out _),
                 "Migrated fish has caught site");
@@ -853,7 +855,7 @@ internal static class EconomyTests
         var again = ModStorage.Open(content);
         R(!again.ReadOnly && again.Report == null && again.Journal.SaveId == saveId && again.Journal.Sequence == 11 &&
             again.Journal.UpdatedAt == stamp && File.ReadAllBytes(file).SequenceEqual(migratedBytes) &&
-            File.ReadAllBytes(backup).SequenceEqual(originalBytes), "Rev3 reload does not re-migrate");
+            File.ReadAllBytes(backup).SequenceEqual(originalBytes), "Rev4 reload does not re-migrate");
 
         // Backup conflict and backup failure stop migration read-only without touching the source.
         Fresh(root, "rev2-conflict", out folder);

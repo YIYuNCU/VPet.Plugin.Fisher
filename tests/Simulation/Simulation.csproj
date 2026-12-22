@@ -8,5 +8,6 @@
     <Compile Include="../../VPet.Plugin.Fisher/FishingRound.cs" Link="FishingRound.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Fishery.cs" Link="Fishery.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/Journal.cs" Link="Journal.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Orders.cs" Link="Orders.cs"/>
   </ItemGroup>
 </Project>

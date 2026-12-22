@@ -16,6 +16,9 @@ internal sealed class FishingSession
     readonly ContentStore store;
     readonly Func<PetStatus> status;
     readonly Func<bool> fixture;
+    readonly Func<string> hostSaveKey;
+    readonly Func<double> hostMoney;
+    readonly Action<double> addHostMoney;
     readonly Random rng;
     readonly Func<double> now;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -52,7 +55,12 @@ internal sealed class FishingSession
     public bool HasV1Backup => settlement.HasV1Backup;
     public bool HasRevisionBackup => settlement.HasRevisionBackup;
     public bool HasRev2Backup => settlement.HasRev2Backup;
+    public bool HasRev3Backup => settlement.HasRev3Backup;
     public bool RecoveryAvailable => settlement.RecoveryAvailable;
+    public OrderState Orders => Journal.Orders;
+    public bool HostLinkBlocked => settlement.HostLinkBlocked;
+    public bool OrdersClockRollback => !string.IsNullOrEmpty(Orders?.Day) &&
+        string.CompareOrdinal(OrderEngine.Today(DateTime.Now), Orders.Day) < 0;
     public bool Full => settlement.Full;
     bool manualLost;
     public bool Running { get; private set; }
@@ -85,14 +93,18 @@ internal sealed class FishingSession
     public event Action<LocalName> RareCaught;
 
     public FishingSession(ContentStore store, Func<PetStatus> status = null, Random rng = null, Func<double> seconds = null,
-        Func<bool> fixture = null)
+        Func<bool> fixture = null, Func<string> hostSaveKey = null, Func<double> hostMoney = null,
+        Action<double> addHostMoney = null)
     {
         this.store = store;
         this.status = status;
         this.fixture = fixture ?? (() => false);
+        this.hostSaveKey = hostSaveKey;
+        this.hostMoney = hostMoney;
+        this.addHostMoney = addHostMoney;
         this.rng = rng ?? Random.Shared;
         now = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
-        settlement = new SettlementService(() => store.Current, this.fixture);
+        settlement = new SettlementService(() => store.Current, this.fixture, hostSaveKey, hostMoney, addHostMoney);
         timer.Tick += (_,_) => Pulse();
     }
 
@@ -254,6 +266,52 @@ internal sealed class FishingSession
     {
         if (Running && Pause == PauseReason.None) return new TradeResult(false, 0, "正在自动钓鱼");
         var result = settlement.ClearLegacyFish();
+        Changed?.Invoke();
+        return result;
+    }
+
+    public bool RefreshOrders()
+    {
+        if (!settlement.RefreshOrders(DateTime.Now)) return false;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public TradeResult AcceptOrder(string orderId)
+    {
+        if ((Running && Pause == PauseReason.None) || Manual.Active)
+            return new TradeResult(false, 0, "正在自动钓鱼");
+        var result = settlement.AcceptOrder(orderId, DateTime.Now);
+        Changed?.Invoke();
+        return result;
+    }
+
+    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds, bool hostMoneyEnabled)
+    {
+        if ((Running && Pause == PauseReason.None) || Manual.Active)
+            return new OrderSubmitResult(false, "正在自动钓鱼");
+        var result = settlement.SubmitOrder(orderId, fishIds, hostMoneyEnabled, DateTime.Now);
+        if (result.Ok && result.HostPayout == HostPayoutState.Pending)
+        {
+            var host = settlement.SettlePendingHostMoney(orderId);
+            var current = Journal?.Orders?.Orders?.FirstOrDefault(o => o.Id == orderId);
+            var state = current?.HostPayout ?? HostPayoutState.Blocked;
+            result = result with
+            {
+                HostPayout = state,
+                HostMoneyCents = current?.HostMoneyCents ?? result.HostMoneyCents,
+                Error = host.Ok ? "" : host.Error
+            };
+        }
+        Changed?.Invoke();
+        return result;
+    }
+
+    public HostPayoutResult SettlePendingHostMoney(string orderId)
+    {
+        if ((Running && Pause == PauseReason.None) || Manual.Active)
+            return new HostPayoutResult(false, "正在自动钓鱼", 0, HostPayoutState.Blocked);
+        var result = settlement.SettlePendingHostMoney(orderId);
         Changed?.Invoke();
         return result;
     }

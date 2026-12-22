@@ -49,6 +49,31 @@ public class FisherPlugin : MainPlugin
         MW.Main?.LabelDisplayShow("自动钓鱼".Translate()+" · "+name, 3000);
     }
 
+    string HostSaveKey()
+    {
+        var pet = ReadPet();
+        if (pet?.Save is not VPet_Simulator.Core.IGameSave save) return "";
+        return $"{pet.Prefix}|{save.Name}|{save.HostName}";
+    }
+
+    double HostMoney()
+    {
+        var pet = ReadPet();
+        return pet?.Save is VPet_Simulator.Core.IGameSave save && double.IsFinite(save.Money) ? save.Money : double.NaN;
+    }
+
+    void CreditHostMoney(double amount)
+    {
+        if (!double.IsFinite(amount) || amount <= 0) throw new InvalidOperationException();
+        MW.Dispatcher.Invoke(() =>
+        {
+            var pet = ReadPet();
+            if (pet?.Save is not VPet_Simulator.Core.IGameSave save || !double.IsFinite(save.Money))
+                throw new InvalidOperationException();
+            save.Money += amount;
+        });
+    }
+
     void UpdateMenu()
     {
         if (stop == null) return;
@@ -81,7 +106,8 @@ public class FisherPlugin : MainPlugin
         if (!Set.Contains("Enabled")) Set.Enabled = true;
         MW.Set[PluginName] = Set;
         desktop = new DesktopActionPlayer(MW, CurrentPet, Store, Set);
-        session = new FishingSession(Store, ReadPet, null, null, () => Set.TestFixture);
+        session = new FishingSession(Store, ReadPet, null, null, () => Set.TestFixture,
+            HostSaveKey, HostMoney, CreditHostMoney);
         session.ConfigureMode(Set.ModeConfig());
         session.Changed += UpdateMenu;
         session.Changed += () => desktop?.OnSession(session);

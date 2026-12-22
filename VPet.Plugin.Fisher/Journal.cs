@@ -40,10 +40,12 @@ internal sealed record MigrationReport(int Input, int Kept, int DuplicateEntries
     int Uninstalled, int CodexSpecies, int Overflow);
 
 internal sealed record JournalOpen(Journal Journal, bool ReadOnly, string Reason, MigrationReport Report,
-    bool HasRollingBackup, bool HasV1Backup, bool HasRevisionBackup = false, bool HasRev2Backup = false)
+    bool HasRollingBackup, bool HasV1Backup, bool HasRevisionBackup = false, bool HasRev2Backup = false,
+    bool HasRev3Backup = false)
 {
-    public static JournalOpen Failed(string reason, bool rolling, bool v1, bool rev = false, bool rev2 = false) =>
-        new(new Journal(), true, reason, null, rolling, v1, rev, rev2);
+    public static JournalOpen Failed(string reason, bool rolling, bool v1, bool rev = false, bool rev2 = false,
+        bool rev3 = false) =>
+        new(new Journal(), true, reason, null, rolling, v1, rev, rev2, rev3);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -77,7 +79,7 @@ internal sealed record StoryNotice(string Id, string Kind, DateTimeOffset At);
 internal sealed class Journal
 {
     public const int CurrentVersion = 2;
-    public const int CurrentRevision = 3;
+    public const int CurrentRevision = 4;
 
     public int Version { get; init; } = CurrentVersion;
     public int Revision { get; init; } = CurrentRevision;
@@ -96,6 +98,7 @@ internal sealed class Journal
     public RoundStage ActiveRound { get; set; }
     public List<TransactionRecord> Transactions { get; init; } = [];
     public StoryState Story { get; set; } = new();
+    public OrderState Orders { get; set; } = new();
 
     [JsonIgnore] public int Capacity => JournalRules.Capacity(this);
     [JsonIgnore] public int BagCount => Inventory?.Count(f => f != null && f.Location == FishLocation.FishBag && f.Origin != FishOrigin.Legacy) ?? 0;

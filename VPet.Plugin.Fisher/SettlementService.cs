@@ -12,6 +12,9 @@ internal sealed class SettlementService
 {
     readonly Func<ContentSnapshot> content;
     readonly Func<bool> fixture;
+    readonly Func<string> hostSaveKey;
+    readonly Func<double> hostMoney;
+    readonly Action<double> addHostMoney;
     public Journal Journal { get; private set; } = new();
     public bool Error { get; private set; }
     public bool ReadOnly { get; private set; }
@@ -21,16 +24,24 @@ internal sealed class SettlementService
     public bool HasV1Backup { get; private set; }
     public bool HasRevisionBackup { get; private set; }
     public bool HasRev2Backup { get; private set; }
+    public bool HasRev3Backup { get; private set; }
     public bool LastRecord { get; private set; }
     public int LastXp { get; private set; }
-    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup;
+    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup || HasRev3Backup;
     public bool Full => Journal.Full;
     public bool Fixture => fixture?.Invoke() ?? false;
+    public bool HostLinkBlocked => Journal?.Orders?.HostLinkBlocked == true ||
+        (Journal?.Orders?.Orders?.Any(o => o.HostPayout is HostPayoutState.Requesting or HostPayoutState.Blocked) ?? false);
+    public bool HostAdapterAvailable => hostSaveKey != null && hostMoney != null && addHostMoney != null;
 
-    public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null)
+    public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null,
+        Func<string> hostSaveKey = null, Func<double> hostMoney = null, Action<double> addHostMoney = null)
     {
         this.content = content;
         this.fixture = fixture;
+        this.hostSaveKey = hostSaveKey;
+        this.hostMoney = hostMoney;
+        this.addHostMoney = addHostMoney;
         Reload();
     }
 
@@ -43,6 +54,7 @@ internal sealed class SettlementService
         HasV1Backup = opened.HasV1Backup;
         HasRevisionBackup = opened.HasRevisionBackup;
         HasRev2Backup = opened.HasRev2Backup;
+        HasRev3Backup = opened.HasRev3Backup;
         if (opened.ReadOnly)
         {
             ReadOnly = true;
@@ -490,6 +502,239 @@ internal sealed class SettlementService
             return true;
         }, false, code => error = code);
         return new(ok, ok ? removed : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public bool RefreshOrders(DateTime now)
+    {
+        if (ReadOnly) return false;
+        if (!OrderEngine.NeedsRefresh(Journal?.Orders, now)) return false;
+        bool changed = false;
+        Change(j => { changed = OrderEngine.Refresh(j, content?.Invoke(), Fixture, now); return changed; }, false);
+        return changed;
+    }
+
+    public TradeResult AcceptOrder(string orderId, DateTime? now = null)
+    {
+        string error = "";
+        DateTime stamp = now ?? DateTime.Now;
+        bool ok = Change(j =>
+        {
+            var state = j.Orders;
+            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
+            if (order == null || state.Day != OrderEngine.Today(stamp) || order.Day != state.Day)
+                throw new TradeRejectedException("该委托已失效");
+            if (order.Submitted) throw new TradeRejectedException("该委托已经完成");
+            if (order.Accepted) return true;
+            order.Accepted = true;
+            order.AcceptedAt = DateTimeOffset.Now;
+            AddTransaction(j, "order_accept", order.Id, 0, 0, order.SpeciesId ?? "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public OrderSubmitResult SubmitOrder(string orderId, IReadOnlyList<Guid> fishIds, bool hostMoneyEnabled,
+        DateTime? now = null)
+    {
+        string error = "";
+        OrderSubmitResult result = null;
+        DateTime stamp = now ?? DateTime.Now;
+        DateTimeOffset at = now.HasValue ? new DateTimeOffset(now.Value) : DateTimeOffset.Now;
+        bool ok = Change(j =>
+        {
+            var state = j.Orders;
+            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
+            if (order == null || state.Day != OrderEngine.Today(stamp) || order.Day != state.Day)
+                throw new TradeRejectedException("该委托已失效");
+            if (order.Submitted) throw new TradeRejectedException("该委托已经完成");
+            if (!order.Accepted) throw new TradeRejectedException("请先接取委托");
+            if (fishIds == null || fishIds.Count != order.Count || fishIds.Distinct().Count() != fishIds.Count)
+                throw new TradeRejectedException(string.Format("需要提交 {0} 条符合条件的鱼", order.Count));
+            var data = content?.Invoke();
+            var selected = new List<FishInstance>();
+            foreach (var id in fishIds)
+            {
+                var fish = j.Inventory.FirstOrDefault(f => f.Id == id);
+                if (fish == null || !OrderEngine.Eligible(order, fish, data))
+                    throw new TradeRejectedException("所选鱼不符合委托条件");
+                selected.Add(fish);
+            }
+            var remove = fishIds.ToHashSet();
+            j.Inventory.RemoveAll(f => remove.Contains(f.Id));
+            order.Submitted = true;
+            order.SubmittedAt = at;
+            state.CompletedTotal = Math.Min(1_000_000_000, state.CompletedTotal + 1);
+            if (state.CompletedDay != state.Day)
+            {
+                state.CompletedDay = state.Day;
+                state.CompletedToday = 0;
+            }
+            state.CompletedToday = Math.Min(1_000_000_000, state.CompletedToday + 1);
+            string orderSite = order.SiteId ?? "";
+            state.CompletedBySite.TryGetValue(orderSite, out int siteCompleted);
+            state.CompletedBySite[orderSite] = Math.Min(1_000_000_000, siteCompleted + 1);
+            if (order.RewardCoins > 0)
+            {
+                if (j.Coins > long.MaxValue - order.RewardCoins) j.Coins = long.MaxValue;
+                else j.Coins += order.RewardCoins;
+            }
+            if (order.RewardXp > 0)
+            {
+                if (j.Experience > long.MaxValue - order.RewardXp) j.Experience = long.MaxValue;
+                else j.Experience += order.RewardXp;
+            }
+            if (order.RewardBaitUses > 0 && !string.IsNullOrWhiteSpace(order.RewardBaitId))
+            {
+                long uses = EnsureBait(j, data, order.RewardBaitId);
+                j.BaitUses[order.RewardBaitId] = (int)Math.Clamp(uses + order.RewardBaitUses, 0, 1_000_000_000L);
+            }
+            var stamps = OrderEngine.GrantStamps(state, order);
+            long hostCents = 0;
+            if (hostMoneyEnabled && !state.HostLinkBlocked)
+            {
+                string key = "";
+                try { key = hostSaveKey?.Invoke() ?? ""; } catch { key = ""; }
+                long cents = OrderEngine.HostMoneyCents(selected, order.Day);
+                if (cents > 0)
+                {
+                    if (!string.IsNullOrWhiteSpace(key) && addHostMoney != null && hostMoney != null)
+                    {
+                        order.HostPayout = HostPayoutState.Pending;
+                        order.HostMoneyCents = cents;
+                        order.HostSaveKey = key;
+                        hostCents = cents;
+                    }
+                    else
+                    {
+                        state.HostLinkBlocked = true;
+                        order.HostPayout = HostPayoutState.Blocked;
+                        order.HostMoneyCents = cents;
+                    }
+                }
+                else if (string.IsNullOrWhiteSpace(key) || addHostMoney == null || hostMoney == null)
+                {
+                    state.HostLinkBlocked = true;
+                }
+            }
+            JournalRules.SyncUnlocks(j, Fixture, data);
+            AddTransaction(j, "order_submit", order.Id, order.RewardCoins, order.RewardXp, order.SpeciesId ?? "");
+            result = new OrderSubmitResult(true, "", order.RewardCoins, order.RewardXp, order.RewardBaitId,
+                order.RewardBaitUses, stamps, hostCents, order.HostPayout);
+            return true;
+        }, false, code => error = code);
+        if (!ok) return new OrderSubmitResult(false, error.Length > 0 ? error : "保存失败");
+        return result ?? new OrderSubmitResult(false, "保存失败");
+    }
+
+    public HostPayoutResult SettlePendingHostMoney(string orderId)
+    {
+        if (ReadOnly) return new HostPayoutResult(false, "保存失败", 0, HostPayoutState.Blocked);
+        if (!HostAdapterAvailable)
+        {
+            var blocked = CompleteHostPayout(orderId, false);
+            return blocked.Ok ? new HostPayoutResult(false, "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。",
+                0, HostPayoutState.Blocked) : blocked;
+        }
+        var order = Journal?.Orders?.Orders?.FirstOrDefault(o => o.Id == orderId);
+        if (order == null) return new HostPayoutResult(false, "该委托已失效", 0, HostPayoutState.Blocked);
+        if (order.HostPayout == HostPayoutState.Paid)
+            return new HostPayoutResult(true, "", order.HostMoneyCents / 100.0, HostPayoutState.Paid);
+        string key = "";
+        try { key = hostSaveKey() ?? ""; } catch { key = ""; }
+        var begin = BeginHostPayout(orderId, key);
+        if (!begin.Ok) return begin;
+        if (begin.State != HostPayoutState.Requesting) return begin;
+        double before;
+        try { before = hostMoney(); } catch { before = double.NaN; }
+        if (!double.IsFinite(before))
+        {
+            var fail = CompleteHostPayout(orderId, false);
+            return fail.Ok ? new HostPayoutResult(false, "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。",
+                begin.Amount, HostPayoutState.Blocked) : fail;
+        }
+        bool credited;
+        try
+        {
+            addHostMoney(begin.Amount);
+            credited = true;
+        }
+        catch { credited = false; }
+        var completed = CompleteHostPayout(orderId, credited);
+        if (credited) return completed;
+        return new HostPayoutResult(false, completed.Error.Length > 0 ? completed.Error :
+            "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。", 0, HostPayoutState.Blocked);
+    }
+
+    HostPayoutResult BeginHostPayout(string orderId, string currentSaveKey)
+    {
+        string error = "";
+        double amount = 0;
+        HostPayoutResult result = null;
+        bool ok = Change(j =>
+        {
+            var state = j.Orders;
+            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
+            if (order == null)
+            {
+                error = "该委托已失效";
+                return false;
+            }
+            if (order.HostPayout == HostPayoutState.Paid)
+            {
+                result = new HostPayoutResult(true, "", 0, HostPayoutState.Paid);
+                return true;
+            }
+            if (order.HostPayout != HostPayoutState.Pending)
+            {
+                error = state.HostLinkBlocked || order.HostPayout == HostPayoutState.Blocked
+                    ? "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。"
+                    : "宿主存档与委托记录不一致，已停用本体金钱联动。";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(currentSaveKey) || order.HostSaveKey != currentSaveKey)
+            {
+                state.HostLinkBlocked = true;
+                order.HostPayout = HostPayoutState.Blocked;
+                error = "宿主存档与委托记录不一致，已停用本体金钱联动。";
+                return false;
+            }
+            order.HostPayout = HostPayoutState.Requesting;
+            AddTransaction(j, "order_host_request", order.Id, 0, 0, order.SpeciesId ?? "");
+            amount = order.HostMoneyCents / 100.0;
+            result = new HostPayoutResult(true, "", amount, HostPayoutState.Requesting);
+            return true;
+        }, false, code => error = code);
+        if (!ok) return new HostPayoutResult(false, error.Length > 0 ? error : "保存失败", 0, HostPayoutState.Blocked);
+        return result ?? new HostPayoutResult(true, "", 0, HostPayoutState.Paid);
+    }
+
+    HostPayoutResult CompleteHostPayout(string orderId, bool credited)
+    {
+        string error = "";
+        double amount = 0;
+        bool ok = Change(j =>
+        {
+            var state = j.Orders;
+            var order = state?.Orders?.FirstOrDefault(o => o.Id == orderId);
+            if (order == null)
+            {
+                error = "该委托已失效";
+                return false;
+            }
+            if (!credited)
+            {
+                state.HostLinkBlocked = true;
+                order.HostPayout = HostPayoutState.Blocked;
+                error = "宿主存档无法核对，本体金钱联动已停用；委托奖励仍会发放渔币。";
+                return false;
+            }
+            order.HostPayout = HostPayoutState.Paid;
+            amount = order.HostMoneyCents / 100.0;
+            AddTransaction(j, "order_host_money", order.Id, 0, 0, order.SpeciesId ?? "");
+            return true;
+        }, false, code => error = code);
+        return ok ? new HostPayoutResult(true, "", amount, HostPayoutState.Paid)
+            : new HostPayoutResult(false, error.Length > 0 ? error : "保存失败", 0, HostPayoutState.Blocked);
     }
 
     public TradeResult BuyRod(string id)

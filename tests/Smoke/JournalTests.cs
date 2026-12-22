@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using VPet.Plugin.Fisher;
 using VPet_Simulator.Windows.Interface;
 
@@ -78,7 +79,7 @@ internal static class JournalTests
                 NoForbiddenFields(doc.RootElement,
                     ["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex",
                      "Coins", "Experience", "UnlockedSites", "Rods", "AutoDeviceDurability", "BaitUses",
-                     "Pity", "ActiveRound", "Transactions", "Story"], "v2 root fields");
+                     "Pity", "ActiveRound", "Transactions", "Story", "Orders"], "v2 root fields");
             }
             var again = ModStorage.Open(content);
             Require(!again.ReadOnly && again.Report == null && again.Journal.SaveId == opened.Journal.SaveId &&
@@ -532,7 +533,93 @@ internal static class JournalTests
             opened = ModStorage.Recover("bak", content);
             Require(opened.ReadOnly && opened.Reason == JournalMessages.NoBackup &&
                 File.ReadAllBytes(file).SequenceEqual(corrupt), "Missing backup leaves file");
-            Console.WriteLine("PASS v3 migration (empty/single/30/1000/overflow), duplicates, placeholders, backup/write failure, read-only, capacity, codex history, recovery");
+            // 0.8.0 v2 Rev3 -> Rev4 migration keeps all four Origin values and every existing field.
+            file = Fresh(root, "rev3-to-rev4", out folder);
+            var rev3Stamp = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.FromHours(8));
+            var rev3Legacy = Guid.NewGuid();
+            var rev3Manual = Guid.NewGuid();
+            var rev3Auto = Guid.NewGuid();
+            var rev3Custom = Guid.NewGuid();
+            var rev3Save = Guid.NewGuid();
+            var rev3Story = new StoryState
+            {
+                CompletedChapters = [StoryCatalog.Ch1Id],
+                SeenEvents = { StoryCatalog.PrologueEvent },
+                ClaimedRewards = { "reward:vol1.ch1.complete" },
+                Collectibles = { "title:along_the_way" },
+                SiteProgress = { ["lake"] = new SiteProgress { ManualCatches = 3 } }
+            };
+            var rev3Root = new
+            {
+                Version = 2,
+                Revision = 3,
+                SaveId = rev3Save,
+                Sequence = 42,
+                UpdatedAt = rev3Stamp,
+                Inventory = new[]
+                {
+                    new FishInstance(rev3Legacy, "00", 120, rev3Stamp, false, FishOrigin.Legacy, FishLocation.FishBag, true, 0, "lake"),
+                    new FishInstance(rev3Manual, "01", 240, rev3Stamp.AddMinutes(1), false, FishOrigin.Manual, FishLocation.FishBag, false, 16, "lake"),
+                    new FishInstance(rev3Auto, "07", 360, rev3Stamp.AddMinutes(2), true, FishOrigin.Automatic, FishLocation.FishBag, true, 40, "lake"),
+                    new FishInstance(rev3Custom, "10", 180, rev3Stamp.AddMinutes(3), false, FishOrigin.Custom, FishLocation.FishBag, false, 12, "creek")
+                },
+                Codex = new[]
+                {
+                    new CodexEntry("00", 1, 120, rev3Stamp, 0, true, rev3Stamp),
+                    new CodexEntry("01", 1, 240, rev3Stamp.AddMinutes(1), 0, true, rev3Stamp.AddMinutes(1)),
+                    new CodexEntry("07", 1, 360, rev3Stamp.AddMinutes(2), 1, true, rev3Stamp.AddMinutes(2))
+                },
+                Coins = 777L,
+                Experience = 155L,
+                UnlockedSites = new[] { "lake", "creek" },
+                Rods = new[] { new RodState(ContentSnapshot.Bamboo, 50), new RodState(ContentSnapshot.WoodRod, 88) },
+                AutoDeviceDurability = (int?)90,
+                BaitUses = new Dictionary<string, int> { [ContentSnapshot.Bread] = 12, [ContentSnapshot.Worm] = 8 },
+                Pity = new PityState(4, 5, 6, 7),
+                ActiveRound = (RoundStage)null,
+                Transactions = Array.Empty<TransactionRecord>(),
+                Story = rev3Story
+            };
+            var rev3Bytes = JsonSerializer.SerializeToUtf8Bytes(rev3Root, new JsonSerializerOptions
+            {
+                Converters = { new JsonStringEnumConverter() }
+            });
+            File.WriteAllBytes(file, rev3Bytes);
+            opened = ModStorage.Open(content);
+            Require(!opened.ReadOnly && opened.Journal.Revision == 4 && opened.Journal.Version == 2 &&
+                opened.HasRev3Backup && File.ReadAllBytes(Path.Combine(folder, "journal.rev3.backup.json")).SequenceEqual(rev3Bytes),
+                "Rev3 -> Rev4 migration with exact rev3 backup");
+            var rev4Fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
+            Require(rev4Fish[rev3Legacy] == new FishInstance(rev3Legacy, "00", 120, rev3Stamp, false, FishOrigin.Legacy,
+                    FishLocation.FishBag, true, 0, "lake") &&
+                rev4Fish[rev3Manual] == new FishInstance(rev3Manual, "01", 240, rev3Stamp.AddMinutes(1), false,
+                    FishOrigin.Manual, FishLocation.FishBag, false, 16, "lake") &&
+                rev4Fish[rev3Auto] == new FishInstance(rev3Auto, "07", 360, rev3Stamp.AddMinutes(2), true,
+                    FishOrigin.Automatic, FishLocation.FishBag, true, 40, "lake") &&
+                rev4Fish[rev3Custom] == new FishInstance(rev3Custom, "10", 180, rev3Stamp.AddMinutes(3), false,
+                    FishOrigin.Custom, FishLocation.FishBag, false, 12, "creek"),
+                "Rev3 migration preserves Legacy/Manual/Automatic/Custom and every field");
+            Require(opened.Journal.SaveId == rev3Save && opened.Journal.Sequence == 42 &&
+                opened.Journal.Coins == 777 && opened.Journal.Experience == 155 &&
+                opened.Journal.Rods.SequenceEqual([new RodState(ContentSnapshot.Bamboo, 50), new RodState(ContentSnapshot.WoodRod, 88)]) &&
+                opened.Journal.AutoDeviceDurability == 90 && opened.Journal.Pity == new PityState(4, 5, 6, 7) &&
+                opened.Journal.Story.CompletedChapters.Contains(StoryCatalog.Ch1Id) &&
+                opened.Journal.Story.SiteProgress["lake"].ManualCatches == 3 &&
+                opened.Journal.Orders is { Day: "", Orders.Count: 0, Stamps.Count: 0 },
+                "Rev3 migration preserves progress and initializes empty orders");
+            var rev4Again = ModStorage.Open(content);
+            Require(!rev4Again.ReadOnly && rev4Again.Journal.Revision == 4 && rev4Again.HasRev3Backup &&
+                rev4Again.Journal.Inventory.Count == 4, "Rev4 reload does not re-migrate");
+            var rev4Damaged = "{\"Version\":2,\"Revision\":4,\"Broken\":true}"u8.ToArray();
+            File.WriteAllBytes(file, rev4Damaged);
+            opened = ModStorage.Open(content);
+            Require(opened.ReadOnly && opened.HasRev3Backup, "Rev4 damage exposes rev3 backup");
+            opened = ModStorage.Recover("rev3", content);
+            Require(!opened.ReadOnly && opened.Journal.Revision == 4 &&
+                opened.Journal.Inventory.Select(f => f.Id).ToHashSet().SetEquals([rev3Legacy, rev3Manual, rev3Auto, rev3Custom]) &&
+                opened.Journal.Inventory.Single(f => f.Id == rev3Custom).Origin == FishOrigin.Custom &&
+                opened.Journal.Coins == 777, "Recovery from rev3 backup re-migrates to Rev4");
+            Console.WriteLine("PASS v4 migration (empty/single/30/1000/overflow/rev3 origin), duplicates, placeholders, backup/write failure, read-only, capacity, codex history, recovery");
         }
         finally
         {
