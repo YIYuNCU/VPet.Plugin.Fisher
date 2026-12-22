@@ -488,6 +488,7 @@ internal sealed class SettlementService
                 var fish = j.Inventory.FirstOrDefault(f => f.Id == id);
                 if (fish == null) throw new TradeRejectedException("没有可出售的鱼");
                 if (fish.Origin == FishOrigin.Legacy) throw new TradeRejectedException("旧档鱼不能出售");
+                if (fish.Origin == FishOrigin.Custom) throw new TradeRejectedException("自定义渔获不能出售，只能捐赠");
                 if (fish.Locked) throw new TradeRejectedException("锁定的鱼不能出售");
                 selected.Add(fish);
             }
@@ -505,6 +506,34 @@ internal sealed class SettlementService
         }, false, code => error = code);
         total = ok ? amount : 0;
         return new(ok, total, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
+    public TradeResult Donate(IReadOnlyList<Guid> ids)
+    {
+        if (ids == null || ids.Count == 0) return new(false, 0, "没有可捐赠的鱼");
+        int donated = 0;
+        string error = "";
+        bool ok = Change(j =>
+        {
+            if (ids.Distinct().Count() != ids.Count) throw new TradeRejectedException("没有可捐赠的鱼");
+            var selected = new List<FishInstance>();
+            foreach (var id in ids)
+            {
+                var fish = j.Inventory.FirstOrDefault(f => f.Id == id);
+                if (fish == null) throw new TradeRejectedException("没有可捐赠的鱼");
+                if (fish.Origin != FishOrigin.Custom) throw new TradeRejectedException("只能捐赠自定义渔获");
+                if (fish.Location != FishLocation.FishBag) throw new TradeRejectedException("没有可捐赠的鱼");
+                if (fish.Locked) throw new TradeRejectedException("锁定的鱼不能捐赠");
+                selected.Add(fish);
+            }
+            var remove = ids.ToHashSet();
+            j.Inventory.RemoveAll(f => remove.Contains(f.Id));
+            // Custom fish are sandbox catches: donation never grants coins, XP, codex or story progress.
+            AddTransaction(j, "donate", "", 0, 0, selected.Count == 1 ? selected[0].SpeciesId : "");
+            donated = selected.Count;
+            return true;
+        }, false, code => error = code);
+        return new(ok, ok ? donated : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
     public TradeResult ClearLegacyFish()

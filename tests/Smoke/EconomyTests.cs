@@ -302,16 +302,38 @@ internal static class EconomyTests
         var customReloaded = ModStorage.Load(content);
         R(customReloaded.Inventory.Single().Origin == FishOrigin.Custom && customReloaded.Codex.Count == 0,
             "Custom fish persists without codex entry");
-        var customSale = customSvc.Sell([customId], out _);
-        R(customSale.Ok && customSvc.Journal.Inventory.Count == 0 &&
+        var customSale = customSvc.Sell([customId], out var customSaleTotal);
+        R(!customSale.Ok && customSale.Error == "自定义渔获不能出售，只能捐赠" && customSaleTotal == 0 &&
+            customSvc.Journal.Inventory.Count == 1 && customSvc.Journal.Coins == 0 &&
             customSvc.Journal.Story.SiteProgress.Count == 0 && customSvc.Journal.Story.CompletedChapters.Count == 0,
-            "Selling custom fish does not advance story");
+            "Custom fish cannot be sold");
+        R(customSvc.SetLocked(customId, true), "Lock custom fish");
+        var lockedDonate = customSvc.Donate([customId]);
+        R(!lockedDonate.Ok && lockedDonate.Error == "锁定的鱼不能捐赠" &&
+            customSvc.Journal.Inventory.Count == 1, "Locked custom fish cannot be donated");
+        R(customSvc.SetLocked(customId, false), "Unlock custom fish");
+        var customDonate = customSvc.Donate([customId]);
+        R(customDonate.Ok && customDonate.Amount == 1 && customSvc.Journal.Coins == 0 &&
+            customSvc.Journal.Inventory.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0 &&
+            customSvc.Journal.Story.CompletedChapters.Count == 0 &&
+            customSvc.Journal.Transactions.Any(t => t.Kind == "donate" && t.Coins == 0 && t.Experience == 0),
+            "Donating custom fish grants no coins, XP or progress");
+        var emptyDonate = customSvc.Donate([]);
+        R(!emptyDonate.Ok && emptyDonate.Error == "没有可捐赠的鱼", "Donate rejects empty selection");
         var customAutoRound = Guid.NewGuid();
         R(customSvc.CompleteAuto(customAutoRound, customDef, ContentSnapshot.Bamboo, ContentSnapshot.Bread,
               new FixedRandom(), true, out var customAuto, 1500, "lake", false, FishingMode.Custom) &&
             customAuto is { Origin: FishOrigin.Custom, Grams: 1500 } &&
             customSvc.Journal.Codex.Count == 0 && customSvc.Journal.Story.SiteProgress.Count == 0,
             "Custom auto catch skips story and codex");
+        Fresh(root, "custom-donate-origin", out folder);
+        Seed(folder, new Journal { Rods = [new(ContentSnapshot.Bamboo, 60)], BaitUses = new() { [ContentSnapshot.Bread] = 30 } });
+        var donateOriginSvc = new SettlementService(() => content, () => false);
+        var manualFish = donateOriginSvc.Commit(Guid.NewGuid(), customDef, new FixedRandom(), FishOrigin.Manual, null,
+            "lake", null, false, FishingMode.Story);
+        var wrongDonate = donateOriginSvc.Donate([manualFish.Id]);
+        R(!wrongDonate.Ok && wrongDonate.Error == "只能捐赠自定义渔获" &&
+            donateOriginSvc.Journal.Inventory.Any(f => f.Id == manualFish.Id), "Only custom fish can be donated");
 
         // Rod stress: bamboo rod takes extra durability loss on a heavy creek fish.
         Fresh(root, "rod-stress", out folder);

@@ -15,6 +15,7 @@ public partial class FishingWindow
     string panel, returnTo;
     bool CanTrade => !session.ReadOnly && (Idle || (session.Running && session.Pause != PauseReason.None));
     readonly HashSet<Guid> selection = [];
+    readonly HashSet<Guid> donationSelection = [];
     string sort = "按时间";
 
     static TextBlock Label(string text, double size = 14, bool bold = false) => new()
@@ -129,8 +130,11 @@ public partial class FishingWindow
                     image.Effect = new DropShadowEffect { BlurRadius=14, ShadowDepth=9, Opacity=.2, Color=Colors.SteelBlue };
                     Body.Children.Add(image);
                     Body.Children.Add(Row(Label(Text(fish.Name),20,true)));
+                    string value = result.Origin == FishOrigin.Custom
+                        ? Join(Tr("自定义"), Tr("仅可捐赠"))
+                        : $"{Tr("售价")} {result.PriceAtCatch}";
                     reason = Join($"{result.Grams} g",Tr(Ranks[fish.Rank]),result.Shiny ? Tr("闪光") : "",
-                        session.LastRecord ? Tr("新纪录") : "",$"{Tr("售价")} {result.PriceAtCatch}",$"{Tr("经验")} +{session.LastXp}");
+                        session.LastRecord ? Tr("新纪录") : "",value,$"{Tr("经验")} +{session.LastXp}");
                 }
                 var details = Label(reason);
                 details.TextAlignment = TextAlignment.Center;
@@ -289,7 +293,6 @@ public partial class FishingWindow
     {
         BeginPanel("Mode",Tr("钓鱼模式"),550);
         bool modesUnlocked = session.SiteModesUnlocked;
-        var custom = new StackPanel { Visibility = ShowIf(session.Mode == FishingMode.Custom) };
         if (!modesUnlocked) Body.Children.Add(Label(Tr("完成本场景全部剧情后解锁"),12));
         foreach (var mode in Enum.GetValues<FishingMode>())
         {
@@ -303,24 +306,18 @@ public partial class FishingWindow
             string tag = mode switch
             {
                 FishingMode.Nightmare => Tr("冲刺/卸力看颜色"),
-                FishingMode.Custom => Tr("不计图鉴与剧情"),
+                FishingMode.Custom => Join(Tr("不计图鉴与剧情"), Tr("仅可捐赠")),
                 _ => ""
             };
             string auto = p.AllowsAutoFishing
                 ? Tr(session.AutoFishingUnlocked ? "可自动" : "允许自动钓鱼（完成三章剧情后解锁）")
                 : Tr("禁止自动钓鱼");
             option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase:0}", auto, gain, tag),12));
+            if (mode == FishingMode.Custom)
+                option.Children.Add(Label(Tr("自定义参数可在设置中调整"),12));
             if (!unlocked) option.Children.Add(Label(Tr("完成本场景全部剧情后解锁"),12));
             var button = ButtonFor(option,()=>
             {
-                if (mode == FishingMode.Custom)
-                {
-                    foreach (var item in Body.Children.OfType<Button>())
-                        item.Style = (Style)FindResource(item.Content == option ? "PrimaryButton" : "Tile");
-                    custom.Visibility = Visibility.Visible;
-                    Scroll.ScrollToEnd();
-                    return;
-                }
                 HidePanel();
                 settings.FishingMode = mode;
                 NotifySettingsChanged();
@@ -329,56 +326,6 @@ public partial class FishingWindow
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Body.Children.Add(button);
         }
-        var min = new TextBox { Text=settings.CustomWaitMin.ToString(), Width=60, MaxLength=3 };
-        var max = new TextBox { Text=settings.CustomWaitMax.ToString(), Width=60, MaxLength=3 };
-        var risk = new ComboBox { MinWidth=150 };
-        foreach (var s in new[] {"0 · 无脱钩（剧情）","8 · 轻度（简单）","16 · 中度（困难）","26 · 极高（噩梦）"})
-            risk.Items.Add(Tr(s));
-        int[] values = [0,8,16,26];
-        risk.SelectedIndex = Array.IndexOf(values,settings.CustomUnhookBase);
-        if (risk.SelectedIndex<0) { risk.Items.Add(settings.CustomUnhookBase.ToString()); risk.SelectedIndex=4; }
-        custom.Children.Add(Row(Label(Tr("最短候鱼时间（秒）")),min,Label(Tr("最长候鱼时间（秒）")),max));
-        custom.Children.Add(Row(Label(Tr("自定义脱钩基础值")),risk));
-        string[] weatherNames = ["晴天","多云","小雨","大雨","大雾","特殊天气"];
-        int[] weatherValues = [settings.WeatherSunny,settings.WeatherCloudy,settings.WeatherLightRain,
-            settings.WeatherHeavyRain,settings.WeatherFog,settings.WeatherSpecial];
-        var weatherBoxes = new TextBox[weatherNames.Length];
-        var weatherRow = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
-        for (int i = 0; i < weatherNames.Length; i++)
-        {
-            weatherBoxes[i] = new TextBox { Text = weatherValues[i].ToString(), Width = 42, MaxLength = 3 };
-            weatherRow.Children.Add(Label(Tr(weatherNames[i])));
-            weatherRow.Children.Add(weatherBoxes[i]);
-        }
-        var weatherPanel = new StackPanel();
-        weatherPanel.Children.Add(Row(Label(Tr("天气概率")),Label(Tr("按比例换算"),12)));
-        weatherRow.HorizontalAlignment = HorizontalAlignment.Center;
-        weatherPanel.Children.Add(weatherRow);
-        custom.Children.Add(weatherPanel);
-        custom.Children.Add(Label(Tr("不计图鉴与剧情"),12));
-        custom.Children.Add(ButtonFor(Tr("应用自定义设置"),()=>
-        {
-            if (!int.TryParse(min.Text,out int a) || !int.TryParse(max.Text,out int b)) return;
-            int WeatherValue(int index) => int.TryParse(weatherBoxes[index].Text, out int v)
-                ? Math.Clamp(v, 0, 100) : weatherValues[index];
-            var odds = new WeatherOdds(WeatherValue(0),WeatherValue(1),WeatherValue(2),
-                WeatherValue(3),WeatherValue(4),WeatherValue(5));
-            var cfg = new FishingModeConfig(FishingMode.Custom,a,b,
-                risk.SelectedIndex==4 ? settings.CustomUnhookBase : values[risk.SelectedIndex],odds).Normalized();
-            HidePanel();
-            settings.CustomWaitMin=cfg.CustomWaitMin;
-            settings.CustomWaitMax=cfg.CustomWaitMax;
-            settings.CustomUnhookBase=cfg.CustomUnhookBase;
-            settings.WeatherSunny=cfg.Weather.Sunny;
-            settings.WeatherCloudy=cfg.Weather.Cloudy;
-            settings.WeatherLightRain=cfg.Weather.LightRain;
-            settings.WeatherHeavyRain=cfg.Weather.HeavyRain;
-            settings.WeatherFog=cfg.Weather.Fog;
-            settings.WeatherSpecial=cfg.Weather.Special;
-            settings.FishingMode=cfg.Mode;
-            NotifySettingsChanged();
-        },true));
-        Body.Children.Add(custom);
     }
 
     void SetupAuto()
@@ -445,7 +392,8 @@ public partial class FishingWindow
             }, true)));
     }
 
-    void Confirm(string title, string details, Func<TradeResult> execute, string done, bool income=false)
+    void Confirm(string title, string details, Func<TradeResult> execute, string done, bool income=false,
+        Func<long, string> doneNotice = null)
     {
         if (!CanTrade) return;
         returnTo = panel;
@@ -455,7 +403,9 @@ public partial class FishingWindow
         {
             if (panel!="Confirm" || !CanTrade) return;
             var trade = execute();
-            uiNotice = trade.Ok ? Tr(done)+(trade.Amount>0 ? (income ? " +" : " -")+trade.Amount : "") : Tr(trade.Error);
+            uiNotice = trade.Ok
+                ? (doneNotice != null ? doneNotice(trade.Amount) : Tr(done)+(trade.Amount>0 ? (income ? " +" : " -")+trade.Amount : ""))
+                : Tr(trade.Error);
             RefreshInfo();
             ShowPanel(returnTo);
         },true)));
@@ -465,9 +415,13 @@ public partial class FishingWindow
     {
         BeginPanel("Bag",Tr("鱼篓"),760,refresh);
         var inventory=Journal.Inventory;
-        bool Sellable(FishInstance f) => f.Location==FishLocation.FishBag && f.Origin!=FishOrigin.Legacy;
+        bool Sellable(FishInstance f) => f.Location==FishLocation.FishBag && f.Origin!=FishOrigin.Legacy && f.Origin!=FishOrigin.Custom;
+        bool Donatable(FishInstance f) => f.Location==FishLocation.FishBag && f.Origin==FishOrigin.Custom;
         var available=inventory.Where(f=>Sellable(f) && !f.Locked).ToDictionary(f=>f.Id);
         selection.IntersectWith(available.Keys);
+        var donatable=inventory.Where(f=>Donatable(f) && !f.Locked).ToDictionary(f=>f.Id);
+        donationSelection.IntersectWith(donatable.Keys);
+        bool hasCustom = inventory.Any(f => f != null && Donatable(f));
         int legacyCount = inventory.Count(f => f != null && f.Location == FishLocation.FishBag && f.Origin == FishOrigin.Legacy);
         var tools = Row(Label(Join(BagCount.Text,Journal.BagCount>Journal.Capacity ? Tr("超出容量，仅限制新增") : ""),15,true));
         if (legacyCount > 0)
@@ -487,10 +441,13 @@ public partial class FishingWindow
         Body.Children.Add(tools);
         var guide = BuildSellGuide(Journal);
         if (guide.Length>0) Body.Children.Add(Card(Label(guide)));
+        if (hasCustom)
+            Body.Children.Add(Card(Label(Tr("阿澄：「自定义模式里随心调好风候钓起的鱼，算作闲时练竿的插曲，不计入图鉴与剧情，也不能换渔币呢。只能捐赠给渡口放流池，让这些小邻居安心游回水里吧。」"))));
         if (uiNotice.Length>0) Body.Children.Add(Label(uiNotice));
         var select = ButtonFor(Tr("默认选择普通重复鱼"),()=>
         {
             selection.Clear();
+            donationSelection.Clear();
             foreach (var f in available.Values)
                 if (!f.Shiny && !Journal.Codex.Any(c=>c.SpeciesId==f.SpeciesId && c.MaxGrams==f.Grams)) selection.Add(f.Id);
             Bag(true);
@@ -504,13 +461,25 @@ public partial class FishingWindow
             Confirm("确认出售",Format("将出售 {0} 条，总价 {1} 渔币；受保护 {2} 条。",ids.Length,Total(),inventory.Count(f=>f.Locked)),
                 ()=>session.Sell(ids),"出售成功",true);
         },true);
+        var donate=ButtonFor(Tr("捐赠所选"),()=>
+        {
+            var ids = donationSelection.ToArray();
+            Confirm("确认捐赠",Format("将捐赠 {0} 条自定义渔获给渡口放流池，不获得渔币。",ids.Length),
+                ()=>session.Donate(ids),"已捐赠 {0} 条自定义渔获，不获得渔币。",false,
+                count=>Format("已捐赠 {0} 条自定义渔获，不获得渔币。",count));
+        },true);
         void Update()
         {
             sell.IsEnabled=CanTrade && selection.Count!=0;
-            summary.Text=$"{Tr("出售所选")} {selection.Count} · {Tr("售价")} {Total()}";
+            donate.IsEnabled=CanTrade && donationSelection.Count!=0;
+            var text=$"{Tr("出售所选")} {selection.Count} · {Tr("售价")} {Total()}";
+            if (hasCustom) text+=$" · {Tr("捐赠所选")} {donationSelection.Count}";
+            summary.Text=text;
         }
         Update();
-        Body.Children.Add(Row(summary,select,sell));
+        var actions=Row(summary,select,sell);
+        if (hasCustom) actions.Children.Add(donate);
+        Body.Children.Add(actions);
         var grid=new UniformGrid { Columns=2 };
         Body.Children.Add(grid);
         var sorted=sort switch
@@ -523,9 +492,17 @@ public partial class FishingWindow
         foreach (var fish in sorted)
         {
             var def=Data.Fish.FirstOrDefault(f=>f.SaveId==fish.SpeciesId);
+            bool custom=fish.Origin==FishOrigin.Custom;
             var row=new DockPanel();
-            var check=new CheckBox { IsEnabled=CanTrade && available.ContainsKey(fish.Id), IsChecked=selection.Contains(fish.Id), VerticalAlignment=VerticalAlignment.Center };
-            check.Click+=(_,_)=>{ if (check.IsChecked==true) selection.Add(fish.Id); else selection.Remove(fish.Id); Update(); };
+            var check=new CheckBox { IsEnabled=CanTrade && (custom ? donatable.ContainsKey(fish.Id) : available.ContainsKey(fish.Id)),
+                IsChecked=custom ? donationSelection.Contains(fish.Id) : selection.Contains(fish.Id),
+                VerticalAlignment=VerticalAlignment.Center };
+            check.Click+=(_,_)=>
+            {
+                var target=custom ? donationSelection : selection;
+                if (check.IsChecked==true) target.Add(fish.Id); else target.Remove(fish.Id);
+                Update();
+            };
             row.Children.Add(check);
             if (def!=null)
             {
@@ -546,7 +523,7 @@ public partial class FishingWindow
             meta.Children.Add(Label(def==null ? Join(Tr("未安装的鱼种"),fish.SpeciesId) : Text(def.Name),14,true));
             meta.Children.Add(Label(Join($"{fish.Grams} g",def==null ? "" : Tr(Ranks[def.Rank]),fish.Shiny ? Tr("闪光") : "",
                 Tr(fish.Origin switch {FishOrigin.Legacy=>"旧档",FishOrigin.Automatic=>"自动",FishOrigin.Custom=>"自定义",_=>"手动"})),12));
-            meta.Children.Add(Label(Sellable(fish) ? $"{Tr("售价")} {fish.PriceAtCatch}" : Tr(fish.Origin==FishOrigin.Legacy ? "旧档不可出售" : "不可出售"),12));
+            meta.Children.Add(Label(custom ? Tr("仅可捐赠") : Sellable(fish) ? $"{Tr("售价")} {fish.PriceAtCatch}" : Tr(fish.Origin==FishOrigin.Legacy ? "旧档不可出售" : "不可出售"),12));
             row.Children.Add(meta);
             grid.Children.Add(Card(row));
         }

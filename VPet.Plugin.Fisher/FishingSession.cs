@@ -276,6 +276,14 @@ internal sealed class FishingSession
         return result;
     }
 
+    public TradeResult Donate(IReadOnlyList<Guid> ids)
+    {
+        if (Running && Pause == PauseReason.None) return new TradeResult(false, 0, "正在自动钓鱼");
+        var result = settlement.Donate(ids);
+        Changed?.Invoke();
+        return result;
+    }
+
     public bool RefreshOrders()
     {
         if (!settlement.RefreshOrders(DateTime.Now)) return false;

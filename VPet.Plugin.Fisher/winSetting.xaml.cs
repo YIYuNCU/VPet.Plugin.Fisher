@@ -144,7 +144,7 @@ namespace VPet.Plugin.Fisher
             string tag = profile.Mode switch
             {
                 FishingMode.Nightmare => " · " + "冲刺/卸力看颜色".Translate(),
-                FishingMode.Custom => " · " + "不计图鉴与剧情".Translate(),
+                FishingMode.Custom => " · " + "不计图鉴与剧情".Translate() + " · " + "仅可捐赠".Translate(),
                 _ => ""
             };
             ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {autoText}{bonus}{tag}";
