@@ -595,6 +595,68 @@ public partial class FishingWindow
                 ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price)),
                     ()=>rod==null ? session.RepairDevice() : session.RepairRod(rod.Id),"修理完成"),rod);
         }
+        Body.Children.Add(Label(Tr("渔币兑换桌宠币"), 17, true));
+        long exchangeCapCoins = session.HostExchangeDailyCapCoins;
+        long exchangedCoinsToday = session.ExchangedCoinsToday;
+        long exchangeRateCents = session.HostExchangeRateCentsPerCoin;
+        var exchangeCard = new Grid();
+        exchangeCard.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        exchangeCard.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var exchangeInfo = new StackPanel();
+        exchangeInfo.Children.Add(Label(Format("当前兑换倍率：1 渔币 = {0} 桌宠币 · 单向兑换",
+            OrderMoney(exchangeRateCents)), 13, true));
+        exchangeInfo.Children.Add(Label(Format("今日额度：{0}/{1} 渔币", exchangedCoinsToday, exchangeCapCoins), 12));
+        if (session.HostLinkBlocked)
+            exchangeInfo.Children.Add(Label(Tr("宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。"), 12));
+        else if (!settings.HostMoneyLinkEnabled)
+            exchangeInfo.Children.Add(Label(Tr("请先在设置中开启本体金钱联动"), 12));
+        exchangeCard.Children.Add(exchangeInfo);
+        long maxExchangeCoins = Math.Max(0, Math.Min(Journal.Coins, exchangeCapCoins - exchangedCoinsToday));
+        var exchangeInput = new TextBox
+        {
+            Width = 54, MaxLength = 10, Text = maxExchangeCoins.ToString(),
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+            Foreground = (Brush)FindResource("PrimaryText"), FontSize = 16,
+            FontWeight = FontWeights.SemiBold, HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(0),
+            CaretBrush = (Brush)FindResource("DARKPrimary"), FocusVisualStyle = null
+        };
+        var exchangeInputBorder = new Border
+        {
+            Child = exchangeInput, Background = Brushes.White,
+            BorderBrush = (Brush)FindResource("DARKPrimary"), BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 4, 8, 4),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0)
+        };
+        var exchangeButton = ButtonFor(Tr("兑换"), () =>
+        {
+            if (!CanTrade) return;
+            if (!long.TryParse(exchangeInput.Text.Trim(), out long amount) || amount <= 0)
+            {
+                uiNotice = Tr("请输入大于 0 的整数渔币数量");
+            }
+            else
+            {
+                var result = session.ExchangeHostMoney(amount, settings.HostMoneyLinkEnabled);
+                uiNotice = result.Ok
+                    ? Format("已兑换：消耗 {0} 渔币，获得 {1} 桌宠币", result.CoinsSpent, OrderMoney(result.HostMoneyCents))
+                    : Tr(result.Error);
+            }
+            RefreshInfo();
+            Shop(true);
+        }, true);
+        exchangeButton.IsEnabled = CanTrade;
+        var exchangeActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 0, 0, 0)
+        };
+        exchangeActions.Children.Add(Label(Tr("消耗渔币"), 13));
+        exchangeActions.Children.Add(exchangeInputBorder);
+        exchangeActions.Children.Add(exchangeButton);
+        Grid.SetColumn(exchangeActions, 1);
+        exchangeCard.Children.Add(exchangeActions);
+        Body.Children.Add(Card(exchangeCard));
         Body.Children.Add(Label(Tr("钓竿"),17,true));
         foreach (var rod in Data.Rods)
         {
@@ -744,38 +806,7 @@ public partial class FishingWindow
         Body.Children.Add(Label(Tr("委托当日有效，次日刷新。"), 12));
         if (session.OrdersClockRollback)
             Body.Children.Add(Label(Tr("系统日期早于委托日期，已保持当前委托。"), 12));
-        if (session.HostLinkBlocked)
-            Body.Children.Add(Label(Tr("宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。"), 12));
         if (uiNotice.Length > 0) Body.Children.Add(Label(uiNotice));
-        Body.Children.Add(Label(Tr("渔币兑换桌宠币"), 17, true));
-        Body.Children.Add(Label(Tr("1 渔币 = 10 桌宠币 · 单向兑换"), 12));
-        long exchangeCapCents = session.HostExchangeDailyCapCents;
-        long exchangedTodayCents = session.ExchangedHostCentsToday;
-        Body.Children.Add(Label(Format("今日额度：{0}/{1} 桌宠币", OrderMoney(exchangedTodayCents),
-            OrderMoney(exchangeCapCents)), 12));
-        if (!settings.HostMoneyLinkEnabled)
-            Body.Children.Add(Label(Tr("请先在设置中开启本体金钱联动"), 12));
-        long maxExchangeCoins = Math.Max(0, Math.Min(Journal.Coins, (exchangeCapCents - exchangedTodayCents) / OrderEngine.HostExchangeHostCentsPerCoin));
-        var exchangeInput = new TextBox { Width = 70, MaxLength = 10, Text = maxExchangeCoins.ToString(), VerticalAlignment = VerticalAlignment.Center };
-        var exchangeButton = ButtonFor(Tr("兑换"), () =>
-        {
-            if (!CanTrade) return;
-            if (!long.TryParse(exchangeInput.Text.Trim(), out long amount) || amount <= 0)
-            {
-                uiNotice = Tr("请输入大于 0 的整数渔币数量");
-            }
-            else
-            {
-                var result = session.ExchangeHostMoney(amount, settings.HostMoneyLinkEnabled);
-                uiNotice = result.Ok
-                    ? Format("已兑换：消耗 {0} 渔币，获得 {1} 桌宠币", result.CoinsSpent, OrderMoney(result.HostMoneyCents))
-                    : Tr(result.Error);
-            }
-            RefreshInfo();
-            Orders(true);
-        }, true);
-        exchangeButton.IsEnabled = CanTrade;
-        Body.Children.Add(Row(Label(Tr("消耗渔币")), exchangeInput, exchangeButton));
         foreach (var order in state.Orders.OrderBy(o => o.Slot))
         {
             var box = new Grid();

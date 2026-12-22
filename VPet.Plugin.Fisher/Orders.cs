@@ -53,7 +53,9 @@ internal sealed class OrderState
     public string CompletedDay { get; set; } = "";
     public int CompletedToday { get; set; }
     public bool HostLinkBlocked { get; set; }
+    // Legacy field from the short-lived pet-coin quota build; retained for Rev4 save compatibility.
     public long ExchangedHostCentsToday { get; set; }
+    public long ExchangedCoinsToday { get; set; }
     public HostPayoutState ExchangeState { get; set; }
     public Guid ExchangeRequestId { get; set; } = Guid.Empty;
     public long ExchangeCoins { get; set; }
@@ -67,7 +69,7 @@ internal sealed record OrderSubmitResult(bool Ok, string Error = "", long Coins 
     string BaitId = "", int BaitUses = 0, string[] Stamps = null);
 
 internal sealed record HostExchangeResult(bool Ok, string Error = "", long CoinsSpent = 0,
-    long HostMoneyCents = 0, long DailyUsedCents = 0, long DailyCapCents = 0);
+    long HostMoneyCents = 0, long DailyUsedCoins = 0, long DailyCapCoins = 0, long RateCents = 0);
 
 internal static class OrderCatalog
 {
@@ -96,8 +98,8 @@ internal static class OrderEngine
     public const int DailyCount = 3;
     public const int HostLevelCap = 1000;
     public const int HostRebirthCap = 10;
-    public const long HostExchangeHostCentsPerCoin = 1000; // 1 fisher coin -> 10 host money (1000 cents).
-    public const long HostExchangeBaseDailyHostMoneyCents = 5000; // 50 host money cap at Lv.1, LevelMax 0.
+    public const long HostExchangeBaseHostCentsPerCoin = 1000; // 10 pet coins per fisher coin at Lv.1, LevelMax 0.
+    public const long HostExchangeBaseDailyCoinCap = 50; // 50 fisher coins per day at Lv.1, LevelMax 0.
 
     public static double HostLevelFactor(int level)
     {
@@ -111,10 +113,15 @@ internal static class OrderEngine
         return 1.0 + rebirth * 0.25; // 1.0 at 0 -> 3.5 at 10.
     }
 
-    // Daily host money cap = 50 x level factor x rebirth factor (stored in cents).
-    public static long HostExchangeDailyCapCents(int level, int levelMax) =>
-        (long)Math.Round(HostExchangeBaseDailyHostMoneyCents * HostLevelFactor(level) *
+    // Pet-coin rate per 1 fisher coin = 10 x level factor x rebirth factor (stored in cents).
+    public static long HostExchangeHostCentsPerCoin(int level, int levelMax) =>
+        (long)Math.Round(HostExchangeBaseHostCentsPerCoin * HostLevelFactor(level) *
             HostRebirthFactor(levelMax), MidpointRounding.AwayFromZero);
+
+    // Daily exchange limit in fisher coins = floor(50 x level factor x rebirth factor).
+    public static long HostExchangeDailyCapCoins(int level, int levelMax) =>
+        (long)Math.Floor(HostExchangeBaseDailyCoinCap * HostLevelFactor(level) *
+            HostRebirthFactor(levelMax));
 
     public static string Today(DateTime now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -165,7 +172,10 @@ internal static class OrderEngine
             state.CompletedDay = today;
             state.CompletedToday = 0;
             if (state.ExchangeState == HostPayoutState.None)
+            {
                 state.ExchangedHostCentsToday = 0;
+                state.ExchangedCoinsToday = 0;
+            }
         }
         return true;
     }
@@ -427,6 +437,7 @@ internal static class OrderEngine
             if (state.CompletedTotal < 0 || state.CompletedTotal > 1_000_000_000) return false;
             if (state.CompletedToday < 0 || state.CompletedToday > 1_000_000_000) return false;
             if (state.ExchangedHostCentsToday < 0 || state.ExchangedHostCentsToday > 1_000_000_000_000) return false;
+            if (state.ExchangedCoinsToday < 0 || state.ExchangedCoinsToday > 1_000_000_000) return false;
             if (!Enum.IsDefined(state.ExchangeState)) return false;
             if (state.ExchangeState == HostPayoutState.None)
             {

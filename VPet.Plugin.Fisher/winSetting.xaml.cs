@@ -331,7 +331,7 @@ namespace VPet.Plugin.Fisher
             CbHostMoneyLink.IsEnabled = !session.HostLinkBlocked;
             HostMoneyWarning.Text = (session.HostLinkBlocked
                 ? "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。"
-                : "默认关闭。开启后，可在每日委托面板手动将渔币单向兑换为桌宠币（1 渔币 = 10 桌宠币，不可反向兑换）；每日兑换上限随本体等级与转生次数提高。发放前会核对宿主存档，异常时停止发放并退还本次渔币。").Translate();
+                : "默认关闭。开启后，可在商店手动将渔币单向兑换为桌宠币（不可反向兑换）；兑换倍率与每日兑换额度均随本体等级与转生次数提高，每日额度为 50 × 等级系数 × 转生系数 渔币。发放前会核对宿主存档，异常时停止发放并退还本次渔币。").Translate();
             Status.Text = (plugin.Store.Pending ? "空闲后应用刷新。".Translate()+"\n" : "") +
                 "当前来源".Translate()+$": {plugin.Set.Rod} · {plugin.Set.Bait}\nModData/Fisher/Packs";
             Sources.Children.Clear();

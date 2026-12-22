@@ -410,22 +410,29 @@ internal static class OrdersTests
         R(!zero.Ok && zero.Error == "请输入大于 0 的整数渔币数量" && off.Journal.Coins == 100,
             "Exchange rejects non-positive coins");
 
-        // Level/rebirth daily cap: 50 x level factor (1.0-2.0) x rebirth factor (1.0-3.5) host money.
+        // Daily fish-coin cap = floor(50 x level factor x rebirth factor);
+        // pet-coin rate = round(10 x level factor x rebirth factor) pet coins per fisher coin.
         R(Math.Abs(OrderEngine.HostLevelFactor(1) - 1.0) < 1e-12 &&
             Math.Abs(OrderEngine.HostLevelFactor(1000) - 2.0) < 1e-12 &&
             Math.Abs(OrderEngine.HostRebirthFactor(0) - 1.0) < 1e-12 &&
             Math.Abs(OrderEngine.HostRebirthFactor(10) - 3.5) < 1e-12 &&
-            OrderEngine.HostExchangeDailyCapCents(1, 0) == 5000 &&
-            OrderEngine.HostExchangeDailyCapCents(100, 0) == 5495 &&
-            OrderEngine.HostExchangeDailyCapCents(500, 0) == 7497 &&
-            OrderEngine.HostExchangeDailyCapCents(1000, 0) == 10000 &&
-            OrderEngine.HostExchangeDailyCapCents(1, 1) == 6250 &&
-            OrderEngine.HostExchangeDailyCapCents(1000, 10) == 35000,
-            "Exchange daily cap formula uses host level and rebirth");
+            OrderEngine.HostExchangeDailyCapCoins(1, 0) == 50 &&
+            OrderEngine.HostExchangeDailyCapCoins(100, 0) == 54 &&
+            OrderEngine.HostExchangeDailyCapCoins(500, 0) == 74 &&
+            OrderEngine.HostExchangeDailyCapCoins(1000, 0) == 100 &&
+            OrderEngine.HostExchangeDailyCapCoins(1, 1) == 62 &&
+            OrderEngine.HostExchangeDailyCapCoins(1000, 10) == 350 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(1, 0) == 1000 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(100, 0) == 1099 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(500, 0) == 1499 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(1000, 0) == 2000 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(1, 1) == 1250 &&
+            OrderEngine.HostExchangeHostCentsPerCoin(1000, 10) == 7000,
+            "Exchange rate and daily fish-coin cap scale with host level and rebirth");
 
-        // Basic manual exchange: 1 fisher coin = 10 host money; daily cap 50 host money at Lv.1.
+        // Basic manual exchange at Lv.1/LevelMax0: rate 1 coin = 10 pet coins, cap 50 coins/day.
         Fresh(root, "orders-exchange", out folder);
-        ModStorage.Update(j => { j.Coins = 10; return true; });
+        ModStorage.Update(j => { j.Coins = 100; return true; });
         string key = "slot|pet|host";
         double hostMoney = 100, credited = 0;
         int credits = 0;
@@ -435,27 +442,21 @@ internal static class OrdersTests
         ex.RefreshOrders(now);
         var first = ex.ExchangeHostMoney(2, true, now);
         R(first.Ok && first.CoinsSpent == 2 && first.HostMoneyCents == 2000 &&
-            first.DailyUsedCents == 2000 && first.DailyCapCents == 5000 &&
-            ex.Journal.Coins == 8 && Math.Abs(credited - 20) < 1e-9 && credits == 1 &&
+            first.DailyUsedCoins == 2 && first.DailyCapCoins == 50 && first.RateCents == 1000 &&
+            ex.Journal.Coins == 98 && Math.Abs(credited - 20) < 1e-9 && credits == 1 &&
             ex.Journal.Orders.ExchangeState == HostPayoutState.None &&
             ex.Journal.Transactions.Any(t => t.Kind == "exchange_host_paid"),
-            "Manual exchange 1 fisher coin = 10 host money");
-        var second = ex.ExchangeHostMoney(2, true, now);
-        R(second.Ok && second.DailyUsedCents == 4000 && ex.Journal.Coins == 6 && credits == 2,
-            "Second exchange accumulates daily quota");
-        var over = ex.ExchangeHostMoney(2, true, now);
-        R(!over.Ok && over.Error == "今日兑换额度已达上限" && ex.Journal.Coins == 6 && credits == 2,
-            "Exchange rejects amount beyond daily cap");
-        var final = ex.ExchangeHostMoney(1, true, now);
-        R(final.Ok && final.DailyUsedCents == 5000 && ex.Journal.Coins == 5 && credits == 3 &&
-            Math.Abs(credited - 50) < 1e-9, "Exchange accepts exact remaining quota");
+            "Manual exchange 1 fisher coin = 10 host money at Lv.1");
+        var bulk = ex.ExchangeHostMoney(48, true, now);
+        R(bulk.Ok && bulk.DailyUsedCoins == 50 && ex.Journal.Coins == 50 && credits == 2 &&
+            Math.Abs(credited - 500) < 1e-9, "Exchange can fill exact 50 coin daily cap");
         var exhausted = ex.ExchangeHostMoney(1, true, now);
-        R(!exhausted.Ok && exhausted.Error == "今日兑换额度已达上限" && ex.Journal.Coins == 5 && credits == 3,
-            "Daily cap blocks further exchange");
+        R(!exhausted.Ok && exhausted.Error == "今日兑换额度已达上限" && ex.Journal.Coins == 50 && credits == 2,
+            "Daily fish-coin cap blocks further exchange");
         var nextDay = now.AddDays(1);
         var next = ex.ExchangeHostMoney(1, true, nextDay);
-        R(next.Ok && next.DailyUsedCents == 1000 && ex.Journal.Coins == 4 && credits == 4,
-            "Exchange daily quota resets on next natural day");
+        R(next.Ok && next.DailyUsedCoins == 1 && ex.Journal.Coins == 49 && credits == 3,
+            "Exchange daily fish-coin quota resets on next natural day");
 
         // Insufficient fisher coins.
         Fresh(root, "orders-exchange-poor", out folder);
@@ -468,18 +469,18 @@ internal static class OrdersTests
         R(!insufficient.Ok && insufficient.Error == "渔币不足" && poor.Journal.Coins == 1 && poorPaid == 0,
             "Exchange requires enough fisher coins");
 
-        // Max level/rebirth cap: 50 x 2 x 3.5 = 350 host money = 35 fisher coins.
+        // Max level/rebirth: cap 350 fisher coins/day, rate 70 pet coins per coin -> 24500 pet coins/day.
         Fresh(root, "orders-exchange-high", out folder);
-        ModStorage.Update(j => { j.Coins = 40; return true; });
+        ModStorage.Update(j => { j.Coins = 400; return true; });
         double highPaid = 0;
         var high = new SettlementService(() => content, () => false, () => key, () => 10, amount => highPaid += amount,
             () => new HostProgress(1000, 10));
         high.RefreshOrders(now);
-        var highResult = high.ExchangeHostMoney(35, true, now);
-        R(highResult.Ok && highResult.HostMoneyCents == 35000 && highResult.DailyCapCents == 35000 &&
-            high.Journal.Coins == 5 && Math.Abs(highPaid - 350) < 1e-9,
-            "Max level/rebirth exchange cap is 350 host money");
-        R(!high.ExchangeHostMoney(1, true, now).Ok, "Max level cap still enforced");
+        var highResult = high.ExchangeHostMoney(350, true, now);
+        R(highResult.Ok && highResult.HostMoneyCents == 2450000 && highResult.DailyCapCoins == 350 &&
+            highResult.RateCents == 7000 && high.Journal.Coins == 50 &&
+            Math.Abs(highPaid - 24500) < 1e-6, "Max level/rebirth exchange cap is 350 coins at 70 pet coins/coin");
+        R(!high.ExchangeHostMoney(1, true, now).Ok, "Max level daily coin cap still enforced");
 
         // Save identity mismatch: refund fisher coins and block exchange without host payout.
         Fresh(root, "orders-exchange-mismatch", out folder);
@@ -494,7 +495,7 @@ internal static class OrdersTests
         R(!mismatchResult.Ok &&
             mismatchResult.Error == "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。" &&
             mismatch.Journal.Coins == 10 && mismatchPaid == 0 && mismatch.HostLinkBlocked &&
-            mismatch.Journal.Orders.ExchangedHostCentsToday == 0 &&
+            mismatch.Journal.Orders.ExchangedCoinsToday == 0 &&
             mismatch.Journal.Orders.ExchangeState == HostPayoutState.None &&
             mismatch.Journal.Transactions.Any(t => t.Kind == "exchange_host_refund"),
             "Save mismatch refunds coins and blocks host exchange");
@@ -509,7 +510,7 @@ internal static class OrdersTests
         fail.RefreshOrders(now);
         var failed = fail.ExchangeHostMoney(2, true, now);
         R(!failed.Ok && failed.Error == "宿主存档无法核对，桌宠币兑换已停用，本次渔币已退还。" &&
-            fail.Journal.Coins == 10 && fail.HostLinkBlocked && fail.Journal.Orders.ExchangedHostCentsToday == 0,
+            fail.Journal.Coins == 10 && fail.HostLinkBlocked && fail.Journal.Orders.ExchangedCoinsToday == 0,
             "Host credit failure refunds coins and blocks linkage");
 
         // Stale Requesting state (crash between request and paid): blocked, never auto-pays/deducts.
@@ -529,7 +530,7 @@ internal static class OrdersTests
             state.ExchangeCoins = 2;
             state.ExchangeHostCents = 2000;
             state.ExchangeSaveKey = key;
-            state.ExchangedHostCentsToday = 2000;
+            state.ExchangedCoinsToday = 2;
             return true;
         });
         var recovered = new SettlementService(() => content, () => false, () => key, () => 50,
@@ -541,7 +542,7 @@ internal static class OrdersTests
             requestCalls == 0 && recovered.Journal.Coins == 10,
             "Stale exchange never auto-pays or deducts more coins");
 
-        // Session bridge exposes quota and performs manual exchange with host progress callback.
+        // Session bridge exposes quota/rate and performs manual exchange with host progress callback.
         Fresh(root, "orders-exchange-session", out folder);
         ModStorage.Update(j => { j.Coins = 5; return true; });
         var store = new ContentStore();
@@ -552,13 +553,13 @@ internal static class OrdersTests
         var session = new FishingSession(store, () => pet, new Random(1), () => 0, () => false,
             () => key, () => 20, amount => { sessionPaid += amount; sessionCalls++; },
             () => new HostProgress(1000, 10));
-        R(session.HostExchangeDailyCapCents == 35000 && session.ExchangedHostCentsToday == 0,
-            "Session exposes exchange quota");
+        R(session.HostExchangeDailyCapCoins == 350 && session.ExchangedCoinsToday == 0 &&
+            session.HostExchangeRateCentsPerCoin == 7000, "Session exposes exchange quota and rate");
         var sessionExchange = session.ExchangeHostMoney(2, true);
-        R(sessionExchange.Ok && sessionExchange.HostMoneyCents == 2000 && session.Journal.Coins == 3 &&
-            sessionCalls == 1 && Math.Abs(sessionPaid - 20) < 1e-9 &&
-            session.ExchangedHostCentsToday == 2000, "Session manual exchange callback flow");
-        Console.WriteLine("PASS 0.8.0 manual fisher-coin to host-money one-way exchange, level/rebirth daily cap and refund/block safety");
+        R(sessionExchange.Ok && sessionExchange.HostMoneyCents == 14000 && session.Journal.Coins == 3 &&
+            sessionCalls == 1 && Math.Abs(sessionPaid - 140) < 1e-9 &&
+            session.ExchangedCoinsToday == 2, "Session manual exchange callback flow");
+        Console.WriteLine("PASS 0.8.0 manual fisher-coin to host-money one-way exchange, level/rebirth rate and daily coin cap, refund/block safety");
     }
 
     static void Validation(DirectoryInfo root, ContentSnapshot content)

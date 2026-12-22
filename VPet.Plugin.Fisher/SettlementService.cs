@@ -39,10 +39,15 @@ internal sealed class SettlementService
         try { return hostProgress?.Invoke() ?? HostProgress.Default; }
         catch { return HostProgress.Default; }
     }
-    public long HostExchangeDailyCapCents()
+    public long HostExchangeDailyCapCoins()
     {
         var progress = CurrentHostProgress();
-        return OrderEngine.HostExchangeDailyCapCents(progress.Level, progress.LevelMax);
+        return OrderEngine.HostExchangeDailyCapCoins(progress.Level, progress.LevelMax);
+    }
+    public long HostExchangeRateCentsPerCoin()
+    {
+        var progress = CurrentHostProgress();
+        return OrderEngine.HostExchangeHostCentsPerCoin(progress.Level, progress.LevelMax);
     }
 
     public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null,
@@ -621,26 +626,27 @@ internal sealed class SettlementService
         RefreshOrders(stamp);
         var currentState = Journal?.Orders ?? new OrderState();
         HostProgress progress = CurrentHostProgress();
-        long capCents = OrderEngine.HostExchangeDailyCapCents(progress.Level, progress.LevelMax);
+        long capCoins = OrderEngine.HostExchangeDailyCapCoins(progress.Level, progress.LevelMax);
+        long rateCents = OrderEngine.HostExchangeHostCentsPerCoin(progress.Level, progress.LevelMax);
         if (HostLinkBlocked)
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, currentState.ExchangedHostCentsToday), capCents);
+                Math.Max(0, currentState.ExchangedCoinsToday), capCoins, rateCents);
         if (!HostAdapterAvailable)
         {
             MarkHostBlocked();
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         }
-        if (coins > long.MaxValue / OrderEngine.HostExchangeHostCentsPerCoin)
+        if (rateCents <= 0 || coins > long.MaxValue / rateCents)
             return new HostExchangeResult(false, "请输入大于 0 的整数渔币数量");
-        long requestedHostCents = coins * OrderEngine.HostExchangeHostCentsPerCoin;
+        long requestedHostCents = coins * rateCents;
         string key = "";
         try { key = hostSaveKey?.Invoke() ?? ""; } catch { key = ""; }
         if (string.IsNullOrWhiteSpace(key))
         {
             MarkHostBlocked();
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         }
         string error = "";
         bool begun = Change(j =>
@@ -648,13 +654,13 @@ internal sealed class SettlementService
             var state = j.Orders;
             if (state.HostLinkBlocked || state.ExchangeState != HostPayoutState.None)
                 throw new TradeRejectedException(blockedText);
-            long used = Math.Max(0, state.ExchangedHostCentsToday);
-            long remaining = Math.Max(0, capCents - used);
-            if (requestedHostCents > remaining)
+            long used = Math.Max(0, state.ExchangedCoinsToday);
+            long remaining = Math.Max(0, capCoins - used);
+            if (coins > remaining)
                 throw new TradeRejectedException("今日兑换额度已达上限");
             if (j.Coins < coins) throw new TradeRejectedException("渔币不足");
             j.Coins -= coins;
-            state.ExchangedHostCentsToday = used + requestedHostCents;
+            state.ExchangedCoinsToday = used + coins;
             state.ExchangeState = HostPayoutState.Pending;
             state.ExchangeRequestId = Guid.NewGuid();
             state.ExchangeCoins = coins;
@@ -665,7 +671,7 @@ internal sealed class SettlementService
         }, false, code => error = code);
         if (!begun)
             return new HostExchangeResult(false, error.Length > 0 ? error : "保存失败", 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
 
         string keyNow = "";
         try { keyNow = hostSaveKey?.Invoke() ?? ""; } catch { keyNow = ""; }
@@ -673,9 +679,9 @@ internal sealed class SettlementService
         try { before = hostMoney(); } catch { before = double.NaN; }
         if (keyNow != key || !double.IsFinite(before))
         {
-            FailHostExchange(coins, requestedHostCents);
+            FailHostExchange(coins);
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         }
         string requestError = "";
         bool requesting = Change(j =>
@@ -689,9 +695,9 @@ internal sealed class SettlementService
         }, false, code => requestError = code);
         if (!requesting)
         {
-            FailHostExchange(coins, requestedHostCents);
+            FailHostExchange(coins);
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         }
         bool credited;
         try
@@ -702,9 +708,9 @@ internal sealed class SettlementService
         catch { credited = false; }
         if (!credited)
         {
-            FailHostExchange(coins, requestedHostCents);
+            FailHostExchange(coins);
             return new HostExchangeResult(false, blockedText, 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         }
         bool completed = Change(j =>
         {
@@ -719,9 +725,9 @@ internal sealed class SettlementService
         }, false);
         if (!completed)
             return new HostExchangeResult(false, "保存失败", 0, 0,
-                Math.Max(0, Journal?.Orders?.ExchangedHostCentsToday ?? 0), capCents);
+                Math.Max(0, Journal?.Orders?.ExchangedCoinsToday ?? 0), capCoins, rateCents);
         return new HostExchangeResult(true, "", coins, requestedHostCents,
-            Math.Max(0, Journal.Orders.ExchangedHostCentsToday), capCents);
+            Math.Max(0, Journal.Orders.ExchangedCoinsToday), capCoins, rateCents);
     }
 
     void MarkHostBlocked()
@@ -730,14 +736,14 @@ internal sealed class SettlementService
         Change(j => { j.Orders.HostLinkBlocked = true; return true; }, false);
     }
 
-    void FailHostExchange(long coins, long hostCents)
+    void FailHostExchange(long coins)
     {
         if (ReadOnly) return;
         Change(j =>
         {
             var state = j.Orders;
             j.Coins = j.Coins > long.MaxValue - coins ? long.MaxValue : j.Coins + coins;
-            state.ExchangedHostCentsToday = Math.Max(0, state.ExchangedHostCentsToday - hostCents);
+            state.ExchangedCoinsToday = Math.Max(0, state.ExchangedCoinsToday - coins);
             state.ExchangeState = HostPayoutState.None;
             state.ExchangeRequestId = Guid.Empty;
             state.ExchangeCoins = 0;

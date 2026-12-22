@@ -60,8 +60,9 @@ internal sealed class FishingSession
     public bool RecoveryAvailable => settlement.RecoveryAvailable;
     public OrderState Orders => Journal.Orders;
     public bool HostLinkBlocked => settlement.HostLinkBlocked;
-    public long HostExchangeDailyCapCents => settlement.HostExchangeDailyCapCents();
-    public long ExchangedHostCentsToday => Math.Max(0, Journal.Orders?.ExchangedHostCentsToday ?? 0);
+    public long HostExchangeDailyCapCoins => settlement.HostExchangeDailyCapCoins();
+    public long ExchangedCoinsToday => Math.Max(0, Journal.Orders?.ExchangedCoinsToday ?? 0);
+    public long HostExchangeRateCentsPerCoin => settlement.HostExchangeRateCentsPerCoin();
     public bool OrdersClockRollback => !string.IsNullOrEmpty(Orders?.Day) &&
         string.CompareOrdinal(OrderEngine.Today(DateTime.Now), Orders.Day) < 0;
     public bool Full => settlement.Full;
