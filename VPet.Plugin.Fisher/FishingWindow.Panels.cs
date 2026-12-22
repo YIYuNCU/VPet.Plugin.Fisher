@@ -249,7 +249,7 @@ public partial class FishingWindow
             var p = new FishingModeConfig(mode,settings.CustomWaitMin,settings.CustomWaitMax,settings.CustomUnhookBase).Normalized().Profile;
             var option = new StackPanel();
             option.Children.Add(Label($"{Tr(ModeNames[(int)mode]+"模式")}    {p.WaitMin}–{p.WaitMax}s",16,true));
-            option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase}",Tr("试探上限")+" "+(p.MaxNibbles==int.MaxValue ? Tr("不限") : p.MaxNibbles.ToString()),
+            option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase}",Tr("力度速度")+$" ×{p.BarSpeed:0.00}",Tr("试探上限")+" "+(p.MaxNibbles==int.MaxValue ? Tr("不限") : p.MaxNibbles.ToString()),
                 Tr(p.AllowsAutoFishing ? "允许自动钓鱼" : "禁止自动钓鱼"),p.CoinMultiplier>1 ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:F2} / ×{p.XpMultiplier:F2}" : ""),12));
             var button = ButtonFor(option,()=>
             {

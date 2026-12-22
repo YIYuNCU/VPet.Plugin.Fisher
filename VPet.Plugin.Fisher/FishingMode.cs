@@ -48,7 +48,8 @@ internal readonly record struct FishingModeProfile(
     double ShallowPenalty,
     decimal CoinMultiplier,
     double XpMultiplier,
-    bool AllowsAutoFishing)
+    bool AllowsAutoFishing,
+    double BarSpeed)
 {
     public static FishingModeProfile For(FishingMode mode) => For(new FishingModeConfig(mode));
 
@@ -64,7 +65,7 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: 1, DirectBiteChance: 0.40, NibbleLambda: 0,
                 ShallowPenalty: 0,
                 CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-                AllowsAutoFishing: true),
+                AllowsAutoFishing: true, BarSpeed: 0.90),
             FishingMode.Easy => new(
                 FishingMode.Easy,
                 WaitMin: 6, WaitMax: 18,
@@ -72,7 +73,7 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: 5, DirectBiteChance: 0.25, NibbleLambda: 0.11,
                 ShallowPenalty: 10,
                 CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-                AllowsAutoFishing: true),
+                AllowsAutoFishing: true, BarSpeed: 1.00),
             FishingMode.Hard => new(
                 FishingMode.Hard,
                 WaitMin: 10, WaitMax: 30,
@@ -80,7 +81,7 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: 10, DirectBiteChance: 0.18, NibbleLambda: 0.13,
                 ShallowPenalty: 18,
                 CoinMultiplier: 1.10m, XpMultiplier: 1.15,
-                AllowsAutoFishing: false),
+                AllowsAutoFishing: false, BarSpeed: 1.12),
             FishingMode.Nightmare => new(
                 FishingMode.Nightmare,
                 WaitMin: 20, WaitMax: 60,
@@ -88,7 +89,7 @@ internal readonly record struct FishingModeProfile(
                 MaxNibbles: int.MaxValue, DirectBiteChance: 0.08, NibbleLambda: 0.20,
                 ShallowPenalty: 40,
                 CoinMultiplier: 1.25m, XpMultiplier: 1.30,
-                AllowsAutoFishing: false),
+                AllowsAutoFishing: false, BarSpeed: 1.35),
             FishingMode.Custom => BuildCustom(cfg),
             _ => For(FishingMode.Story)
         };
@@ -106,7 +107,7 @@ internal readonly record struct FishingModeProfile(
             MaxNibbles: int.MaxValue, DirectBiteChance: 0.22, NibbleLambda: 0.12,
             ShallowPenalty: shallow,
             CoinMultiplier: 1.00m, XpMultiplier: 1.00,
-            AllowsAutoFishing: false);
+            AllowsAutoFishing: false, BarSpeed: 0.90 + 0.0125 * u);
     }
 }
 

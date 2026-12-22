@@ -10,6 +10,8 @@ internal static class ModeTests
         if (!condition) throw new Exception(message);
     }
 
+    static bool Near(double a, double b) => Math.Abs(a - b) < 1e-9;
+
     public static void Run(ContentSnapshot content)
     {
         var lake = new Waters("lake", ContentSnapshot.Bread, 0, false, false) { Hour = 12 };
@@ -30,13 +32,13 @@ internal static class ModeTests
         var customCfg = new FishingModeConfig(FishingMode.Custom, 35, 12, 99).Normalized();
         var customP = customCfg.Profile;
 
-        R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing, "Story profile");
-        R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing, "Easy profile");
-        R(hardP.WaitMin == 10 && hardP.WaitMax == 30 && hardP.UnhookBase == 16 && hardP.MaxNibbles == 10 && !hardP.AllowsAutoFishing, "Hard profile");
-        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 40 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing, "Nightmare profile");
+        R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing && storyP.BarSpeed == 0.90, "Story profile");
+        R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing && easyP.BarSpeed == 1.00, "Easy profile");
+        R(hardP.WaitMin == 10 && hardP.WaitMax == 30 && hardP.UnhookBase == 16 && hardP.MaxNibbles == 10 && !hardP.AllowsAutoFishing && hardP.BarSpeed == 1.12, "Hard profile");
+        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 40 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing && nightP.BarSpeed == 1.35, "Nightmare profile");
         R(nightP.RecoverRate == 3 && nightP.ShallowPenalty == 40 && nightP.DirectBiteChance == 0.08 && nightP.NibbleLambda == 0.20, "Nightmare 0.7.3 baseline");
         R(hardP.CoinMultiplier == 1.10m && hardP.XpMultiplier == 1.15 && nightP.CoinMultiplier == 1.25m && nightP.XpMultiplier == 1.30, "Difficulty reward multipliers");
-        R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && !customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0, "Custom normalization");
+        R(customCfg.CustomWaitMin == 12 && customCfg.CustomWaitMax == 35 && customCfg.CustomUnhookBase == 40 && !customP.AllowsAutoFishing && customP.CoinMultiplier == 1m && customP.XpMultiplier == 1.0 && Near(customP.BarSpeed, 1.40), "Custom normalization");
 
         // 2. Decoupled nibbles & per-mode wait/nibble bounds.
         var mandarinPool = BaitResolver.Filter([mandarin], bread, lake);
@@ -135,6 +137,15 @@ internal static class ModeTests
             return round;
         }
 
+        var tensionStory = StartFight(FishingMode.Story, seaRod, 0.15);
+        var tensionHard = StartFight(FishingMode.Hard, seaRod, 0.15);
+        var tensionNight = StartFight(FishingMode.Nightmare, seaRod, 0.15);
+        tensionStory.Tick(0.1, true);
+        tensionHard.Tick(0.1, true);
+        tensionNight.Tick(0.1, true);
+        R(tensionStory.Tension < tensionHard.Tension && tensionHard.Tension < tensionNight.Tension,
+            $"Bar speed scales tension rate: {tensionStory.Tension:F2}/{tensionHard.Tension:F2}/{tensionNight.Tension:F2}");
+
         var storyShallow = StartFight(FishingMode.Story, bamboo, 0.85);
         R(storyShallow.Hook == HookQuality.Shallow && storyShallow.UnhookProgress == 0, "Story shallow hook keeps 0 unhook");
         storyShallow.Tick(0.4, false);
@@ -202,6 +213,6 @@ internal static class ModeTests
             $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
 
         VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
-        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, reward multipliers and auto-mode gating");
+        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, reward multipliers and auto-mode gating");
     }
 }

@@ -320,7 +320,7 @@ public partial class FishingWindow : Window
     double castPower;
     void TryCast(bool force)
     {
-        if (!force) castPower = Math.Clamp(Now-castStart,0,1);
+        if (!force) castPower = Math.Clamp((Now-castStart) * session.ModeConfig.Profile.BarSpeed,0,1);
         var water = Waters.At(Data,SiteId,settings.Bait,DateTime.Now);
         var pool = BaitResolver.Resolve(Data,water);
         var original = confirmation;
@@ -349,7 +349,7 @@ public partial class FishingWindow : Window
     void DrawScene()
     {
         var now = Now;
-        double power = held && round.State == Phase.Ready ? Math.Clamp(now-castStart,0,1) : 0;
+        double power = held && round.State == Phase.Ready ? Math.Clamp((now-castStart)*session.ModeConfig.Profile.BarSpeed,0,1) : 0;
         if (held && round.State == Phase.Ready)
         {
             ChargeFill.Width = 210*power;

@@ -189,7 +189,7 @@ internal sealed class FishingRound
                 var behavior = Target.Behavior == FishBehavior.King ? FishBehaviorMath.KingPhase(bossPhase) : Target.Behavior;
                 pull = basePull * (1 + Target.Amplitude * FishBehaviorMath.Wave(behavior, u));
             }
-            Tension = Math.Clamp(Tension + dt * ((held ? 26 : -32) + pull), 0, 100);
+            Tension = Math.Clamp(Tension + dt * ModeProfile.BarSpeed * ((held ? 26 : -32) + pull), 0, 100);
             slack = Tension < 10 ? slack + dt : 0;
             overload = Tension >= 100 ? overload + dt : 0;
             if (slack >= 1.5) State = Phase.Escaped;

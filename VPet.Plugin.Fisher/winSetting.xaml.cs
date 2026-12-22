@@ -110,7 +110,7 @@ namespace VPet.Plugin.Fisher
             string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
                 ? $" · {"渔币".Translate()} ×{profile.CoinMultiplier:0.##} · {"经验".Translate()} ×{profile.XpMultiplier:0.##}"
                 : "";
-            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}";
+            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"力度速度".Translate()} ×{profile.BarSpeed:0.00} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}";
         }
 
         void SaveSettings()
