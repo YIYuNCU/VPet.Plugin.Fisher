@@ -14,7 +14,8 @@ public partial class FishingWindow
     void Diary(bool refresh)
     {
         BeginPanel("Diary",Tr("远游渔记"),740,refresh);
-        Body.Children.Add(Label(Join(Tr(StoryCatalog.VolumeTitle),Tr("章节进度")+" "+DiaryCount.Text),17,true));
+        int level = JournalRules.Level(Journal.Experience);
+        Body.Children.Add(Label(Join(Tr(StoryCatalog.VolumeTitle),$"{Tr("等级")} {level}",Tr("章节进度")+" "+DiaryCount.Text),17,true));
         foreach (var chapter in StoryCatalog.Chapters)
         {
             if (!StoryEngine.ChapterUnlocked(Journal,chapter,Data))

@@ -111,6 +111,7 @@ class Program
         Click(window.DiaryButton);
         var labels=Body<TextBlock>().Select(t=>t.Text).ToList();
         Assert(labels.Count(t=>t=="未获得")==13 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
+        Assert(labels.Any(t=>t.Contains("等级 "+JournalRules.Level(session.Journal.Experience))&&t.Contains("章节进度")),"Diary level");
         Assert(!labels.Any(t=>t.Contains(StoryCatalog.Chapters[1].Title)),"Spoiler");
         await Shot("story-diary");
         int seenCount=session.Journal.Story?.SeenEvents.Count??0;
@@ -375,6 +376,7 @@ class Program
         Open();
         SkipStory();
         Assert(store.Current.Fish.Length==31,"External pack");
+        Assert(window.LevelCount.Text==JournalRules.Level(session.Journal.Experience).ToString(),"Main page level");
         Click(window.ShopButton);
         Assert(Body<TextBlock>().Any(t=>t.Text=="渔币兑换桌宠币") &&
             Body<TextBlock>().Any(t=>t.Text.StartsWith("当前兑换倍率：1 渔币 = ")) &&

@@ -502,6 +502,7 @@ public partial class FishingWindow : Window
         var ordersToday = Journal.Orders?.Day == OrderEngine.Today(now) ? Journal.Orders.Orders : null;
         OrderCount.Text = $"{ordersToday?.Count(o => o.Submitted) ?? 0}/{OrderEngine.DailyCount}";
         ShopCount.Text = Journal.Coins.ToString();
+        LevelCount.Text = JournalRules.Level(Journal.Experience).ToString();
         var rod = Rod;
         var bait = Bait;
         bool infiniteBait = bait?.Infinite == true;

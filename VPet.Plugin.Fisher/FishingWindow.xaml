@@ -41,6 +41,13 @@
        <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ModeName" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="ModeMeta" FontSize="12" Opacity=".74"/></StackPanel>
       </StackPanel>
      </Button>
+     <Border Style="{StaticResource GlassBox}" VerticalAlignment="Center" Margin="4,0" Padding="12,0" Height="59">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M16 4l3.6 7.3 8 .9-5.8 5.6 1.4 8L16 22l-7.2 3.8 1.4-8L4.4 12.2l8-.9Z"/></Viewbox>
+       <TextBlock Text="{ll:Str 等级}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="LevelCount" Style="{StaticResource Number}"/>
+      </StackPanel>
+     </Border>
      <Button x:Name="AutoButton" Tag="Auto" Click="OpenPanel" Style="{StaticResource GlassButton}">
       <StackPanel Orientation="Horizontal">
        <Viewbox Width="20" Height="22" Margin="0,0,7,0"><Path Style="{StaticResource Icon}" Data="M12 6v6l4 2M3 12a9 9 0 1 0 9-9H5m3-3L5 3l3 3"/></Viewbox>
