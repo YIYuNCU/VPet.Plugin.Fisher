@@ -127,6 +127,18 @@ internal static class StoryEngine
     public const string BareHookOrdinaryCollectible = "collectible:barehook_ordinary";
     public const string BareHookBossCollectible = "collectible:barehook_boss";
 
+    public static bool SiteModesUnlocked(Journal journal, string siteId, bool chapterFixture = false)
+    {
+        if (chapterFixture) return true;
+        if (string.IsNullOrWhiteSpace(siteId)) return false;
+        foreach (var chapter in StoryCatalog.Chapters)
+        {
+            if (chapter == null || !string.Equals(chapter.SiteId, siteId, StringComparison.Ordinal)) continue;
+            if (!ChapterCompleted(journal, chapter.Id)) return false;
+        }
+        return true;
+    }
+
     public static bool AutoFishingUnlocked(Journal journal) =>
         StoryCatalog.Chapters.Length > 0 &&
         StoryCatalog.Chapters.All(chapter => ChapterCompleted(journal, chapter.Id));

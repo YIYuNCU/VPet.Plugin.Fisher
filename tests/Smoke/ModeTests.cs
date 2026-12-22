@@ -225,6 +225,61 @@ internal static class ModeTests
         lockedSession.Start(ContentSnapshot.Bread, 15, false);
         R(!lockedSession.Running, "Locked auto fishing refuses start");
 
+        // Site-scoped mode unlocks: each site keeps Story until all chapters for that site are complete.
+        var blankGate = new Journal();
+        R(!StoryEngine.SiteModesUnlocked(blankGate, "lake", false) &&
+          !StoryEngine.SiteModesUnlocked(blankGate, "creek", false) &&
+          !StoryEngine.SiteModesUnlocked(blankGate, "coast", false) &&
+          StoryEngine.SiteModesUnlocked(blankGate, "extension.pond:pond", false),
+          "Site mode gates start locked; sites without story remain open");
+        var storyGate = new Journal { Story = new StoryState() };
+        storyGate.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+        R(StoryEngine.SiteModesUnlocked(storyGate, "lake", false) &&
+          !StoryEngine.SiteModesUnlocked(storyGate, "creek", false) &&
+          !StoryEngine.SiteModesUnlocked(storyGate, "coast", false),
+          "Chapter 1 unlocks lake modes only");
+        storyGate.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+        R(StoryEngine.SiteModesUnlocked(storyGate, "lake", false) &&
+          StoryEngine.SiteModesUnlocked(storyGate, "creek", false) &&
+          !StoryEngine.SiteModesUnlocked(storyGate, "coast", false),
+          "Chapter 2 unlocks creek modes only");
+        storyGate.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+        R(StoryEngine.SiteModesUnlocked(storyGate, "coast", false), "Chapter 3 unlocks coast modes");
+
+        var gateRoot = testRoot.CreateSubdirectory("mode_gate");
+        VPet_Simulator.Windows.Interface.ExtensionValue.Current = gateRoot;
+        ModStorage.Save(new Journal
+        {
+            Experience = 410,
+            Rods = [new(ContentSnapshot.Bamboo, 100)],
+            AutoDeviceDurability = 100,
+            BaitUses = new() { [ContentSnapshot.Bread] = 100 }
+        });
+        var gateStore = new ContentStore();
+        var gateSession = new FishingSession(gateStore, () => pet, new Random(11), () => clock, () => false);
+        gateSession.ConfigureMode(new FishingModeConfig(FishingMode.Nightmare));
+        R(!gateSession.SiteModesUnlocked && gateSession.Mode == FishingMode.Story &&
+          gateSession.ModeConfig.Profile.Mode == FishingMode.Story,
+          "Locked lake falls back to Story before chapter 1");
+        ModStorage.Update(j =>
+        {
+            j.Story ??= new StoryState();
+            j.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+            return true;
+        });
+        var gateAfterLake = new FishingSession(gateStore, () => pet, new Random(11), () => clock, () => false);
+        gateAfterLake.ConfigureMode(new FishingModeConfig(FishingMode.Nightmare));
+        R(gateAfterLake.SiteModesUnlocked && gateAfterLake.Mode == FishingMode.Nightmare &&
+          gateAfterLake.ModeConfig.Profile.Mode == FishingMode.Nightmare,
+          "Completing chapter 1 unlocks lake Nightmare");
+        gateAfterLake.SiteId = "creek";
+        R(!gateAfterLake.SiteModesUnlocked && gateAfterLake.Mode == FishingMode.Story &&
+          gateAfterLake.ModeConfig.Profile.Mode == FishingMode.Story,
+          "Creek stays Story-only until its own story completes");
+        gateAfterLake.SiteId = "lake";
+        R(gateAfterLake.Mode == FishingMode.Nightmare, "Lake Nightmare restored when switching back");
+        R(session.SiteModesUnlocked, "Test fixture bypasses site mode gates");
+
         // Switching running auto session from Easy to Custom keeps it, then Hard pauses with ModeDisallowed.
         session.ConfigureMode(new FishingModeConfig(FishingMode.Easy));
         session.Start(ContentSnapshot.Bread, 15, false);
@@ -249,6 +304,6 @@ internal static class ModeTests
             $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
 
         VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
-        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, sprint/release force, reward multipliers and auto-mode gating");
+        Console.WriteLine("PASS 0.7.3 modes, site-scoped mode unlock, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, sprint/release force, reward multipliers and auto-mode gating");
     }
 }

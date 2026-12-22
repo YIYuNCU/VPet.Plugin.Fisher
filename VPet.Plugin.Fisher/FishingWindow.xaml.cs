@@ -486,7 +486,8 @@ public partial class FishingWindow : Window
         var mode = session.ModeConfig.Profile;
         ModeName.Text = Tr(ModeNames[(int)mode.Mode]);
         ModeMeta.Text = $"{mode.WaitMin}–{mode.WaitMax}s";
-        ModeButton.ToolTip = Tr("钓鱼模式")+" · "+Tr(ModeNames[(int)mode.Mode]+"模式");
+        ModeButton.ToolTip = Join(Tr("钓鱼模式")+" · "+Tr(ModeNames[(int)mode.Mode]+"模式"),
+            session.SiteModesUnlocked ? "" : Tr("完成本场景全部剧情后解锁"));
         BagCount.Text = $"{Journal.BagCount}/{Journal.Capacity}";
         var discovered = Journal.Codex.Where(c=>c.Count>0).Select(c=>c.SpeciesId).ToHashSet();
         BookCount.Text = $"{Data.Fish.Count(f => discovered.Contains(f.SaveId))}/{Data.Fish.Length}";

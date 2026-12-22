@@ -29,9 +29,15 @@ internal sealed class FishingSession
     bool tired, notify;
     string bait = ContentSnapshot.Bread;
     string rod = ContentSnapshot.Bamboo;
+    string siteId = ContentSnapshot.Sites[0];
+    FishingModeConfig configuredMode = FishingModeConfig.Default;
     public FishingRound Manual { get; private set; } = new();
-    public FishingModeConfig ModeConfig { get; private set; } = FishingModeConfig.Default;
+    public FishingModeConfig ModeConfig => configuredMode.Mode == FishingMode.Story || SiteModesUnlocked
+        ? configuredMode
+        : configuredMode with { Mode = FishingMode.Story };
     public FishingMode Mode => ModeConfig.Mode;
+    public bool SiteModesUnlockedAt(string siteId) => fixture() || StoryEngine.SiteModesUnlocked(settlement.Journal, siteId);
+    public bool SiteModesUnlocked => SiteModesUnlockedAt(SiteId);
     public bool ModeAllowsAutoFishing => ModeConfig.Profile.AllowsAutoFishing;
     public bool AutoFishingUnlocked => fixture() || StoryEngine.AutoFishingUnlocked(settlement.Journal);
     public bool AllowsAutoFishing => ModeAllowsAutoFishing && AutoFishingUnlocked;
@@ -51,7 +57,18 @@ internal sealed class FishingSession
     bool manualLost;
     public bool Running { get; private set; }
     public PauseReason Pause { get; private set; }
-    public string SiteId { get; set; } = ContentSnapshot.Sites[0];
+    public string SiteId
+    {
+        get => siteId;
+        set
+        {
+            value ??= "";
+            if (siteId == value) return;
+            siteId = value;
+            if (Running && !AllowsAutoFishing)
+                Suspend(ModeAllowsAutoFishing ? PauseReason.AutoLocked : PauseReason.ModeDisallowed);
+        }
+    }
     public int Attempts { get; private set; }
     public int Caught { get; private set; }
     public int Rare { get; private set; }
@@ -158,8 +175,8 @@ internal sealed class FishingSession
     public void ConfigureMode(FishingModeConfig config)
     {
         var normalized = config.Normalized();
-        if (normalized == ModeConfig) return;
-        ModeConfig = normalized;
+        if (normalized == configuredMode) return;
+        configuredMode = normalized;
         if (Running && !AllowsAutoFishing)
             Suspend(ModeAllowsAutoFishing ? PauseReason.AutoLocked : PauseReason.ModeDisallowed);
         Changed?.Invoke();

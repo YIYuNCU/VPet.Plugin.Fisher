@@ -188,6 +188,8 @@ public partial class FishingWindow
             foreach (var site in Data.SiteDefs)
             {
                 string info = reasons[Data.SiteIndex(site.Id)];
+                if (session.SiteUnlocked(site.Id) && !session.SiteModesUnlockedAt(site.Id))
+                    info = Join(info, Tr("完成本场景全部剧情后解锁"));
                 if (settings.Rod == ContentSnapshot.Bamboo && site.Id != "lake" &&
                     session.RodSelectable(ContentSnapshot.Bamboo))
                     info = Join(info, Tr("需换竿"));
@@ -278,9 +280,12 @@ public partial class FishingWindow
     void Modes()
     {
         BeginPanel("Mode",Tr("钓鱼模式"),550);
-        var custom = new StackPanel { Visibility = ShowIf(settings.FishingMode == FishingMode.Custom) };
+        bool modesUnlocked = session.SiteModesUnlocked;
+        var custom = new StackPanel { Visibility = ShowIf(session.Mode == FishingMode.Custom) };
+        if (!modesUnlocked) Body.Children.Add(Label(Tr("完成本场景全部剧情后解锁"),12));
         foreach (var mode in Enum.GetValues<FishingMode>())
         {
+            bool unlocked = mode == FishingMode.Story || modesUnlocked;
             var p = new FishingModeConfig(mode,settings.CustomWaitMin,settings.CustomWaitMax,settings.CustomUnhookBase,
                 settings.Weather).Normalized().Profile;
             var option = new StackPanel();
@@ -297,6 +302,7 @@ public partial class FishingWindow
                 ? Tr(session.AutoFishingUnlocked ? "可自动" : "允许自动钓鱼（完成三章剧情后解锁）")
                 : Tr("禁止自动钓鱼");
             option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase:0}", auto, gain, tag),12));
+            if (!unlocked) option.Children.Add(Label(Tr("完成本场景全部剧情后解锁"),12));
             var button = ButtonFor(option,()=>
             {
                 if (mode == FishingMode.Custom)
@@ -310,7 +316,8 @@ public partial class FishingWindow
                 HidePanel();
                 settings.FishingMode = mode;
                 NotifySettingsChanged();
-            },settings.FishingMode==mode);
+            },session.Mode==mode);
+            button.IsEnabled = unlocked;
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Body.Children.Add(button);
         }

@@ -125,7 +125,8 @@ namespace VPet.Plugin.Fisher
         void UpdateModeControls()
         {
             var cfg = plugin.Set.ModeConfig();
-            var profile = cfg.Profile;
+            bool modeLocked = cfg.Mode != FishingMode.Story && plugin.Session != null && !plugin.Session.SiteModesUnlocked;
+            var profile = modeLocked ? FishingModeProfile.For(FishingMode.Story) : cfg.Profile;
             CustomModePanel.Visibility = cfg.Mode == FishingMode.Custom ? Visibility.Visible : Visibility.Collapsed;
             LbCustomWaitMin.Text = cfg.CustomWaitMin + "s";
             LbCustomWaitMax.Text = cfg.CustomWaitMax + "s";
@@ -145,6 +146,8 @@ namespace VPet.Plugin.Fisher
                 _ => ""
             };
             ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {autoText}{bonus}{tag}";
+            if (modeLocked)
+                ModeSummary.Text += " · " + "完成本场景全部剧情后解锁".Translate();
         }
 
         void SaveSettings()
