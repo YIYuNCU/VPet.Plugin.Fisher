@@ -1,13 +1,14 @@
 # Fisher 开发记录
 
-## 0.8.0 · 每日订单与委托（2026-12-22，本地实现并通过自动化验证，未部署/未打标签/未推送）
+## 0.8.0 · 每日订单与委托（2026-12-22，本地实现、自动化验证并部署 Steam VPet，未打标签/未推送）
 
 - 版本与存档：工程版本 `0.8.0`、清单 `ver#800`、DLL `0.8.0.0`；存档由 `Version=2, Revision=3` 递增为 `Revision=4`，升级前写独立 `journal.rev3.backup.json` 并保留 `v1` / `v2r1` / `v2r2` 原备份；Rev3→Rev4 迁移逐条保留 `Legacy/Manual/Automatic/Custom` 四类 `Origin` 与既有字段；设置页新增「从 0.7.4 备份恢复」。
 - 每日订单与委托：每个自然日生成 3 单，订单 0 固定为湖畔面包屑可钓普通鱼（免费饵可完成）；其余按当前可达钓场与进度生成指定鱼种/钓场/品质三类委托；不强制鱼王/闪光；仅 `Manual` / `Automatic` 鱼可提交，`Legacy` / `Custom` 排除；提交移除鱼篓鱼但保留图鉴历史；奖励含渔币、经验、饵料次数与 6 枚集章（初章委托、湖畔/溪谷/海岸熟客、一日三单、委托达人）；提交前选鱼默认排除保护鱼并提示保护鱼二次确认；自然日刷新、订单 ID 单调不复用、时钟回拨保持当前委托。
 - 可选本体金钱联动（默认关闭，实验）：仅当日手动合格渔获每条约 0.10 宿主金钱、单笔封顶 1.00；提交时先持久化 `Pending` 与宿主档键，核对后 `Requesting → Paid`，写流水防重复领款；存档不一致、宿主不可读、加钱异常或中途退出遗留 `Requesting` 时整项熔断为 `Blocked` 且不自动二次付款，只保留内置奖励。
 - 文案全部交给 `文案设计` 的 `文案设计`（文案）：四语 54 条新增 key、清档/简介更新均来自 [docs/0.8.0/COPY_HE.json](docs/0.8.0/COPY_HE.json)，四语 `.lps` 各 **640 键**对齐、0 重复/0 缺失；`info.lps` 简介四语同步。
 - 外部委托包仅预留兼容次版本 `API 1.2`（未实现 schema/加载器，当前最高内容包仍为 API 1.1）。
-- 验证：Release Rebuild 0/0；Smoke 全项 PASS（含 0.8.0 订单生成/免费饵保底/进度站点/刷新与防回拨/接取提交/Origin/集章/本体联动/Rev3 迁移恢复/校验）；`docs/0.3.2/check.py` PASS；四语 640 键对齐；`Simulation`/`Scan`/`Check` 编译 0/0；Simulation 重跑与 `docs/0.7.4/SIMULATION.md` 零漂移；`tools/package.py` 生成 119 文件包，1/1 DLL 扫描通过，SHA-256 `62289e0ad0f3f9c5d9419fd6e2767c5e4fb228307a95460e157612558b7b1e8f`。未运行真实 WPF 窗口回归（`Check.exe`）、未做真实宿主/本体联动人工验收、未部署 Steam VPet；详见 [docs/0.8.0/RESULTS.md](docs/0.8.0/RESULTS.md)。
+- 验证：Release Rebuild 0/0；Smoke 全项 PASS（含 0.8.0 订单生成/免费饵保底/进度站点/刷新与防回拨/接取提交/Origin/集章/本体联动/Rev3 迁移恢复/校验）；`docs/0.3.2/check.py` PASS；四语 640 键对齐；`Simulation`/`Scan`/`Check` 编译 0/0；Simulation 重跑与 `docs/0.7.4/SIMULATION.md` 零漂移；`tools/package.py` 生成 119 文件包（80,172,959 字节），1/1 DLL 扫描通过，DLL `0.8.0+81c5180245c970ad1937a51dfc1f6366cb64aed8`，SHA-256 `d8ee4beb85f8977888eac7a97c58ab2525aa24aee5834b703e9b0d5ebc3e6fe6`。
+- 部署（2026-12-22）：备份原 0.7.4 八次修订模组至 `artifacts/backup/Fisher-0.7.4-eighth-300s-steam-mod-before-0.8.0-20261222-175708`（119 文件），清空 Steam VPet `mod/1350_桌宠钓鱼日记` 并从 ZIP 完整解压（119/119 文件 SHA-256 一致，0 差异，`ModData/Fisher` 未手动触碰，插件加载后实际完成 Rev3→Rev4 并生成 `journal.rev3.backup.json`），重启 VPet PID 43404、`Responding=True`。未运行真实 WPF 窗口回归（`Check.exe`）、未做真实宿主/本体联动人工验收；详见 [docs/0.8.0/RESULTS.md](docs/0.8.0/RESULTS.md)。
 
 ## 0.7.4 · 鱼篓扩容、旧档清理与冲刺/卸力强化（2026-12-22，本地实现并部署到 Steam VPet 内部试玩，未打标签、未推送）
 
