@@ -558,7 +558,25 @@ internal static class StoryTests
         R(defense.Story.Collectibles.Contains(StoryCatalog.TitleMessenger) &&
             defense.Story.ClaimedRewards.Contains("reward:vol1.epilogue.complete"),
             "Defensive title grant for completed epilogue");
-        Console.WriteLine("PASS epilogue historical kings, missing king lock, early collection and no map prerequisite");
+        R(defense.Story.CompletedChapters.Contains(StoryCatalog.AfterwordEvent) &&
+            StoryEngine.AfterwordCompleted(defense) &&
+            defense.Story.PendingNotices.Any(n => n.Id == StoryCatalog.AfterwordEvent && n.Kind == "afterword"),
+            "Completed epilogue queues afterword once");
+        int afterPending = defense.Story.PendingNotices.Count;
+        R(!StoryEngine.Evaluate(defense, content, stamp) &&
+            defense.Story.PendingNotices.Count == afterPending,
+            "Afterword repeat Evaluate stable");
+
+        var preFinale = new Journal();
+        preFinale.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+        preFinale.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+        preFinale.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+        StoryEngine.Evaluate(preFinale, content, stamp);
+        R(!preFinale.Story.CompletedChapters.Contains(StoryCatalog.AfterwordEvent) &&
+            !StoryEngine.AfterwordCompleted(preFinale) &&
+            !preFinale.Story.PendingNotices.Any(n => n.Id == StoryCatalog.AfterwordEvent),
+            "Afterword locked before volume 1 finale");
+        Console.WriteLine("PASS epilogue historical kings, missing king lock, early collection, afterword gating and no map prerequisite");
     }
 
     static void DiscoveriesAndPostcards(ContentSnapshot content)

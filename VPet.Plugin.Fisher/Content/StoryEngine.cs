@@ -126,6 +126,9 @@ internal static class StoryEngine
     public static bool EpilogueCompleted(Journal journal) =>
         ChapterCompleted(journal, StoryCatalog.EpilogueEvent);
 
+    public static bool AfterwordCompleted(Journal journal) =>
+        ChapterCompleted(journal, StoryCatalog.AfterwordEvent);
+
     public const string BareHookOrdinaryCollectible = "collectible:barehook_ordinary";
     public const string BareHookBossCollectible = "collectible:barehook_boss";
 
@@ -434,6 +437,12 @@ internal static class StoryEngine
                 changed = true;
                 if (QueuePending(journal, StoryCatalog.TitleMessenger, "title", now)) changed = true;
             }
+        }
+
+        if (EpilogueCompleted(journal) && !ChapterCompleted(journal, StoryCatalog.AfterwordEvent))
+        {
+            if (story.CompletedChapters.Add(StoryCatalog.AfterwordEvent)) changed = true;
+            if (QueuePending(journal, StoryCatalog.AfterwordEvent, "afterword", now)) changed = true;
         }
 
         if (!story.Collectibles.Contains(StoryCatalog.TitleAlongTheWay) &&

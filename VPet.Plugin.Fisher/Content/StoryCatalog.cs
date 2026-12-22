@@ -39,8 +39,10 @@ internal static class StoryCatalog
     public const string VolumeTitle = "远游渔记 · 第一卷：从樱岸到灯塔";
     public const string PrologueEvent = "vol1.prologue";
     public const string EpilogueEvent = "vol1.epilogue";
+    public const string AfterwordEvent = "vol1.afterword";
     public const string PrologueTitle = "旧渡口的失物箱";
     public const string EpilogueTitle = "旧船票的背面";
+    public const string AfterwordTitle = "灯塔之外的风";
 
     public const string Ch1Id = "vol1.ch1";
     public const string Ch2Id = "vol1.ch2";
@@ -67,6 +69,16 @@ internal static class StoryCatalog
         "【旁白】你将春樱湖主、枫焰龙鳟与苍蓝剑皇的三张鱼王拓印并排叠在旧船票背面，迎着灯塔温热的琥珀光举起。",
         "【旁白】微光穿透纸纹，一层层叠印的历任签名悄然浮现——从樱岸渡口、红叶山溪到潮汐海岸，原来每一段风声里，都有人曾替下一程留过墨痕。",
         "【日记结语】「旅程从无终章。合上这一卷，风已翻开下一页崭新的空白。」"
+    ];
+
+    public static readonly string[] AfterwordLines =
+    [
+        "【旁白】灯塔的琥珀光慢慢垂落，你将旧船票连同那张未描完的航线图轻轻夹回《远游渔记》。纸页间还留着樱瓣、枫影与海盐的气息，仿佛整卷风声都替这一程落了款。",
+        "阿澄：「真好呀，旅程从无终章呢。什么时候想再听一听浅水轻拍木栈桥的声音，渡口的风和那只小铜铃，随时都替你留着位子哦。」",
+        "小岚：「别急着把笔收起来——你看航线图边缘那几道虚线，内陆的湿地和孤湖还没人量过水尺呢。下回风向正好时，我先替你把坐标校对好！」",
+        "望叔：「潮会再涨，灯会常亮。远海的群岛还藏在雾后头，不急着一时赶路——先把这一程稳稳收好，等你想扬帆的时候，再来灯塔下领一张新船票。」",
+        "【旁白】海风掠过窗沿，轻轻翻开了合上的日记。在更远的水岸、远海群岛与内陆湿地之间，那些未描完的航线正静静等候——下一卷，等你一起继续画下去。",
+        "【日记附言】「谢谢你陪这本小日记从樱岸一路走到灯塔。如果这一程让你觉得好玩又放松，欢迎去 Steam 给本模组点个赞或留条好评。下一卷，我们风里再见。」"
     ];
 
     public static readonly StoryChapterDef[] Chapters =

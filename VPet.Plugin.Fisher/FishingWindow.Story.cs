@@ -50,6 +50,11 @@ public partial class FishingWindow
             foreach (string line in StoryCatalog.EpilogueLines) Body.Children.Add(Label(Tr(line)));
         }
         else Body.Children.Add(Card(Label(Join(Tr("未解锁"),Tr("暂无记录")))));
+        if (StoryEngine.AfterwordCompleted(Journal))
+        {
+            Body.Children.Add(Label(Join(Tr(StoryCatalog.AfterwordTitle),Tr("已完成")),16,true));
+            foreach (string line in StoryCatalog.AfterwordLines) Body.Children.Add(Label(Tr(line)));
+        }
         var seen = Journal.Story?.SeenEvents ?? new HashSet<string>();
         var replay = new List<(string Id, string Label)>();
         if (seen.Contains(StoryCatalog.PrologueEvent))
@@ -63,6 +68,8 @@ public partial class FishingWindow
         }
         if (seen.Contains(StoryCatalog.EpilogueEvent))
             replay.Add((StoryCatalog.EpilogueEvent, Tr(StoryCatalog.EpilogueTitle)));
+        if (seen.Contains(StoryCatalog.AfterwordEvent))
+            replay.Add((StoryCatalog.AfterwordEvent, Tr(StoryCatalog.AfterwordTitle)));
         foreach (var item in StoryCatalog.Collectibles)
         {
             if (!seen.Contains(item.Id)) continue;
@@ -247,6 +254,12 @@ public partial class FishingWindow
             var titleItem = StoryCatalog.Collectible(StoryCatalog.TitleMessenger);
             if (titleItem != null) rewards.Add(Tr(titleItem.Name));
         }
+        else if (id == StoryCatalog.AfterwordEvent)
+        {
+            title = Tr(StoryCatalog.AfterwordTitle);
+            anim = "afterword";
+            lines.AddRange(StoryCatalog.AfterwordLines.Select(Tr));
+        }
         else if (id.EndsWith(".intro", StringComparison.Ordinal) || id.EndsWith(".complete", StringComparison.Ordinal))
         {
             bool complete = id.EndsWith(".complete", StringComparison.Ordinal);
@@ -290,7 +303,8 @@ public partial class FishingWindow
         {
             "prologue" => ("#F6ECD8","#E3D3B5"), "ch1" => ("#FFE9F0","#CDEFFF"),
             "ch2" => ("#FFF0DD","#F6CFA6"), "ch3" => ("#D7F2FF","#A7D8EF"),
-            "epilogue" => ("#FFF4C9","#E7BD7A"), _ => ("#E9F7FF","#FFF4D9")
+            "epilogue" => ("#FFF4C9","#E7BD7A"), "afterword" => ("#F3ECFF","#FFD9A8"),
+            _ => ("#E9F7FF","#FFF4D9")
         };
         var stage=new Grid { Height=190, ClipToBounds=true };
         var backdrop = new Border { Child=stage, CornerRadius=new CornerRadius(12), Margin=new Thickness(4),

@@ -664,6 +664,11 @@ internal static class EconomyTests
         R(StoryCatalog.PrologueLines.Length == 4 && StoryCatalog.EpilogueLines.Length == 3 &&
             StoryCatalog.PrologueLines.All(l => !string.IsNullOrWhiteSpace(l)) &&
             StoryCatalog.EpilogueLines.All(l => !string.IsNullOrWhiteSpace(l)), "Prologue/epilogue lines");
+        R(StoryCatalog.AfterwordEvent == "vol1.afterword" &&
+            !string.IsNullOrWhiteSpace(StoryCatalog.AfterwordTitle) &&
+            StoryCatalog.AfterwordLines.Length >= 2 &&
+            StoryCatalog.AfterwordLines.All(l => !string.IsNullOrWhiteSpace(l)),
+            "Afterword constants and lines");
         R(StoryCatalog.Chapters.Length == 3 &&
             StoryCatalog.Chapters.Select(c => c.Id).SequenceEqual(["vol1.ch1", "vol1.ch2", "vol1.ch3"]) &&
             StoryCatalog.Chapters.Select(c => c.Title).SequenceEqual(["春樱初遇", "逆流寻枫", "潮汐彼岸"]) &&

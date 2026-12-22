@@ -154,8 +154,17 @@ class Program
         Assert(endgameLabels.Count(t=>t.Contains("已记录"))==3,"Endgame recorded");
         Assert(endgameLabels.Any(t=>t.Contains("远游执笔人")),"Endgame reward title");
         Assert(Body<Image>().Count(i=>i.Source!=null)==3,"Endgame illustrations");
+        Assert(endgameLabels.Any(t=>t.Contains(StoryCatalog.AfterwordTitle)) &&
+            Body<Button>().Any(b=>(b.Content as string)==StoryCatalog.AfterwordTitle),"Afterword diary section and replay");
         window.Scroll.ScrollToEnd();
         await Shot("story-endgame");
+        var afterwordReplay=Body<Button>().First(b=>(b.Content as string)==StoryCatalog.AfterwordTitle);
+        Click(afterwordReplay);
+        Assert(window.PanelTitle.Text==StoryCatalog.AfterwordTitle &&
+            Body<TextBlock>().Any(t=>t.Text==StoryCatalog.AfterwordLines[0]),"Afterword replay");
+        await Shot("story-afterword");
+        Select("跳过对话");
+        Assert(window.PanelTitle.Text=="远游渔记","Back to diary after afterword replay");
         Click(window.ClosePanel);
         Console.WriteLine("PASS story, gallery, diary, book and endgame collection");
     }
@@ -172,6 +181,7 @@ class Program
             ("vol1.ch3.intro","ch3-intro",1),
             ("vol1.ch3.complete","ch3-complete",1),
             ("vol1.epilogue","epilogue",2),
+            ("vol1.afterword","afterword",0),
             ("keepsake:lake_bottle","keepsake-lake",1),
             ("keepsake:creek_diary","keepsake-creek",1),
             ("keepsake:coast_key","keepsake-coast",1)
@@ -191,7 +201,7 @@ class Program
             await Shot("story-gallery-"+item.Shot,1050);
             window.Close();
         }
-        Console.WriteLine("PASS story gallery 11 events / 13 frames");
+        Console.WriteLine("PASS story gallery 12 events / 13 frames");
     }
 
     static async Task Performance()
