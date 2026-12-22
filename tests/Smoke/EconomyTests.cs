@@ -92,7 +92,29 @@ internal static class EconomyTests
         storyFallback.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
         R(JournalRules.SyncUnlocks(storyFallback, false) && storyFallback.UnlockedSites.Contains("coast"),
             "Fallback chapter 2 unlock");
-        Console.WriteLine("PASS price/size, levels, dual unlock gates (fixture and chapter story) and sync");
+        var mapJ = new Journal();
+        R(RodCost.MapFactor(mapJ, content) == 1 && RodCost.Purchase(content.Rods[1], mapJ, content) == 200 &&
+            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 100,
+            "Rod costs chapter 1 map");
+        mapJ.Experience = 410;
+        mapJ.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+        R(RodCost.MapFactor(mapJ, content) == 10 && RodCost.Purchase(content.Rods[1], mapJ, content) == 2000 &&
+            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 1000 &&
+            RodCost.Repair(content.Rods[2], 41, mapJ, content) == 820,
+            "Rod costs chapter 2 map");
+        mapJ.Experience = lv10;
+        mapJ.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+        R(RodCost.MapFactor(mapJ, content) == 20 && RodCost.Purchase(content.Rods[1], mapJ, content) == 4000 &&
+            RodCost.Purchase(content.Rods[4], mapJ, content) == 120000 &&
+            RodCost.Repair(content.Rods[1], 100, mapJ, content) == 2000 &&
+            RodCost.Repair(content.Rods[4], 360, mapJ, content) == 43200,
+            "Rod costs chapter 3 map");
+        R(RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "lake") &&
+            !RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "creek") &&
+            !RodCost.AllowedAtSite(ContentSnapshot.Bamboo, "coast") &&
+            RodCost.AllowedAtSite(ContentSnapshot.WoodRod, "coast"),
+            "Bamboo rod is lake-only");
+        Console.WriteLine("PASS price/size, levels, dual unlock gates (fixture and chapter story), rod map costs and sync");
     }
 
     static void PityRules(ContentSnapshot content)
@@ -303,6 +325,43 @@ internal static class EconomyTests
             "Rod stress bite");
         R(stressSvc.Journal.Rods[0].Durability == 56,
             $"Bamboo should take extra stress wear, durability={stressSvc.Journal.Rods[0].Durability}");
+
+        // Nightmare bare hook: unlimited bait, boss outside conditions, one-time rich rewards.
+        Fresh(root, "barehook-reward", out folder);
+        Seed(folder, new Journal
+        {
+            Rods = [new(ContentSnapshot.SeaRod, 360)],
+            BaitUses = new()
+        });
+        var bareSvc = new SettlementService(() => content, () => false);
+        var bareNormalRound = Guid.NewGuid();
+        var bareNormal = content.Fish.First(f => f.SaveId == "10");
+        R(bareSvc.BeginManualRound(bareNormalRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+            !bareSvc.Journal.BaitUses.ContainsKey(ContentSnapshot.BareHook),
+            "Bare hook cast consumes no bait stock");
+        R(bareSvc.OnManualBite(bareNormalRound, bareNormal, "creek", FishingMode.Nightmare, bareNormal.Max) &&
+            bareSvc.Commit(bareNormalRound, bareNormal, new FixedRandom(), FishOrigin.Manual, bareNormal.Max,
+                "creek", null, false, FishingMode.Nightmare) is { } bareNormalCatch &&
+            bareSvc.Journal.Coins == 600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 5 &&
+            bareSvc.Journal.Story.Collectibles.Contains(StoryEngine.BareHookOrdinaryCollectible) &&
+            bareSvc.Journal.Story.PendingNotices.Any(n => n.Id == StoryEngine.BareHookOrdinaryCollectible),
+            "Bare hook ordinary fish reward");
+        var bareBossRound = Guid.NewGuid();
+        var bareBoss = content.Fish.First(f => f.SaveId == "09");
+        R(bareSvc.BeginManualRound(bareBossRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+            bareSvc.OnManualBite(bareBossRound, bareBoss, "lake", FishingMode.Nightmare, bareBoss.Max) &&
+            bareSvc.Commit(bareBossRound, bareBoss, new FixedRandom(), FishOrigin.Manual, bareBoss.Max,
+                "lake", null, false, FishingMode.Nightmare) is { } bareBossCatch &&
+            bareSvc.Journal.Coins == 3600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 20 &&
+            bareSvc.Journal.Story.Collectibles.Contains(StoryEngine.BareHookBossCollectible),
+            "Bare hook boss reward");
+        var bareRepeatRound = Guid.NewGuid();
+        R(bareSvc.BeginManualRound(bareRepeatRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+            bareSvc.OnManualBite(bareRepeatRound, bareNormal, "creek", FishingMode.Nightmare, bareNormal.Max) &&
+            bareSvc.Commit(bareRepeatRound, bareNormal, new FixedRandom(), FishOrigin.Manual, bareNormal.Max,
+                "creek", null, false, FishingMode.Nightmare) != null &&
+            bareSvc.Journal.Coins == 3600 && bareSvc.Journal.Story.Collectibles.Count(c => c == StoryEngine.BareHookOrdinaryCollectible) == 1,
+            "Bare hook reward is one-time per tier");
         Console.WriteLine("PASS manual/auto phase accounting, idempotency, early retrieve, free bread, round preview and encounter weight");
     }
 
@@ -332,16 +391,16 @@ internal static class EconomyTests
             "Buy another bait");
         R(!s.BuyBait(ContentSnapshot.Bread).Ok && !s.BuyBait("missing").Ok && s.Journal.Coins == 420, "Invalid bait purchase rejected");
         var repair = s.RepairRod(ContentSnapshot.FiberRod);
-        R(repair.Ok && repair.Amount == 16 && s.Journal.Coins == 404 &&
-            s.Journal.Rods.First(r => r.Id == ContentSnapshot.FiberRod).Durability == 160, "Repair formula example 16");
-        R(!s.RepairRod(ContentSnapshot.FiberRod).Ok && s.Journal.Coins == 404, "Full rod repair rejected");
+        R(repair.Ok && repair.Amount == 82 && s.Journal.Coins == 338 &&
+            s.Journal.Rods.First(r => r.Id == ContentSnapshot.FiberRod).Durability == 160, "Repair formula example 82");
+        R(!s.RepairRod(ContentSnapshot.FiberRod).Ok && s.Journal.Coins == 338, "Full rod repair rejected");
         var dev = s.RepairDevice();
-        R(dev.Ok && dev.Amount == 60 && s.Journal.Coins == 344 && s.Journal.AutoDeviceDurability == 120, "Repair device quote");
-        R(!s.RepairDevice().Ok && s.Journal.Coins == 344, "Full device repair rejected");
+        R(dev.Ok && dev.Amount == 60 && s.Journal.Coins == 278 && s.Journal.AutoDeviceDurability == 120, "Repair device quote");
+        R(!s.RepairDevice().Ok && s.Journal.Coins == 278, "Full device repair rejected");
         ModStorage.Update(j => { j.Rods[0] = new(ContentSnapshot.Bamboo, 0); return true; });
         s.Reload();
         var free = s.RepairRod(ContentSnapshot.Bamboo);
-        R(free.Ok && free.Amount == 0 && s.Journal.Coins == 344 && s.Journal.Rods[0].Durability == 60,
+        R(free.Ok && free.Amount == 0 && s.Journal.Coins == 278 && s.Journal.Rods[0].Durability == 60,
             "Free bamboo repair recovers from zero");
 
         Fresh(root, "sell", out folder);
@@ -641,8 +700,8 @@ internal static class EconomyTests
             StoryCatalog.NativeSpecies("coast").SequenceEqual(Species.All.Where(s => s.SiteId == "coast").Select(s => s.Id)),
             "Native species rosters match built-in catalog");
 
-        R(StoryCatalog.Collectibles.Length == 11 &&
-            StoryCatalog.Collectibles.Select(c => c.Id).Distinct().Count() == 11 &&
+        R(StoryCatalog.Collectibles.Length == 13 &&
+            StoryCatalog.Collectibles.Select(c => c.Id).Distinct().Count() == 13 &&
             StoryCatalog.Collectibles.All(c => !string.IsNullOrWhiteSpace(c.Kind) &&
                 !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Description)) &&
             StoryCatalog.Collectible("collectible:creek_gauge_rubbing") is

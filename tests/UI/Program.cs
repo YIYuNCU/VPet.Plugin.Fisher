@@ -110,7 +110,7 @@ class Program
         SkipStory();
         Click(window.DiaryButton);
         var labels=Body<TextBlock>().Select(t=>t.Text).ToList();
-        Assert(labels.Count(t=>t=="未获得")==11 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
+        Assert(labels.Count(t=>t=="未获得")==13 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
         Assert(!labels.Any(t=>t.Contains(StoryCatalog.Chapters[1].Title)),"Spoiler");
         await Shot("story-diary");
         int seenCount=session.Journal.Story?.SeenEvents.Count??0;
@@ -237,7 +237,8 @@ class Program
         Assert(!Body<Button>().Single().IsEnabled,"Device gate");
         Click(window.ClosePanel);
         window.Close();
-        ModStorage.Update(j=>{j.Experience=5000;return true;});
+        ModStorage.Update(j=>{j.Experience=5000; j.Coins=1000; j.Rods.Add(new(ContentSnapshot.SeaRod, 360)); return true;});
+        set.Rod = ContentSnapshot.SeaRod;
         double clock=0;
         var status=pet;
         set.TestFixture=true;

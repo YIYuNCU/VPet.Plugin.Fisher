@@ -198,7 +198,11 @@ internal static class StoryCatalog
         new("postcard:coast", "postcard", "灯塔明信片", "收录晴空海岸全部 10 种原生鱼影，潮声与灯火遥遥相映。"),
         new("title:lighthouse_recorder", "title", "灯塔记录员", "完成第三章「潮汐彼岸」，接过守灯人的旧航线图。"),
         new(TitleAlongTheWay, "title", "沿途拾光", "发现首卷全部 30 种原生鱼，将沿途每一缕水光拾进日记。"),
-        new(TitleMessenger, "title", "渡口传书人", "走完首卷三章并拓印三王图鉴，替历任记录员再传一程。")
+        new(TitleMessenger, "title", "渡口传书人", "走完首卷三章并拓印三王图鉴，替历任记录员再传一程。"),
+        new("collectible:barehook_ordinary", "collectible", "空钩余韵",
+            "在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。"),
+        new("collectible:barehook_boss", "collectible", "无饵之证",
+            "在噩梦难度用空竿直钩钓获鱼王，获得 3000 渔币与 15 份花蜜团。")
     ];
 
     public static StoryChapterDef Chapter(string id) => Chapters.FirstOrDefault(c => c.Id == id);

@@ -190,15 +190,23 @@ public partial class FishingWindow
             {
                 int d = session.RodDurability(rod.Id);
                 var owned = session.RodSelectable(rod.Id);
+                bool allowed = RodCost.AllowedAtSite(rod.Id, SiteId);
                 string detail = owned ? Join(Format("耐久 {0}/{1}",d,rod.MaxDurability),d*5<=rod.MaxDurability ? Tr("耐久预警") : "") : Tr("未拥有");
-                Option(Text(rod.Name),rod.Icon,detail,rod.Id==Rod.Id,()=>settings.Rod=rod.Id,rod,owned);
+                if (!allowed) detail = Join(detail, Tr("仅限湖畔使用"));
+                Option(Text(rod.Name),rod.Icon,detail,rod.Id==Rod.Id,()=>settings.Rod=rod.Id,rod,owned && allowed);
             }
         }
         else if (key == "Bait")
         {
             foreach (var bait in Data.Baits)
-                Option(Text(bait.Name),bait.Icon,Join(Format("余量 {0}",session.BaitUses(bait.Id)),bait.Price>0 ? Format("价格 {0}",bait.Price) : ""),
+            {
+                if (bait.Infinite && session.Mode != FishingMode.Nightmare) continue;
+                string detail = bait.Infinite
+                    ? Tr("不限")
+                    : Join(Format("余量 {0}",session.BaitUses(bait.Id)),bait.Price>0 ? Format("价格 {0}",bait.Price) : "");
+                Option(Text(bait.Name),bait.Icon,detail,
                     bait.Id==settings.Bait,()=>settings.Bait=bait.Id);
+            }
         }
         else
         {
@@ -499,7 +507,8 @@ public partial class FishingWindow
         }
         void Repair(string name,int remaining,int max,int fullCost, RodDef rod=null)
         {
-            long price=max>0 ? (long)Math.Ceiling(fullCost*(decimal)(max-remaining)/max) : 0;
+            long price=rod!=null ? session.RodRepairQuote(rod)
+                : max>0 ? (long)Math.Ceiling(fullCost*(decimal)(max-remaining)/max) : 0;
             var detail=Format("耐久 {0}/{1}",remaining,max);
             var warning=remaining*5<=max ? Tr(rod==null ? "装置耐久预警" : "钓竿耐久预警") : "";
             Item(name,rod?.Icon,Join(detail,warning),Tr(remaining>=max ? "耐久已满" : "修理"),price,remaining>=max ? null :
@@ -511,12 +520,17 @@ public partial class FishingWindow
         {
             string name=Text(rod.Name);
             if (session.RodSelectable(rod.Id)) Repair(name,session.RodDurability(rod.Id),rod.MaxDurability,rod.RepairPrice,rod);
-            else Item(name,rod.Icon,Join(Tr("未拥有"),Format("价格 {0}",rod.Price)),Tr("购买"),rod.Price,
-                ()=>Confirm("确认购买",Join(name,Format("价格 {0}",rod.Price),Tr("耐久")+" "+rod.MaxDurability),()=>session.BuyRod(rod.Id),"购买成功"),rod);
+            else
+            {
+                long price=session.RodPrice(rod);
+                Item(name,rod.Icon,Join(Tr("未拥有"),Format("价格 {0}",price)),Tr("购买"),price,
+                    ()=>Confirm("确认购买",Join(name,Format("价格 {0}",price),Tr("耐久")+" "+rod.MaxDurability),()=>session.BuyRod(rod.Id),"购买成功"),rod);
+            }
         }
         Body.Children.Add(Label(Tr("鱼饵"),17,true));
         foreach (var bait in Data.Baits)
         {
+            if (bait.Infinite) continue;
             string name=Text(bait.Name);
             int uses=session.BaitUses(bait.Id);
             string detail=Join(Format("余量 {0}",uses),Format("每份 {0} 次",bait.UsesPerPortion));

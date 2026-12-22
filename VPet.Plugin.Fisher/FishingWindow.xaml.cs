@@ -84,6 +84,7 @@ public partial class FishingWindow : Window
         store.Changed += OnContent;
         session = shared ?? new FishingSession(store, null, null, null, () => settings.TestFixture);
         session.ConfigureMode(settings.ModeConfig());
+        NormalizeBaitForMode();
         session.Changed += OnSession;
 
         timer.Tick += OnTick;
@@ -205,6 +206,7 @@ public partial class FishingWindow : Window
     internal void NotifySettingsChanged()
     {
         session.ConfigureMode(settings.ModeConfig());
+        NormalizeBaitForMode();
         ApplyTheme();
         OnContent();
     }
@@ -326,6 +328,7 @@ public partial class FishingWindow : Window
     double castPower;
     void TryCast(bool force)
     {
+        NormalizeBaitForMode();
         if (!force) castPower = Math.Clamp((Now-castStart) * session.ModeConfig.Profile.BarSpeed,0,1);
         var water = Waters.At(Data,SiteId,settings.Bait,DateTime.Now,session.ModeConfig.Profile.Weather);
         var pool = BaitResolver.Resolve(Data,water);
@@ -418,7 +421,7 @@ public partial class FishingWindow : Window
             FailureReason.Unhooked => "鱼儿挣脱脱钩了，注意控线。".Translate(),
             _ => ""
         };
-        if (round.State==Phase.Retrieved) reason="此处没有鱼会吃这种鱼饵。".Translate();
+        if (round.State==Phase.Retrieved) reason=(round.BareHook ? "空钩没有引来任何鱼。" : "此处没有鱼会吃这种鱼饵。").Translate();
 
         if (round.State == Phase.Caught)
         {
@@ -447,6 +450,12 @@ public partial class FishingWindow : Window
         player.Play();
     }
 
+    void NormalizeBaitForMode()
+    {
+        if (session.Mode != FishingMode.Nightmare && settings.Bait == ContentSnapshot.BareHook)
+            settings.Bait = ContentSnapshot.Bread;
+    }
+
     static Brush Band(Bands bands)
     {
         var brush = new LinearGradientBrush { StartPoint = new(0,0), EndPoint = new(1,0) };
@@ -465,6 +474,7 @@ public partial class FishingWindow : Window
     static readonly string[] ModeNames = ["剧情","简单","困难","噩梦","自定义"];
     void RefreshInfo(bool reattach = false)
     {
+        NormalizeBaitForMode();
         if (Site == null) session.SiteId = Data.SiteIds[0];
         var now = DateTime.Now;
         minute = now.Ticks/TimeSpan.TicksPerMinute;
@@ -484,10 +494,11 @@ public partial class FishingWindow : Window
         ShopCount.Text = Journal.Coins.ToString();
         var rod = Rod;
         var bait = Bait;
-        int uses = session.BaitUses(settings.Bait), durability = session.RodDurability(rod.Id);
+        bool infiniteBait = bait?.Infinite == true;
+        int uses = infiniteBait ? 0 : session.BaitUses(settings.Bait), durability = session.RodDurability(rod.Id);
         RodName.Text = Text(rod.Name);
         BaitName.Text = bait == null ? Tr("请选择鱼饵") : Text(bait.Name);
-        Stock.Text = Tr("鱼饵")+" "+Format("余量 {0}",uses);
+        Stock.Text = infiniteBait ? Tr("不限") : Tr("鱼饵")+" "+Format("余量 {0}",uses);
         RodButton.ToolTip = Join(RodName.Text, Format("耐久 {0}/{1}",durability,rod.MaxDurability));
         BaitButton.ToolTip = Join(BaitName.Text,Stock.Text);
         PreviewBand.Background = Band(BandResolver.Resolve(Scene.From(Site),rod));
@@ -498,8 +509,9 @@ public partial class FishingWindow : Window
         var journal = Journal;
         string resourceNotice = "";
         if(!session.SiteUnlocked(SiteId)) resourceNotice="钓场尚未解锁".Translate();
+        else if(!RodCost.AllowedAtSite(Rod.Id, SiteId)) resourceNotice="青竹竿仅能在萝莉湖畔使用".Translate();
         else if(!session.RodUsable(Rod.Id)) resourceNotice="钓竿耐久不足".Translate();
-        else if(session.BaitUses(settings.Bait)<=0) resourceNotice="鱼饵不足".Translate();
+        else if(!infiniteBait && session.BaitUses(settings.Bait)<=0) resourceNotice="鱼饵不足".Translate();
         var notice=session.ReadOnly ? session.JournalIssue.Translate() : uiNotice.Length>0 ? uiNotice : resourceNotice.Length>0 ? resourceNotice : fit switch {
             Fit.Partial=>"仅部分鱼种适用".Translate(), Fit.Refused=>"此处没有鱼会吃这种鱼饵。".Translate(),
             Fit.Empty=>"当前时段没有可钓鱼种".Translate(), Fit.Invalid=>"内容包无效，请重新选择鱼饵。".Translate(),
@@ -544,6 +556,7 @@ public partial class FishingWindow : Window
             PauseReason.NoBait => "鱼饵不足",
             PauseReason.ModeDisallowed => "当前钓鱼模式不支持自动钓鱼",
             PauseReason.AutoLocked => "完成三章剧情后解锁自动钓鱼",
+            PauseReason.RodRestricted => "青竹竿仅能在萝莉湖畔使用",
             _ => null
         };
 
@@ -611,7 +624,7 @@ public partial class FishingWindow : Window
                 {
                     Phase.Ready => "按住蓄力，松开抛竿。",
                     Phase.Waiting => round.TestingBait ? "鱼儿在试探" : "浮漂下沉再提竿。",
-                    Phase.Bite => "咬钩了，快提竿！", Phase.NoBite => "已收竿", _ => ""
+                    Phase.Bite => "咬钩了，快提竿！", Phase.NoBite => round.BareHook ? "空钩没有引来任何鱼。" : "已收竿", _ => ""
                 });
         }
         Hint.Visibility = ShowIf(auto || (settings.ShowOperationHints && HintText.Text.Length>0));

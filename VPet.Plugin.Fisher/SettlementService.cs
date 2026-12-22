@@ -249,6 +249,11 @@ internal sealed class SettlementService
                 var data = content?.Invoke();
                 StoryEngine.Evaluate(j, data, caughtAt);
                 JournalRules.SyncUnlocks(j, Fixture, data);
+                if (mode == FishingMode.Nightmare && j.ActiveRound?.BaitId == ContentSnapshot.BareHook)
+                {
+                    long bareHookBonus = StoryEngine.GrantBareHookCatch(j, target, caughtAt);
+                    if (bareHookBonus > 0) AddTransaction(j, "barehook_reward", round.ToString(), bareHookBonus, 0, target.SaveId);
+                }
             }
             j.Experience += xpEarned;
             if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
@@ -276,9 +281,14 @@ internal sealed class SettlementService
             var data = content?.Invoke();
             int rod = EnsureRod(j, data, rodId);
             if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
-            int uses = EnsureBait(j, data, baitId);
-            if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
-            j.BaitUses[baitId] = uses - 1;
+            bool infiniteBait = baitId == ContentSnapshot.BareHook ||
+                data?.Baits.FirstOrDefault(b => b.Id == baitId)?.Infinite == true;
+            if (!infiniteBait)
+            {
+                int uses = EnsureBait(j, data, baitId);
+                if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
+                j.BaitUses[baitId] = uses - 1;
+            }
             SetRod(j, rod, j.Rods[rod].Durability - 1);
             j.ActiveRound = new RoundStage(roundId, rodId, baitId, 1, false, false, bossEligible, DateTimeOffset.Now);
             AddTransaction(j, "cast", roundId.ToString(), 0, 0, "");
@@ -365,12 +375,17 @@ internal sealed class SettlementService
             var data = content?.Invoke();
             int rod = EnsureRod(j, data, rodId);
             if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
-            int uses = EnsureBait(j, data, baitId);
-            if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
+            bool infiniteBait = baitId == ContentSnapshot.BareHook ||
+                data?.Baits.FirstOrDefault(b => b.Id == baitId)?.Infinite == true;
+            if (!infiniteBait)
+            {
+                int uses = EnsureBait(j, data, baitId);
+                if (uses <= 0) throw new TradeRejectedException("鱼饵不足");
+                j.BaitUses[baitId] = uses - 1;
+            }
             if (j.AutoDeviceDurability is null) throw new TradeRejectedException("没有自动钓鱼装置");
             if (j.AutoDeviceDurability <= 0) throw new TradeRejectedException("自动钓鱼装置耐久耗尽");
             if (success && j.Full) throw new JournalFullException();
-            j.BaitUses[baitId] = uses - 1;
             SetRod(j, rod, j.Rods[rod].Durability - target.Wear);
             j.AutoDeviceDurability = Math.Max(0, j.AutoDeviceDurability.Value - 1);
             if (success)
@@ -483,11 +498,12 @@ internal sealed class SettlementService
         long cost = 0;
         bool ok = Change(j =>
         {
-            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == id);
+            var data = content?.Invoke();
+            var def = data?.Rods.FirstOrDefault(r => r.Id == id);
             if (def == null || !def.Purchasable || def.Price <= 0) throw new TradeRejectedException("钓竿无效");
             if (j.Rods.Any(r => r.Id == id)) throw new TradeRejectedException("已拥有该钓竿");
-            if (j.Coins < def.Price) throw new TradeRejectedException("渔币不足");
-            cost = def.Price;
+            cost = RodCost.Purchase(def, j, data);
+            if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
             j.Coins -= cost;
             j.Rods.Add(new RodState(def.Id, def.MaxDurability));
             AddTransaction(j, "buy_rod", "", -cost, 0, "");
@@ -544,12 +560,13 @@ internal sealed class SettlementService
         long cost = 0;
         bool ok = Change(j =>
         {
-            var def = content?.Invoke()?.Rods.FirstOrDefault(r => r.Id == id);
+            var data = content?.Invoke();
+            var def = data?.Rods.FirstOrDefault(r => r.Id == id);
             int index = j.Rods.FindIndex(r => r.Id == id);
             if (def == null || index < 0) throw new TradeRejectedException("钓竿无效");
             int missing = def.MaxDurability - j.Rods[index].Durability;
             if (missing <= 0) throw new TradeRejectedException("装备已满耐久");
-            cost = (long)Math.Ceiling(def.RepairPrice * (decimal)missing / def.MaxDurability);
+            cost = RodCost.Repair(def, missing, j, data);
             if (j.Coins < cost) throw new TradeRejectedException("渔币不足");
             j.Coins -= cost;
             SetRod(j, index, def.MaxDurability);

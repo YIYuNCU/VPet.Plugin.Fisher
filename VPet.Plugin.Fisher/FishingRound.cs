@@ -32,6 +32,7 @@ internal sealed class FishingRound
     public bool ForcedPity { get; private set; }
     public string Warning { get; private set; }
     public double BehaviorWave { get; private set; }
+    public bool BareHook { get; private set; }
     public int NibbleCount => nibbles.Length;
     public int ActiveNibbleIndex { get; private set; } = -1;
     private double remaining, waitDuration, waitElapsed, biteDuration, slack, overload, elapsed, behaviorTime, accumulator;
@@ -59,6 +60,7 @@ internal sealed class FishingRound
         Rod = rod;
         ModeProfile = FishingModeProfile.For(modeConfig ?? FishingModeConfig.Default);
         Mode = ModeProfile.Mode;
+        BareHook = pool.BareHook;
         UnhookProgress = 0;
         Hook = HookQuality.None;
         BehaviorWave = 0;
@@ -81,11 +83,26 @@ internal sealed class FishingRound
         // The cast landing and frozen water snapshot drive weighting even when the caller
         // built the pool only from the current site/bait.
         var weighted = pool with { Water = water, Landing = Landing };
-        ForcedPity = pity != null && manual && weighted.Matches != null &&
-            ((pity.Boss >= 300 && weighted.Matches.Any(m => m.Fish.Rank == 5)) ||
-             (pity.Legendary >= 100 && weighted.Matches.Any(m => m.Fish.Rank >= 4)) ||
-             (pity.Epic >= 30 && weighted.Matches.Any(m => m.Fish.Rank >= 3)));
-        var pick = weighted.Choose(rng, pity, manual);
+        Match pick;
+        if (pool.BareHook)
+        {
+            pick = BareHookMath.Choose(pool, water, rng);
+            if (pick == null)
+            {
+                Target = null;
+                State = Phase.NoBite;
+                remaining = 1.5;
+                return;
+            }
+        }
+        else
+        {
+            ForcedPity = pity != null && manual && weighted.Matches != null &&
+                ((pity.Boss >= 300 && weighted.Matches.Any(m => m.Fish.Rank == 5)) ||
+                 (pity.Legendary >= 100 && weighted.Matches.Any(m => m.Fish.Rank >= 4)) ||
+                 (pity.Epic >= 30 && weighted.Matches.Any(m => m.Fish.Rank >= 3)));
+            pick = weighted.Choose(rng, pity, manual);
+        }
         Target = pick.Fish;
         Grams = FishDifficulty.RollGrams(Target, rng);
         BossEligible = water.BossAllowed;

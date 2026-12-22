@@ -82,6 +82,7 @@ internal record BaitDef(string Id, LocalName Name, string Icon, double DefaultRa
     public int UsesPerPortion { get; init; } = 20;
     public int Price { get; init; } = 40;
     public bool FreeRefill { get; init; }
+    public bool Infinite { get; init; }
     public bool Purchasable { get; init; } = true;
 }
 internal record BossRule(string FishId, bool DawnDusk, WeatherPref Weather, int? ExactWeather, TidePref Tide, string Bait);
@@ -98,6 +99,7 @@ internal record PackInfo(string Id, LocalName Name, string Version, bool Enabled
 internal sealed class ContentSnapshot
 {
     public const string Bamboo = "core:bamboo", Bread = "core:bread", Worm = "core:worm", Nectar = "core:nectar", Corn = "core:corn", Shrimp = "core:shrimp";
+    public const string BareHook = "core:barehook";
     public const string WoodRod = "core:lightwood", FiberRod = "core:fiberglass", CarbonRod = "core:carbon", SeaRod = "core:seabreeze";
     public const int AutoDeviceMax = 120, AutoDeviceRepair = 120, BreadRefillThreshold = 15;
     // Built-in site IDs retained for old saves and compatibility tests.
@@ -485,6 +487,10 @@ internal sealed class ContentSnapshot
             animations.AddRange(packAnimations);
             issues.AddRange(packIssues);
         }
+        baits.Add(new(BareHook, new("空竿直钩"), null, 0, empty)
+        {
+            Builtin = true, UsesPerPortion = 0, Price = 0, Infinite = true, Purchasable = false
+        });
         SiteDefs = [..sites];
         SiteIds = [..sites.Select(s => s.Id)];
         siteById = sitesById.ToImmutableDictionary(StringComparer.Ordinal);

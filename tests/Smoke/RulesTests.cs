@@ -14,7 +14,7 @@ internal static class RulesTests
 
     public static void Run(ContentSnapshot content)
     {
-        R(content.Fish.Length == 30 && content.Rods.Length == 5 && content.Baits.Length == 5,
+        R(content.Fish.Length == 30 && content.Rods.Length == 5 && content.Baits.Length == 6,
             "Built-in catalog size");
         R(content.Rods.Select(r => r.Id).SequenceEqual(new[] {
             ContentSnapshot.Bamboo, ContentSnapshot.WoodRod, ContentSnapshot.FiberRod,
@@ -25,9 +25,10 @@ internal static class RulesTests
         R(content.Rods.Select(r => r.RepairPrice).SequenceEqual(new[] { 0, 20, 60, 150, 300 }), "Rod repairs");
         R(content.Baits.Select(b => b.Id).SequenceEqual(new[] {
             ContentSnapshot.Bread, ContentSnapshot.Worm, ContentSnapshot.Nectar,
-            ContentSnapshot.Corn, ContentSnapshot.Shrimp }), "Bait ids");
-        R(content.Baits.Select(b => b.UsesPerPortion).SequenceEqual(new[] { 30, 20, 10, 20, 20 }), "Bait portions");
-        R(content.Baits.Select(b => b.Price).SequenceEqual(new[] { 0, 40, 150, 80, 100 }), "Bait prices");
+            ContentSnapshot.Corn, ContentSnapshot.Shrimp, ContentSnapshot.BareHook }), "Bait ids");
+        R(content.Baits.Select(b => b.UsesPerPortion).SequenceEqual(new[] { 30, 20, 10, 20, 20, 0 }), "Bait portions");
+        R(content.Baits.Select(b => b.Price).SequenceEqual(new[] { 0, 40, 150, 80, 100, 0 }), "Bait prices");
+        R(content.Baits[^1] is { Infinite: true, Builtin: true, Purchasable: false }, "Bare hook bait flags");
 
         // Frozen per-fish table, landing candidates, preference fields and 5x30 bait table.
         var expectedBaitCounts = new Dictionary<string,int>
@@ -78,7 +79,7 @@ internal static class RulesTests
             }
             foreach (var bait in content.Baits)
             {
-                if (fish.Rank == 5)
+                if (fish.Rank == 5 && bait.Id != ContentSnapshot.BareHook)
                 {
                     R(fish.BaitRates[bait.Id] == (rule.PreferredBait == bait.Id ? 1.3 : 0), "King explicit rates " + i);
                 }
@@ -103,6 +104,19 @@ internal static class RulesTests
             .All(i => content.Fish[i].BaitRates[ContentSnapshot.Bread] == 0 &&
                 content.Fish[i].BaitRates[content.Fish[i].PreferredBait] == 1.3),
             "Non-bread fish are exclusive to their preferred bait");
+        var barePool = BaitResolver.Resolve(content,
+            new Waters("lake", ContentSnapshot.BareHook, 4, false, false) { Hour = 12 });
+        R(barePool.Fit == Fit.Available && barePool.BareHook && barePool.Matches.Length == 10 &&
+            barePool.Matches.Any(m => m.Fish.Rank == 5), "Bare hook includes boss at all times");
+        R(Near(BareHookMath.Chance(content.Fish[2], new Waters("lake", ContentSnapshot.BareHook, 0, false, false) { Hour = 12 }),
+                BareHookMath.NormalChance) &&
+            Near(BareHookMath.Chance(content.Fish[0], new Waters("lake", ContentSnapshot.BareHook, 0, false, false) { Hour = 12 }),
+                BareHookMath.OutsideTimeChance) &&
+            Near(BareHookMath.Chance(content.Fish[9], new Waters("lake", ContentSnapshot.BareHook, 4, false, false) { Hour = 6 }),
+                BareHookMath.BossChance) &&
+            Near(BareHookMath.Chance(content.Fish[9], new Waters("lake", ContentSnapshot.BareHook, 4, false, false) { Hour = 12 }),
+                BareHookMath.OutsideTimeChance),
+            "Bare hook chance tiers");
         var bambooRod = content.Rods[0];
         var seabreezeRod = content.Rods[^1];
         var creekSite = content.SiteAt("creek");

@@ -336,7 +336,7 @@ internal static class ExtensionTests
                 api.SetRodDurability(ContentSnapshot.WoodRod, 25).Ok &&
                 api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Durability == 25, "Code API rod grant/durability");
             var repair = api.RepairRod(ContentSnapshot.WoodRod);
-            R(repair.Ok && repair.Amount == 15 &&
+            R(repair.Ok && repair.Amount == 75 &&
                 api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Durability == 100, "Code API rod repair");
             R(api.RevokeRod(ContentSnapshot.WoodRod).Ok && !api.GetState().Rods.Single(r => r.Id == ContentSnapshot.WoodRod).Owned,
                 "Code API rod revoke");

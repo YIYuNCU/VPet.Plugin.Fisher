@@ -35,7 +35,7 @@ internal record Match(FishDef Fish, double Rate)
 {
     public double Wait(Random rng) => Math.Clamp(Fish.BaseWait / Rate * (.85 + .3*rng.NextDouble()), 2, 180);
 }
-internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Landing = Landing.Any)
+internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Landing = Landing.Any, bool BareHook = false)
 {
     public bool CanStart => Fit is Fit.Available or Fit.Partial;
     public Match Choose(Random rng, PityState pity = null, bool manual = false)
@@ -87,6 +87,51 @@ internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Lan
         return items[^1];
     }
 }
+internal static class BareHookMath
+{
+    public const double NormalChance = 0.005;
+    public const double BossChance = 0.0001;
+    public const double OutsideTimeChance = 0.00005;
+
+    public static bool InTime(FishDef fish, Waters water)
+    {
+        if (fish == null) return false;
+        return fish.TimePref switch
+        {
+            TimePref.None => true,
+            TimePref.Dawn => water.Hour is >= 5 and < 8,
+            TimePref.Day => water.Hour is >= 8 and < 17,
+            TimePref.Afternoon => water.Hour is >= 12 and < 17,
+            TimePref.Dusk => water.Hour is >= 17 and < 20,
+            TimePref.Night => water.Hour >= 20 || water.Hour < 5,
+            TimePref.DawnDusk => water.Hour is >= 5 and < 8 or >= 17 and < 20,
+            _ => false
+        };
+    }
+
+    public static double Chance(FishDef fish, Waters water)
+    {
+        if (fish == null) return 0;
+        if (!InTime(fish, water)) return OutsideTimeChance;
+        return fish.Rank == 5 ? BossChance : NormalChance;
+    }
+
+    public static Match Choose(Pool pool, Waters water, Random rng)
+    {
+        if (pool?.Matches == null || pool.Matches.Length == 0) return null;
+        double total = 0;
+        foreach (var match in pool.Matches) total += Chance(match.Fish, water);
+        if (total <= 0 || rng.NextDouble() >= total) return null;
+        double roll = rng.NextDouble() * total, acc = 0;
+        foreach (var match in pool.Matches)
+        {
+            acc += Chance(match.Fish, water);
+            if (roll < acc) return match;
+        }
+        return pool.Matches[^1];
+    }
+}
+
 internal static class BaitResolver
 {
     public static double Rate(FishDef fish, BaitDef bait) => bait.FishRates.TryGetValue(fish.Id, out var rate) ? rate :
@@ -98,6 +143,11 @@ internal static class BaitResolver
         var site = water.SiteDef ?? snapshot.SiteAt(water.SiteId);
         if (bait == null || site == null) return new(Fit.Invalid, []);
         var effective = water with { SiteDef = site };
+        if (bait.Id == ContentSnapshot.BareHook)
+        {
+            var all = snapshot.At(water.SiteId).Select(f => new Match(f, 1.0)).ToArray();
+            return new(all.Length > 0 ? Fit.Available : Fit.Empty, all, effective, landing, BareHook: true);
+        }
         var bossId = site.Boss?.FishId;
         return Filter(snapshot.At(water.SiteId).Where(f=>f.Rank != 5 || (!automatic && effective.BossAllowed && (bossId == null || f.Id == bossId))), bait, effective, landing);
     }

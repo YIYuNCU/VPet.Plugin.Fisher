@@ -90,7 +90,7 @@ public partial class FishingWindow
                 items.Children.Add(Card(Label(Tr("未获得"))));
                 continue;
             }
-            string kind=Tr(item.Kind switch { "keepsake"=>"信物","postcard"=>"明信片",_=>"称号" });
+            string kind=Tr(item.Kind switch { "keepsake"=>"信物","postcard"=>"明信片","collectible"=>"收集品",_=>"称号" });
             var box=new StackPanel();
             box.Children.Add(Label(Join(Tr(item.Name),kind),14,true));
             box.Children.Add(Label(Tr(item.Description),13));

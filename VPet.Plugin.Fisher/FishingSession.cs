@@ -6,7 +6,7 @@ using System.Windows.Threading;
 
 namespace VPet.Plugin.Fisher;
 
-internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait, ModeDisallowed, AutoLocked }
+internal enum PauseReason { None, User, Busy, Sleeping, Travel, Ill, Tired, Switched, Unavailable, Save, Refused, Empty, Full, Invalid, Locked, NoDevice, DeviceBroken, NoRod, NoBait, ModeDisallowed, AutoLocked, RodRestricted }
 internal record PetStatus(object Save, string Prefix, PauseReason Activity = PauseReason.None, double? Energy = null);
 
 // Owned by the plugin's dispatcher, never by a browser. No catch-up queue or offline timestamp.
@@ -95,8 +95,9 @@ internal sealed class FishingSession
 
     public int BaitUses(string baitId)
     {
-        if (settlement.Journal.BaitUses.TryGetValue(baitId ?? "", out var uses)) return uses;
         var def = store.Current.Baits.FirstOrDefault(b => b.Id == baitId);
+        if (def?.Infinite == true) return int.MaxValue;
+        if (settlement.Journal.BaitUses.TryGetValue(baitId ?? "", out var uses)) return uses;
         // API 1 external baits start with their compatible portion on first use; once recorded,
         // the remaining count persists across uninstall/reinstall and is never refreshed.
         return def != null && !def.Builtin ? def.UsesPerPortion : 0;
@@ -118,6 +119,17 @@ internal sealed class FishingSession
         return RodDurability(rodId) > 0;
     }
 
+    public bool RodAllowedAtSite(string rodId, string siteId) => RodCost.AllowedAtSite(rodId, siteId);
+
+    public long RodPrice(RodDef rod) => RodCost.Purchase(rod, settlement.Journal, store.Current);
+
+    public long RodRepairQuote(RodDef rod)
+    {
+        if (rod == null) return 0;
+        int missing = rod.MaxDurability - RodDurability(rod.Id);
+        return RodCost.Repair(rod, missing, settlement.Journal, store.Current);
+    }
+
     public bool RodSelectable(string rodId)
     {
         var def = store.Current.Rods.FirstOrDefault(r => r.Id == rodId);
@@ -127,6 +139,7 @@ internal sealed class FishingSession
 
     public (int Min, int Max) AutoRoundsPreview(string rodId, string baitId)
     {
+        if (!RodAllowedAtSite(rodId, SiteId)) return (0, 0);
         int device = settlement.Journal.AutoDeviceDurability ?? 0;
         int uses = BaitUses(baitId);
         int durability = RodDurability(rodId);
@@ -149,7 +162,8 @@ internal sealed class FishingSession
     public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any, double castPower = double.NaN)
     {
         if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
-        if (!SiteUnlocked(water.SiteId) || !RodUsable(rodDef.Id) || BaitUses(water.Bait) <= 0) return;
+        if (!SiteUnlocked(water.SiteId) || !RodUsable(rodDef.Id) || !RodAllowedAtSite(rodDef.Id, water.SiteId) ||
+            BaitUses(water.Bait) <= 0) return;
         owner = status?.Invoke();
         var useLanding = landing == Landing.Any ? Landing.Mid : landing;
         Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower, ModeConfig);
@@ -371,6 +385,7 @@ internal sealed class FishingSession
         if (settlement.Journal.AutoDeviceDurability is null) return PauseReason.NoDevice;
         if (settlement.Journal.AutoDeviceDurability <= 0) return PauseReason.DeviceBroken;
         if (!SiteUnlocked(SiteId)) return PauseReason.Locked;
+        if (!RodAllowedAtSite(rod, SiteId)) return PauseReason.RodRestricted;
         if (!RodUsable(rod)) return PauseReason.NoRod;
         if (BaitUses(bait) <= 0) return PauseReason.NoBait;
         if (settlement.Full) return PauseReason.Full;

@@ -124,9 +124,32 @@ internal static class StoryEngine
     public static bool EpilogueCompleted(Journal journal) =>
         ChapterCompleted(journal, StoryCatalog.EpilogueEvent);
 
+    public const string BareHookOrdinaryCollectible = "collectible:barehook_ordinary";
+    public const string BareHookBossCollectible = "collectible:barehook_boss";
+
     public static bool AutoFishingUnlocked(Journal journal) =>
         StoryCatalog.Chapters.Length > 0 &&
         StoryCatalog.Chapters.All(chapter => ChapterCompleted(journal, chapter.Id));
+
+    public static long GrantBareHookCatch(Journal journal, FishDef fish, DateTimeOffset now)
+    {
+        if (journal?.Story == null || fish == null) return 0;
+        var story = EnsureStory(journal);
+        bool boss = fish.Rank == 5;
+        string id = boss ? BareHookBossCollectible : BareHookOrdinaryCollectible;
+        if (!story.Collectibles.Add(id)) return 0;
+        long coins = boss ? 3000 : 600;
+        int nectar = boss ? 15 : 5;
+        if (journal.Coins > long.MaxValue - coins) journal.Coins = long.MaxValue;
+        else journal.Coins += coins;
+        if (journal.BaitUses != null)
+        {
+            long current = journal.BaitUses.TryGetValue(ContentSnapshot.Nectar, out var uses) ? uses : 0;
+            journal.BaitUses[ContentSnapshot.Nectar] = (int)Math.Clamp(current + nectar, 0, 1_000_000_000L);
+        }
+        QueuePending(journal, id, "collectible", now == default ? DateTimeOffset.Now : now);
+        return coins;
+    }
 
     static bool SpeciesDiscovered(Journal journal, string speciesId) =>
         journal?.Codex != null &&

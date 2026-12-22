@@ -102,6 +102,52 @@ internal static class BuiltinRules
 
 // Built-in fish difficulty follows individual weight: lighter is easier, heavier is harder.
 // External API 1 fish keep their package values unchanged for compatibility.
+internal static class RodCost
+{
+    public static bool AllowedAtSite(string rodId, string siteId) =>
+        rodId != ContentSnapshot.Bamboo || siteId == "lake";
+
+    public static int MapStage(Journal journal, ContentSnapshot data)
+    {
+        if (journal == null) return 1;
+        var sites = data != null && data.SiteIds.Length > 0 ? data.SiteIds : ContentSnapshot.Sites;
+        int unlocked = 0;
+        foreach (var site in sites)
+            if (JournalRules.IsSiteUnlocked(journal, site, false, data)) unlocked++;
+        return Math.Max(1, unlocked);
+    }
+
+    public static int MapFactor(Journal journal, ContentSnapshot data) =>
+        MapStage(journal, data) switch { <= 1 => 1, 2 => 10, 3 => 20, var stage => 20 + (stage - 3) * 10 };
+
+    static decimal RepairPerDurability(RodDef rod) => rod?.Id switch
+    {
+        ContentSnapshot.Bamboo => 0m,
+        ContentSnapshot.WoodRod => 1m,
+        ContentSnapshot.FiberRod => 2m,
+        ContentSnapshot.CarbonRod => 4m,
+        ContentSnapshot.SeaRod => 6m,
+        _ => rod != null && rod.MaxDurability > 0
+            ? Math.Max(0m, (decimal)rod.RepairPrice / rod.MaxDurability)
+            : 0m
+    };
+
+    public static long Purchase(RodDef rod, Journal journal, ContentSnapshot data)
+    {
+        if (rod == null || rod.Price <= 0) return 0;
+        decimal cost = (decimal)rod.Price * MapFactor(journal, data);
+        return cost >= long.MaxValue ? long.MaxValue : (long)Math.Ceiling(cost);
+    }
+
+    public static long Repair(RodDef rod, int missing, Journal journal, ContentSnapshot data)
+    {
+        if (rod == null || missing <= 0) return 0;
+        decimal cost = RepairPerDurability(rod) * missing * MapFactor(journal, data);
+        if (cost <= 0) return 0;
+        return cost >= long.MaxValue ? long.MaxValue : (long)Math.Ceiling(cost);
+    }
+}
+
 internal static class FishDifficulty
 {
     public const double MinSizeFactor = 0.90;

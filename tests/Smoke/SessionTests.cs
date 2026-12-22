@@ -24,18 +24,18 @@ internal static class SessionTests
         var pet=new PetStatus(new object(),"");
         ModStorage.Save(new Journal
         {
-            Experience = 410, Rods = [new(ContentSnapshot.Bamboo, 360)],
+            Experience = 410, Rods = [new(ContentSnapshot.SeaRod, 360)],
             AutoDeviceDurability = 120, BaitUses = new()
         });
         var s=new FishingSession(store,()=>pet,new Fixed(),()=>time,()=>true);
         int notices=0;
         s.RareCaught+=_=>notices++;
         const string bait="example.river:mayfly";
-        s.Start(bait,30,true);
+        s.Start(bait,30,true,ContentSnapshot.SeaRod);
         Require(s.Pause==PauseReason.Refused && s.Attempts==0,"All refused");
         s.Stop();
         s.SiteId="creek";
-        s.Start(bait,0,true);
+        s.Start(bait,0,true,ContentSnapshot.SeaRod);
         for(int i=1;i<=608;i++)
         {
             time=i;
