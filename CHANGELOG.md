@@ -8,6 +8,7 @@
 - 冲刺/卸力强化：`FishingRound.BehaviorWave` 输出实时波形；噩梦模式新增 `NightmareDifficulty.BehaviorPull`（普通鱼按 Rank 0–5 叠加 `1.9/1.7/1.5/1.2/1.05/1.0` 拉力缩放与 `+8/+6.5/+5/+3/+1/0` 固定冲量，拉力保底 0）与 `BehaviorPeriodScale`（Rank ≤2 0.85×、3–4 0.92×、鱼王 1.0×）。预兆提示放大并按冲刺/卸力切换橙/青配色，文案改为「冲刺！松线」「卸力！补线」；场景绘制白描边橙色感叹号/速度线与青色双层向下箭头，浮漂位移随波形变化，减少动态时停用脉冲动画。
 - 四语与版本：四语 `.lps` 新增「鱼篓容量提升至 {0}」「一键清理旧档鱼 ({0})」「已清理 {0} 条旧档鱼」「没有可清理的旧档鱼」「冲刺！松线」「卸力！补线」至各 **540 键** 对齐；`package.py`、`Scan` 与 `info.lps` 同步 `0.7.4` / `ver#704`。详见 [0.7.4 验收记录](docs/0.7.4/RESULTS.md)。
 - 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项、`docs/0.3.2/check.py`、四语 540 键逐键对齐、`Simulation`/`Check`/`Scan` 编译通过；`Check.exe --story-only`、`--interaction-only` 通过；`tools/package.py` 产出 `artifacts/build/Fisher-local-WPF.zip`（119 文件，80,137,951 字节，扫描 1/1 DLL 无阻止项，DLL `0.7.4+55953781ca241c3f9ee96e4399f8360ba7369a9c`，SHA-256 `7b7a98033f2a4784ff056c85d0ebdf98f06888c41c653c0284990cc5455e12f4`）。
+- 2026-12-22 升级计划核对：仅 v1（0.5.0 及更早）迁入鱼标记 `Legacy`；0.7.1+ 的 `Manual`/`Automatic` 鱼在后续修订迁移中必须原样保留 `Origin` 与既有字段，不得视为旧档鱼。已同步至 [08 · 升级路线图](docs/08-upgrade-roadmap.md) 6.1.1/6.2/版本表/R05/发布阻断与 [12 · 剧情生态](docs/12-v071-story-ecology.md)，并在 `JournalTests` 增加 v2r3 混合来源重载断言；仅注释/测试/文档变更，不改运行逻辑、版本或已部署 0.7.4 包。
 - 2026-12-22 部署：备份原 0.7.3 模组至 `artifacts/backup/Fisher-0.7.3-steam-mod-before-0.7.4-20261222-143813` 后，清空 Steam VPet `mod/1350_桌宠钓鱼日记` 并完整解压 `Fisher-local-WPF.zip`（119/119 文件 SHA-256 逐项一致，DLL `0.7.4+5595378`，`ModData/Fisher` 未触碰），已启动 Steam VPet（PID 38940，`Responding=True`）；未打标签或推送远端，真实宿主人工体验仍待验收。
 
 ## 0.7.3 · 剧情复看与噩梦强化（2026-12-22，本地实现并部署到 Steam VPet 内部试玩，未打标签、未推送）

@@ -260,6 +260,7 @@ internal static class ModStorage
 
     static Journal ConvertV2R1(JournalV2R1 old, ContentSnapshot snapshot)
     {
+        // Revision migrations preserve each fish's Origin; never convert 0.7.x+ fish to Legacy.
         var inventory = old.Inventory.Select(f =>
         {
             var def = snapshot?.Fish.FirstOrDefault(x => x.SaveId == f.SpeciesId);
@@ -407,6 +408,7 @@ internal static class ModStorage
 
     static Journal ConvertV2R2(JournalV2R2 old)
     {
+        // Revision migrations preserve each fish's Origin; never convert 0.7.x+ fish to Legacy.
         var inventory = old.Inventory.Select(f => new FishInstance(f.Id, f.SpeciesId, f.Grams, f.CaughtAt, f.Shiny,
             f.Origin, f.Location, f.Locked, f.PriceAtCatch, "")).ToList();
         var codex = old.Codex.Select(c => new CodexEntry(c.SpeciesId, c.Count, c.MaxGrams, c.FirstCaughtAt,
@@ -700,6 +702,7 @@ internal static class ModStorage
         foreach (var fish in unique)
         {
             var entry = entries[fish.SpeciesId];
+            // Only the v1 -> v2 migration marks catches as Legacy.
             var original = new FishInstance(fish.Id, fish.SpeciesId, fish.Grams, fish.CaughtAt, fish.Shiny,
                 FishOrigin.Legacy, FishLocation.FishBag, false, 0);
             bool first = fish.CaughtAt == entry.FirstCaughtAt;

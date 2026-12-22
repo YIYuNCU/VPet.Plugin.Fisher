@@ -425,6 +425,31 @@ internal static class JournalTests
             capJournal.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
             Require(capJournal.Capacity == 120, "Chapter 3 bag capacity");
 
+            // 0.7.1+ (current v2r3) fish keep Manual/Automatic through reload; only v1 migration creates Legacy.
+            file = Fresh(root, "origin-boundary", out folder);
+            var originLegacy = Guid.NewGuid();
+            var originManual = Guid.NewGuid();
+            var originAuto = Guid.NewGuid();
+            ModStorage.Save(new Journal
+            {
+                Inventory =
+                [
+                    new FishInstance(originLegacy, "00", 100, stamp, false, FishOrigin.Legacy, FishLocation.FishBag, true, 0),
+                    new FishInstance(originManual, "00", 200, stamp.AddSeconds(1), false, FishOrigin.Manual,
+                        FishLocation.FishBag, false, 8),
+                    new FishInstance(originAuto, "00", 300, stamp.AddSeconds(2), false, FishOrigin.Automatic,
+                        FishLocation.FishBag, true, 5)
+                ],
+                Codex = [new CodexEntry("00", 3, 300, stamp, 0)]
+            });
+            var originReloaded = ModStorage.Load(content);
+            Require(originReloaded.Inventory.Single(f => f.Id == originLegacy).Origin == FishOrigin.Legacy &&
+                originReloaded.Inventory.Single(f => f.Id == originManual).Origin == FishOrigin.Manual &&
+                originReloaded.Inventory.Single(f => f.Id == originAuto).Origin == FishOrigin.Automatic,
+                "Only v1-migrated fish remain Legacy; 0.7.1+ fish preserve origin");
+            Require(originReloaded.BagCount == 2 && !originReloaded.Full,
+                "0.7.1+ fish count toward bag while Legacy does not");
+
             // Read-only mode disables manual, automatic and lock writes, and leaves bytes untouched.
             file = Fresh(root, "readonly", out folder);
             var corrupt = "not a journal"u8.ToArray();
