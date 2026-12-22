@@ -99,6 +99,7 @@ DesktopTests.Run();
 RulesTests.Run(content);
 EconomyTests.Run(content);
 JournalTests.Run(content);
+UpgradeChainTests.Run(content);
 StoryTests.Run(content);
 OrdersTests.Run(content);
 ModeTests.Run(content);
