@@ -84,7 +84,7 @@ internal static class OrderEngine
 {
     public const int DailyCount = 3;
     public const long HostMoneyCentsPerFish = 10; // 0.10 host money per eligible manual same-day fish.
-    public const long HostMoneyMaxCentsPerOrder = 100; // Conservative cap per order.
+    public const long HostMoneyMaxCentsPerOrder = 50; // Conservative cap per order; see docs/0.8.0/HOST_MONEY_MATH.md.
 
     public static string Today(DateTime now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

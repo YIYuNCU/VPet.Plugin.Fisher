@@ -540,6 +540,15 @@ internal static class OrdersTests
         R(!review.Ok && calls == 0 && review.State == HostPayoutState.Blocked,
             "Unverified Requesting state never auto-pays again");
 
+        // Per-fish 0.10 with a hard 0.50 per-order cap; only same-day manual fish count.
+        string hostDay = OrderEngine.Today(now);
+        var capFish = Enumerable.Range(0, 12).Select(i => new FishInstance(Guid.NewGuid(), "01", 100 + i, now, false,
+            i < 8 ? FishOrigin.Manual : FishOrigin.Automatic, FishLocation.FishBag, false, 8, "lake")).ToArray();
+        R(OrderEngine.HostMoneyCents(capFish, hostDay) == 50, "Host money per-order cap is 0.50");
+        R(OrderEngine.HostMoneyCents(capFish.Where(f => f.Origin == FishOrigin.Automatic), hostDay) == 0,
+            "Automatic fish never contribute host money");
+        R(OrderEngine.HostMoneyCents(capFish.Take(4), hostDay) == 40, "Host money is 0.10 per eligible manual fish");
+
         // Credit failure blocks linkage instead of leaving a retry loop.
         Fresh(root, "orders-host-fail", out folder);
         var fail = new SettlementService(() => content, () => false, () => "k", () => 10,
