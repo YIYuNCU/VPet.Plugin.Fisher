@@ -110,7 +110,10 @@ class Program
         SkipStory();
         Click(window.DiaryButton);
         var labels=Body<TextBlock>().Select(t=>t.Text).ToList();
-        Assert(labels.Count(t=>t=="未获得")==13 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
+        Assert(labels.Count(t=>t=="未获得")==14 && labels.Count(t=>t=="未解锁")==2,"Locked chapters");
+        Assert(labels.Any(t=>t=="终局收集") && labels.Any(t=>t=="三鱼王拓印") &&
+            labels.Any(t=>t=="首卷原生鱼 0/30 · 三鱼王 0/3") && labels.Count(t=>t=="未记录")==3,
+            "Endgame collection locked");
         Assert(labels.Any(t=>t.Contains("等级 "+JournalRules.Level(session.Journal.Experience))&&t.Contains("章节进度")),"Diary level");
         Assert(!labels.Any(t=>t.Contains(StoryCatalog.Chapters[1].Title)),"Spoiler");
         await Shot("story-diary");
@@ -130,7 +133,31 @@ class Program
         Assert(Body<TextBlock>().Count(t=>t.Text=="未发现")==10,"Book stage zero");
         await Shot("book");
         Click(window.ClosePanel);
-        Console.WriteLine("PASS story, gallery, diary and book");
+        window.Close();
+        var stamp=new DateTimeOffset(2026,12,20,12,0,0,TimeSpan.FromHours(8));
+        ModStorage.Update(j=>{
+            foreach(var species in Species.All)
+                j.Codex.Add(new CodexEntry(species.Id,1,500,stamp,0,true,stamp));
+            j.Story??=new StoryState();
+            j.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+            j.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+            j.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+            j.Story.CompletedChapters.Add(StoryCatalog.EpilogueEvent);
+            StoryEngine.Evaluate(j,store.Current,stamp);
+            return true;
+        });
+        Open();
+        SkipStory();
+        Click(window.DiaryButton);
+        var endgameLabels=Body<TextBlock>().Select(t=>t.Text).ToList();
+        Assert(endgameLabels.Any(t=>t=="首卷原生鱼 30/30 · 三鱼王 3/3"),"Endgame progress");
+        Assert(endgameLabels.Count(t=>t.Contains("已记录"))==3,"Endgame recorded");
+        Assert(endgameLabels.Any(t=>t.Contains("远游执笔人")),"Endgame reward title");
+        Assert(Body<Image>().Count(i=>i.Source!=null)==3,"Endgame illustrations");
+        window.Scroll.ScrollToEnd();
+        await Shot("story-endgame");
+        Click(window.ClosePanel);
+        Console.WriteLine("PASS story, gallery, diary, book and endgame collection");
     }
 
     static async Task StoryGallery()

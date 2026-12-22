@@ -749,8 +749,8 @@ internal static class EconomyTests
             StoryCatalog.NativeSpecies("coast").SequenceEqual(Species.All.Where(s => s.SiteId == "coast").Select(s => s.Id)),
             "Native species rosters match built-in catalog");
 
-        R(StoryCatalog.Collectibles.Length == 13 &&
-            StoryCatalog.Collectibles.Select(c => c.Id).Distinct().Count() == 13 &&
+        R(StoryCatalog.Collectibles.Length == 14 &&
+            StoryCatalog.Collectibles.Select(c => c.Id).Distinct().Count() == 14 &&
             StoryCatalog.Collectibles.All(c => !string.IsNullOrWhiteSpace(c.Kind) &&
                 !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Description)) &&
             StoryCatalog.Collectible("collectible:creek_gauge_rubbing") is
@@ -759,7 +759,17 @@ internal static class EconomyTests
                 { Kind: "collectible", Name: "未描完的航线图", Description: "日记展开一张航线图，地图边缘仍有几条未描完的航线。" } &&
             StoryCatalog.Collectible("missing") == null && StoryCatalog.TitleAlongTheWay == "title:along_the_way" &&
             StoryCatalog.TitleMessenger == "title:ferry_messenger" &&
-            StoryCatalog.Collectible(StoryCatalog.TitleMessenger) is { Kind: "title", Name: "渡口传书人" },
+            StoryCatalog.TitleVolumeComplete == "title:vol1_complete" &&
+            StoryCatalog.Collectible(StoryCatalog.TitleMessenger) is { Kind: "title", Name: "渡口传书人" } &&
+            StoryCatalog.Collectible(StoryCatalog.TitleVolumeComplete) is
+                { Kind: "title", Name: "远游执笔人" } &&
+            StoryCatalog.GuardianIds.SequenceEqual(["09", "19", "29"]) &&
+            StoryCatalog.GuardianSite("09") == "lake" && StoryCatalog.GuardianSite("19") == "creek" &&
+            StoryCatalog.GuardianSite("29") == "coast" && StoryCatalog.GuardianSite("00") == "" &&
+            StoryCatalog.GuardianRubbing("09") == "Endgame/king_09.png" &&
+            StoryCatalog.GuardianRubbing("19") == "Endgame/king_19.png" &&
+            StoryCatalog.GuardianRubbing("29") == "Endgame/king_29.png" &&
+            StoryCatalog.GuardianRubbing("00") == null,
             "Collectibles and titles");
         R(StoryCatalog.KeepsakeForSite("lake") == "keepsake:lake_bottle" &&
             StoryCatalog.KeepsakeForSite("creek") == "keepsake:creek_diary" &&

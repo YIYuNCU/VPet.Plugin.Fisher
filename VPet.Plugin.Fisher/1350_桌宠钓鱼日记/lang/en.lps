@@ -1,4 +1,4 @@
-桌宠钓鱼日记#Fishing Diary:|
+﻿桌宠钓鱼日记#Fishing Diary:|
 探索三处钓场，手动或自动钓鱼，收集内置与扩展鱼种。#Fish manually or automatically in three waters and collect native and add-on fish.:|
 桌宠钓鱼日记 设置#Fishing Diary Settings:|
 启用#Enable:|
@@ -264,25 +264,44 @@
 碳素竿#Carbon rod:|
 海风竿#Seabreeze rod:|
 玉米#Corn:|
-小虾#Shrimp:|
-修订迁移前备份失败，已进入只读模式。#Revision backup failed:|
-修订迁移失败，已进入只读模式。#Revision migration failed:|
-操作与提示#Controls & hints:|
-显示蓄力百分比#Show charge percentage:|
-蓄力条颜色提示#Charge bar color:|
-显示操作提示文字#Show operation hints:|
-自动钓鱼默认值#Auto fishing defaults:|
-默认自动时长#Auto duration:|
-关闭窗口时继续自动钓鱼#Keep auto after closing:|
-画面与辅助#Visuals & accessibility:|
-显示预测落点圈#Landing ring:|
-减少动态效果#Reduce motion:|
-高对比文字提示#High-contrast hints:|
-扩展与数据#Data & Extensions:|
-允许代码扩展写入存档#Allow extension saves:|
-开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。#Enable only for trusted extensions.:|
-恢复默认设置#Restore defaults:|
-内容包#Content packs:|
+小虾#Shrimp:|
+
+修订迁移前备份失败，已进入只读模式。#Revision backup failed:|
+
+修订迁移失败，已进入只读模式。#Revision migration failed:|
+
+操作与提示#Controls & hints:|
+
+显示蓄力百分比#Show charge percentage:|
+
+蓄力条颜色提示#Charge bar color:|
+
+显示操作提示文字#Show operation hints:|
+
+自动钓鱼默认值#Auto fishing defaults:|
+
+默认自动时长#Auto duration:|
+
+关闭窗口时继续自动钓鱼#Keep auto after closing:|
+
+画面与辅助#Visuals & accessibility:|
+
+显示预测落点圈#Landing ring:|
+
+减少动态效果#Reduce motion:|
+
+高对比文字提示#High-contrast hints:|
+
+扩展与数据#Data & Extensions:|
+
+允许代码扩展写入存档#Allow extension saves:|
+
+开启后外部插件可以修改鱼篓、钓竿、饵料和装置；请仅信任已安装的扩展。#Enable only for trusted extensions.:|
+
+恢复默认设置#Restore defaults:|
+
+内容包#Content packs:|
+
 钓鱼日记#Fishing Diary:|
 钓鱼日记 设置#Fishing Diary Settings:|
 日记#Diary:|
@@ -660,3 +679,13 @@
 锁定的鱼不能捐赠#Locked fish cannot be donated:|
 没有可捐赠的鱼#No fish available to donate:|
 阿澄：「自定义模式里随心调好风候钓起的鱼，算作闲时练竿的插曲，不计入图鉴与剧情，也不能换渔币呢。只能捐赠给渡口放流池，让这些小邻居安心游回水里吧。」#Acheng: "Fish caught with Custom Mode's hand-tuned conditions are just a quiet practice interlude—they don't count toward your codex or story, and can't be traded for coins. They can only be donated to the ferry release pond, so these little neighbors can swim safely back to the water.":|
+终局收集#Endgame collection:|
+三鱼王拓印#Three guardian rubbings:|
+首卷原生鱼 {0}/30 · 三鱼王 {1}/3#Vol. 1 native fish {0}/30 · Guardians {1}/3:|
+已记录#Recorded:|
+未记录#Unrecorded:|
+在对应钓场钓获或于图鉴记录鱼王后，拓印插画便会点亮。#Catch or record a guardian in the Journal to reveal its rubbing.:|
+终局奖励#Endgame reward:|
+集齐首卷 30 种原生鱼并完成隐藏尾声「旧船票的背面」后获得。#Collect all 30 native fish in Volume 1 and complete the hidden epilogue "Back of the Old Ticket" to earn this title.:|
+远游执笔人#Far-Journey Scribe:|
+集齐首卷全部 30 种原生鱼并完成隐藏尾声「旧船票的背面」，在琥珀灯光下为这一卷留住水声与墨痕。#Collect all 30 native fish of Volume 1 and complete the hidden epilogue "Back of the Old Ticket," keeping this volume's ripples and ink alive beneath the amber lamp.:|

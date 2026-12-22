@@ -11,6 +11,8 @@ internal static class StoryEngine
     public const string FirstSellObjectiveId = "vol1.ch1.first_sell_lake";
     public static readonly StoryRewardDef EpilogueReward =
         new("reward:vol1.epilogue.complete", TitleId: StoryCatalog.TitleMessenger);
+    public static readonly StoryRewardDef EndgameReward =
+        new("reward:vol1.endgame.complete", TitleId: StoryCatalog.TitleVolumeComplete);
 
     static int Inc(int value) => value < 0 ? 1 : value >= CounterLimit ? CounterLimit : value + 1;
 
@@ -164,9 +166,21 @@ internal static class StoryEngine
         return coins;
     }
 
-    static bool SpeciesDiscovered(Journal journal, string speciesId) =>
+    public static bool SpeciesDiscovered(Journal journal, string speciesId) =>
         journal?.Codex != null &&
         journal.Codex.Any(c => c != null && c.SpeciesId == speciesId && c.Count > 0);
+
+    public static bool EndgameComplete(Journal journal) =>
+        journal != null && EpilogueCompleted(journal) &&
+        Species.All.All(s => SpeciesDiscovered(journal, s.Id));
+
+    public static int NativeDiscoveredCount(Journal journal) =>
+        StoryCatalog.Chapters.SelectMany(c => StoryCatalog.NativeSpecies(c.SiteId))
+            .Distinct(StringComparer.Ordinal)
+            .Count(id => SpeciesDiscovered(journal, id));
+
+    public static int GuardianRecordedCount(Journal journal) =>
+        StoryCatalog.GuardianIds.Count(id => SpeciesDiscovered(journal, id));
 
     static bool AllNativeDiscovered(Journal journal, string siteId) =>
         StoryCatalog.NativeSpecies(siteId).All(id => SpeciesDiscovered(journal, id));
@@ -429,6 +443,16 @@ internal static class StoryEngine
             {
                 changed = true;
                 if (QueuePending(journal, StoryCatalog.TitleAlongTheWay, "title", now)) changed = true;
+            }
+        }
+
+        if (EndgameComplete(journal) && !story.Collectibles.Contains(StoryCatalog.TitleVolumeComplete))
+        {
+            if (GrantReward(journal, EndgameReward, data, now)) changed = true;
+            else if (story.Collectibles.Add(StoryCatalog.TitleVolumeComplete))
+            {
+                changed = true;
+                if (QueuePending(journal, StoryCatalog.TitleVolumeComplete, "title", now)) changed = true;
             }
         }
 

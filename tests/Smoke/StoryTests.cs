@@ -619,6 +619,52 @@ internal static class StoryTests
         Console.WriteLine("PASS 30-species title, native 10-species postcards, external isolation and repeat stability");
     }
 
+    static void Endgame(ContentSnapshot content)
+    {
+        var stamp = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.FromHours(8));
+        var all = new Journal();
+        foreach (var species in Species.All)
+            all.Codex.Add(Discovered(species.Id, stamp));
+        R(StoryEngine.NativeDiscoveredCount(all) == 30 && StoryEngine.GuardianRecordedCount(all) == 3 &&
+            !StoryEngine.EndgameComplete(all), "All species without epilogue is not endgame complete");
+        StoryEngine.Evaluate(all, content, stamp);
+        R(!all.Story.Collectibles.Contains(StoryCatalog.TitleVolumeComplete) &&
+            !all.Story.ClaimedRewards.Contains("reward:vol1.endgame.complete"),
+            "Endgame reward waits for hidden epilogue");
+        all.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+        all.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+        all.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+        R(StoryEngine.Evaluate(all, content, stamp) && StoryEngine.EpilogueCompleted(all) &&
+            StoryEngine.EndgameComplete(all) && all.Story.Collectibles.Contains(StoryCatalog.TitleVolumeComplete) &&
+            all.Story.ClaimedRewards.Contains("reward:vol1.endgame.complete"),
+            "All 30 species plus epilogue grants endgame title");
+        R(all.Story.PendingNotices.Count(n => n.Id == StoryCatalog.TitleVolumeComplete && n.Kind == "title") == 1 &&
+            all.Coins == 0, "Endgame title notice queued once with no coins");
+        int pending = all.Story.PendingNotices.Count;
+        int collectibles = all.Story.Collectibles.Count;
+        R(!StoryEngine.Evaluate(all, content, stamp) &&
+            all.Story.PendingNotices.Count == pending && all.Story.Collectibles.Count == collectibles,
+            "Endgame repeat Evaluate stable");
+
+        var partial = new Journal();
+        foreach (var species in Species.All.Where(s => s.Id != "28"))
+            partial.Codex.Add(Discovered(species.Id, stamp));
+        partial.Story.CompletedChapters.Add(StoryCatalog.EpilogueEvent);
+        StoryEngine.Evaluate(partial, content, stamp);
+        R(!StoryEngine.EndgameComplete(partial) &&
+            !partial.Story.Collectibles.Contains(StoryCatalog.TitleVolumeComplete),
+            "Missing one native species keeps endgame reward locked");
+
+        var defense = new Journal();
+        foreach (var species in Species.All)
+            defense.Codex.Add(Discovered(species.Id, stamp));
+        defense.Story.CompletedChapters.Add(StoryCatalog.EpilogueEvent);
+        R(StoryEngine.Evaluate(defense, content, stamp) && StoryEngine.EndgameComplete(defense) &&
+            defense.Story.Collectibles.Contains(StoryCatalog.TitleVolumeComplete),
+            "Defensive endgame grant for completed epilogue and full codex");
+        Console.WriteLine("PASS endgame collection title: 30 species + epilogue gating, one-time notice and repeat stability");
+    }
+
     static void Keepsakes(DirectoryInfo root, ContentSnapshot content)
     {
         var seedPity = new PityState(3, 4, 5, 6);
@@ -1035,6 +1081,7 @@ internal static class StoryTests
             ChapterThree(root, content);
             Epilogue(content);
             DiscoveriesAndPostcards(content);
+            Endgame(content);
             Keepsakes(root, content);
             SellGuide(root, content);
             ExternalFixture(root, content);

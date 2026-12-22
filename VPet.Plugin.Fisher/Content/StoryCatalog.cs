@@ -51,6 +51,8 @@ internal static class StoryCatalog
 
     public const string TitleAlongTheWay = "title:along_the_way";
     public const string TitleMessenger = "title:ferry_messenger";
+    public const string TitleVolumeComplete = "title:vol1_complete";
+    public static readonly string[] GuardianIds = ["09", "19", "29"];
 
     public static readonly string[] PrologueLines =
     [
@@ -199,6 +201,7 @@ internal static class StoryCatalog
         new("title:lighthouse_recorder", "title", "灯塔记录员", "完成第三章「潮汐彼岸」，接过守灯人的旧航线图。"),
         new(TitleAlongTheWay, "title", "沿途拾光", "发现首卷全部 30 种原生鱼，将沿途每一缕水光拾进日记。"),
         new(TitleMessenger, "title", "渡口传书人", "走完首卷三章并拓印三王图鉴，替历任记录员再传一程。"),
+        new(TitleVolumeComplete, "title", "远游执笔人", "集齐首卷全部 30 种原生鱼并完成隐藏尾声「旧船票的背面」，在琥珀灯光下为这一卷留住水声与墨痕。"),
         new("collectible:barehook_ordinary", "collectible", "空钩余韵",
             "在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。"),
         new("collectible:barehook_boss", "collectible", "无饵之证",
@@ -226,6 +229,22 @@ internal static class StoryCatalog
 
     public static StoryCollectibleDef Collectible(string id) =>
         Collectibles.FirstOrDefault(c => c.Id == id);
+
+    public static string GuardianSite(string speciesId) => speciesId switch
+    {
+        "09" => LakeSiteId,
+        "19" => CreekSiteId,
+        "29" => CoastSiteId,
+        _ => ""
+    };
+
+    public static string GuardianRubbing(string speciesId) => speciesId switch
+    {
+        "09" => "Endgame/king_09.png",
+        "19" => "Endgame/king_19.png",
+        "29" => "Endgame/king_29.png",
+        _ => null
+    };
 
     public static string KeepsakeForSite(string siteId) => siteId switch
     {

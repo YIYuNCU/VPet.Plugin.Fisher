@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
 
     <UseWPF>true</UseWPF>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>
@@ -13,7 +13,7 @@
     <Content Include="../docs/0.3.2/pack.schema.json" Link="pack.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../docs/0.3.2/pack.schema.v1_1.json" Link="pack.schema.v1_1.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../docs/0.3.2/pack.schema.v1_2.json" Link="pack.schema.v1_2.json" CopyToOutputDirectory="PreserveNewest" />
-    <GameAssets Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png;Art\Fish\*.png;Art\Audio\*.mp3;Art\Pet\**\*.png;Art\Story\**\*.png" />
+    <GameAssets Include="Art\Lake.png;Art\Creek.png;Art\CoastPainted.png;Art\Fish\*.png;Art\Audio\*.mp3;Art\Pet\**\*.png;Art\Story\**\*.png;Art\Endgame\*.png" />
     <Content Include="@(GameAssets)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="1350_桌宠钓鱼日记\**" />
     <EmbeddedResource Remove="1350_桌宠钓鱼日记\**" />

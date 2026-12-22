@@ -98,6 +98,44 @@ public partial class FishingWindow
             box.Children.Add(Label(Tr("已获得"),12));
             items.Children.Add(Card(box));
         }
+        Body.Children.Add(Label(Tr("终局收集"),17,true));
+        Body.Children.Add(Label(Format("首卷原生鱼 {0}/30 · 三鱼王 {1}/3",
+            StoryEngine.NativeDiscoveredCount(Journal),StoryEngine.GuardianRecordedCount(Journal)),14));
+        Body.Children.Add(Label(Tr("三鱼王拓印"),15,true));
+        var guardians=new UniformGrid { Columns=3 };
+        foreach (var speciesId in StoryCatalog.GuardianIds)
+        {
+            if (!StoryEngine.SpeciesDiscovered(Journal,speciesId))
+            {
+                var locked=new StackPanel();
+                locked.Children.Add(Label(Tr("未记录"),14,true));
+                guardians.Children.Add(Card(locked));
+                continue;
+            }
+            var box=new StackPanel();
+            var image=Picture(StoryCatalog.GuardianRubbing(speciesId),210,140);
+            if (image.Source!=null) box.Children.Add(image);
+            var fish=Data.Fish.FirstOrDefault(f=>f.SaveId==speciesId);
+            box.Children.Add(Label(Join(fish!=null ? Text(fish.Name) : speciesId,Tr("鱼王")),14,true));
+            box.Children.Add(Label(Join(SiteNameOf(StoryCatalog.GuardianSite(speciesId)),Tr("已记录")),12));
+            guardians.Children.Add(Card(box));
+        }
+        Body.Children.Add(guardians);
+        Body.Children.Add(Label(Tr("在对应钓场钓获或于图鉴记录鱼王后，拓印插画便会点亮。"),12));
+        Body.Children.Add(Label(Tr("终局奖励"),15,true));
+        var endgameReward=StoryCatalog.Collectible(StoryCatalog.TitleVolumeComplete);
+        if (endgameReward!=null && Journal.Story.Collectibles.Contains(endgameReward.Id))
+        {
+            var box=new StackPanel();
+            box.Children.Add(Label(Join(Tr(endgameReward.Name),Tr("称号")),14,true));
+            box.Children.Add(Label(Tr(endgameReward.Description),13));
+            box.Children.Add(Label(Tr("已获得"),12));
+            Body.Children.Add(Card(box));
+        }
+        else
+        {
+            Body.Children.Add(Card(Label(Tr("集齐首卷 30 种原生鱼并完成隐藏尾声「旧船票的背面」后获得。"))));
+        }
     }
 
     string SiteNameOf(string siteId)
