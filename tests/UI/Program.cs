@@ -62,7 +62,7 @@ class Program
         window.UpdateLayout();
     }
     static void Select(string name) => Click(Body<Button>().FirstOrDefault(b=>b.Content as string==name)
-        ?? throw new Exception($"Button {name} missing in {window.PanelTitle.Text}"));
+        ?? throw new Exception($"Button {name} missing in {window.PanelTitle.Text}; buttons={string.Join("|",Body<Button>().Select(b=>b.Content?.ToString()))}; state={session.Manual.State}"));
     static void SkipStory()
     {
         for (int i=0; i<16 && window.Overlay.IsVisible && Body<Button>().Any(b=>b.Content as string=="跳过对话");i++)
@@ -411,7 +411,7 @@ class Program
         Click(window.ClosePanel);
         await Task.Delay(380);
         window.Input(true); await Task.Delay(500); window.Input(false);
-        Assert(session.Manual.State==Phase.Waiting,"Cast");
+        Assert(session.Manual.State==Phase.Waiting,$"Cast state={session.Manual.State} panel={window.PanelTitle.Text} bait={set.Bait} site={session.SiteId}");
         await Shot("casting",600);
         await Wait(()=>session.Manual.State==Phase.Bite,900);
         window.Input(true);

@@ -90,7 +90,8 @@ public partial class FishingWindow : Window
 
         timer.Tick += OnTick;
         Loaded += (_, _) => UpdateVisibility();
-        Deactivated += (_, _) => CancelInput();
+        // Fixture UI tests run on a shared desktop and must not fail when another window takes focus.
+        Deactivated += (_, _) => { if (!settings.TestFixture) CancelInput(); };
         StateChanged += (_, _) => UpdateVisibility();
         IsVisibleChanged += (_, _) => UpdateVisibility();
         Activated += (_, _) => ApplyTheme();
