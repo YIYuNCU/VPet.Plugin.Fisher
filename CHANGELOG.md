@@ -1,5 +1,16 @@
 # Fisher 开发记录
 
+## 0.9.0 · 公开测试 / 发布候选：终局收集与三鱼王展示插画（2026-12-23，本地实现、自动化验证与候选 ZIP 打包；未部署 Steam VPet、未打标签、未推送）
+
+- 版本与存档：工程版本 `0.9.0`、清单 `ver#900`、DLL `0.9.0.0`；存档维持 `Version=2, Revision=4`，无新增字段、无迁移。
+- **终局收集**：日记面板新增「终局收集」区，显示「首卷原生鱼 {0}/30 · 三鱼王 {1}/3」进度与「三鱼王拓印」插画槽；按历史图鉴解锁 09/19/29 三鱼王展示插画，未记录仅显示「未记录」占位、不泄露鱼名/不剧透；新增终局收集称号「远游执笔人」（`title:vol1_complete`），集齐首卷 30 种原生鱼并完成隐藏尾声「旧船票的背面」后由 `StoryEngine.Evaluate` 幂等发放（一次性待播通知，不重复发奖、不发渔币），写入现有 `Story.Collectibles`/`ClaimedRewards`；收集品总数 13→14。
+- **三鱼王展示插画**：使用负责人提供的本地 `本地配置` 配置路径（未读取/输出/提交配置或凭据），通过 `tools/lake.py --provider 制作工具 --protocol 美术制作` 生成；先 `--check` 离线校验，09 样图经负责人审批后依次生成 19/29；三张均为 制作工具 实测 `1248×832 RGB`，原始图保存在 `artifacts/channel-tests/endgame/`，无损复制至 `VPet.Plugin.Fisher/Art/Endgame/king_09/19/29.png`，提示词 `docs/prompts/endgame/`，清单 `docs/0.9.0/ENDGAME_ART.json`。
+- **文案全部交由 `文案设计` 的 `文案设计`（文案）**：阅读既有四语 `.lps`/`info.lps`/`docs/0.8.0/COPY_HE.json` 后创作 10 条新词条并更新四语简介，累计记录见 `docs/0.9.0/COPY_HE.json`（87 项）；四语 `.lps` 各 **671 键**对齐（0 重复/0 缺失、键集一致、占位符一致）；未剧透三鱼王具体名称。
+- **版本/打包**：`VPet.Plugin.Fisher.csproj` 版本 `0.9.0`、`GameAssets` 加入 `Art\Endgame\*.png`；`tools/package.py` 白名单与 `tests/Scan/Program.cs` 同步 `ver#900` / `0.9.0.0`；候选包 123 文件（120→123）。
+- **测试**：Smoke 新增终局称号门控/一次性通知/重复稳定/缺一不可/旧档防御性发放断言，`EconomyTests` 收集品 14 项与映射断言；UI `--story-only` 新增日记终局锁定态（0/30、0/3、3 个未记录）、全收集后 3 张插画与「远游执笔人」断言及 `story-endgame.png` 截图。
+- **验证（最终候选构建 `a0027f0`）**：Release Rebuild 0 警告 0 错误；Smoke 全部 PASS；`docs/0.3.2/check.py` PASS；Simulation 重跑 164 行仅生成日期行不同、数值零漂移；`Simulation`/`Scan`/`Check` 编译 0/0；真实 WPF `Check.exe` 默认两轮（`20 reopens, peers=0, alive=0` 两次）、`--story-only`、`--story-gallery`（11 events / 13 frames）、`--interaction-only`、`--auto`、`--hold-peers`（`peers=40, alive=0`）、`--perf`（DPI=2、CPU=38.4%、WS=168.2 MiB、private=161.6 MiB、无 WebView）全部 EXIT=0 PASS；`tools/package.py` 生成 `artifacts/build/Fisher-local-WPF.zip` **123 文件**，85,835,222 字节，1/1 DLL 扫描无阻止项，DLL `0.9.0+a0027f0f30273b20f1bc018f8135e16399672a9e`（SHA-256 `c0d5d3dc57e42f3433e9e60cb0e31f752d9bec2274671f9935b77b3f87f2cfbe`），ZIP SHA-256 `d048b64cbe386ea9a984c43745188953fae8453c04bbc1c41dae7c824d37985d`，候选归档 `artifacts/releases/Fisher-0.9.0-a0027f0-WPF.zip`。
+- **未做/待办**：两小时自动回归按负责人 2026-12-23 指示不做；未部署 Steam VPet、未打标签/推送/上架；真实宿主人工验收、高 DPI/物理多屏视觉待负责人执行；详见 [0.9.0 验收记录](docs/0.9.0/RESULTS.md)。
+
 ## 0.8.0 · 每日订单与委托（2026-12-22，本地实现、自动化验证、人工验收并部署 Steam VPet，已打 `v0.8.0` 标签并推送）
 
 - 2026-12-22 人工验收与发布：负责人确认 0.8.0 人工验收通过；随后打附注标签 `v0.8.0`，推送 `master` 与 `v0.8.0` 标签到 `origin`（未上架商店）。
