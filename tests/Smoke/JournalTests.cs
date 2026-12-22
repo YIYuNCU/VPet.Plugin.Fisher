@@ -450,6 +450,32 @@ internal static class JournalTests
             Require(originReloaded.BagCount == 2 && !originReloaded.Full,
                 "0.7.1+ fish count toward bag while Legacy does not");
 
+            // Clear-all removes journal, every backup and read-only copies, then starts fresh.
+            file = Fresh(root, "clear-all", out folder);
+            ModStorage.Save(new Journal
+            {
+                Coins = 500, Experience = 200,
+                Inventory = [new FishInstance(Guid.NewGuid(), "01", 300, stamp, false)],
+                Codex = [new CodexEntry("01", 1, 300, stamp, 0)]
+            });
+            File.WriteAllText(Path.Combine(folder, "journal.json.bak"), "backup");
+            File.WriteAllText(Path.Combine(folder, "journal.v1.backup.json"), "v1");
+            File.WriteAllText(Path.Combine(folder, "journal.v2r1.backup.json"), "r1");
+            File.WriteAllText(Path.Combine(folder, "journal.v2r2.backup.json"), "r2");
+            File.WriteAllText(Path.Combine(folder, "journal.readonly.1.json"), "ro");
+            var clearSvc = new SettlementService(() => content);
+            Require(clearSvc.ClearAllData() && !clearSvc.ReadOnly &&
+                clearSvc.Journal.Inventory.Count == 0 && clearSvc.Journal.Codex.Count == 0 &&
+                clearSvc.Journal.Coins == 0 && clearSvc.Journal.Experience == 0 &&
+                clearSvc.Journal.Story.CompletedChapters.Count == 0 &&
+                Directory.GetFiles(folder, "journal*").Length == 0,
+                "Clear all data resets journal and removes all backups");
+            File.WriteAllBytes(file, "not a journal"u8.ToArray());
+            var corruptClear = new SettlementService(() => content);
+            Require(corruptClear.ReadOnly && corruptClear.ClearAllData() && !corruptClear.ReadOnly &&
+                corruptClear.Journal.Inventory.Count == 0 && !File.Exists(file),
+                "Clear all data recovers a corrupted read-only save");
+
             // Read-only mode disables manual, automatic and lock writes, and leaves bytes untouched.
             file = Fresh(root, "readonly", out folder);
             var corrupt = "not a journal"u8.ToArray();

@@ -273,6 +273,24 @@ internal sealed class FishingSession
         return result;
     }
 
+    public bool ClearAllData()
+    {
+        if (Running) Stop();
+        owner = null;
+        pending = null;
+        pendingGrams = 0;
+        pendingSiteId = null;
+        pendingHighTide = false;
+        Manual = new();
+        manualLost = false;
+        LastRecord = false;
+        LastXp = 0;
+        var ok = settlement.ClearAllData();
+        store.Publish();
+        Changed?.Invoke();
+        return ok;
+    }
+
     public bool Recover(string source)
     {
         if (Running) Stop();

@@ -146,6 +146,14 @@ public class FisherPlugin : MainPlugin
         UpdateMenu();
     }
 
+    internal bool ClearAllData()
+    {
+        if (session == null) return false;
+        var ok = session.ClearAllData();
+        if (ok) settings?.Render();
+        return ok;
+    }
+
     internal void NotifySettingsChanged()
     {
         MW.Dispatcher.Invoke(() =>

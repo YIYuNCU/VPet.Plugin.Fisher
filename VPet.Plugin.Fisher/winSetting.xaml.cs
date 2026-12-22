@@ -78,7 +78,7 @@ namespace VPet.Plugin.Fisher
             SetWeather(SlWeatherSpecial, LbWeatherSpecial, plugin.Set.WeatherSpecial);
             CbDefaultDuration.Items.Clear();
             foreach (string value in new[] { "15", "30", "60", "0" })
-                CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : value, Tag = value });
+                CbDefaultDuration.Items.Add(new ComboBoxItem { Content = value == "0" ? "不限时".Translate() : $"{value} {"分钟".Translate()}", Tag = value });
             CbDefaultDuration.SelectedItem = CbDefaultDuration.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == plugin.Set.Duration)
                 ?? CbDefaultDuration.Items[1];
             void Bind(Switch box)
@@ -104,16 +104,16 @@ namespace VPet.Plugin.Fisher
         void SetWeather(Slider slider, TextBlock label, int value)
         {
             slider.Value = Math.Clamp(value, 0, 100);
-            label.Text = slider.Value + "%";
+            label.Text = slider.Value.ToString("0");
         }
         void UpdateWeatherLabels()
         {
-            LbWeatherSunny.Text = SlWeatherSunny.Value + "%";
-            LbWeatherCloudy.Text = SlWeatherCloudy.Value + "%";
-            LbWeatherLightRain.Text = SlWeatherLightRain.Value + "%";
-            LbWeatherHeavyRain.Text = SlWeatherHeavyRain.Value + "%";
-            LbWeatherFog.Text = SlWeatherFog.Value + "%";
-            LbWeatherSpecial.Text = SlWeatherSpecial.Value + "%";
+            LbWeatherSunny.Text = SlWeatherSunny.Value.ToString("0");
+            LbWeatherCloudy.Text = SlWeatherCloudy.Value.ToString("0");
+            LbWeatherLightRain.Text = SlWeatherLightRain.Value.ToString("0");
+            LbWeatherHeavyRain.Text = SlWeatherHeavyRain.Value.ToString("0");
+            LbWeatherFog.Text = SlWeatherFog.Value.ToString("0");
+            LbWeatherSpecial.Text = SlWeatherSpecial.Value.ToString("0");
         }
 
         void UpdateModeControls()
@@ -126,15 +126,17 @@ namespace VPet.Plugin.Fisher
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
             SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
             BtnTestSound.IsEnabled = plugin.Set.SoundEnabled && plugin.Set.SoundVolume > 0;
-            string nibbles = profile.MaxNibbles == int.MaxValue ? "不限".Translate() : profile.MaxNibbles.ToString();
-            string autoText = profile.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）".Translate() : "禁止自动钓鱼".Translate();
+            string autoText = (profile.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼").Translate();
             string bonus = profile.CoinMultiplier > 1m || profile.XpMultiplier > 1.0
-                ? $" · {"渔币".Translate()} ×{profile.CoinMultiplier:0.##} · {"经验".Translate()} ×{profile.XpMultiplier:0.##}"
+                ? $" · {"渔币".Translate()}/{"经验".Translate()} ×{profile.CoinMultiplier:0.##}/×{profile.XpMultiplier:0.##}"
                 : "";
-            string weather = profile.Mode == FishingMode.Custom
-                ? $" · {"天气概率".Translate()} {profile.Weather.Sunny}/{profile.Weather.Cloudy}/{profile.Weather.LightRain}/{profile.Weather.HeavyRain}/{profile.Weather.Fog}/{profile.Weather.Special}"
-                : "";
-            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {"力度速度".Translate()} ×{profile.BarSpeed:0.00} · {"试探上限".Translate()} {nibbles} · {autoText}{bonus}{weather}";
+            string tag = profile.Mode switch
+            {
+                FishingMode.Nightmare => " · " + "冲刺/卸力看颜色".Translate(),
+                FishingMode.Custom => " · " + "不计图鉴与剧情".Translate(),
+                _ => ""
+            };
+            ModeSummary.Text = $"{"候鱼时间".Translate()} {profile.WaitMin:0}–{profile.WaitMax:0}s · {"脱钩基础值".Translate()} {profile.UnhookBase:0} · {autoText}{bonus}{tag}";
         }
 
         void SaveSettings()
@@ -211,6 +213,33 @@ namespace VPet.Plugin.Fisher
                 SlCustomWaitMin.Value = SlCustomWaitMax.Value;
             loadingSettings = false;
             SaveSettings();
+        }
+
+        private void ClearProgress_Click(object sender, RoutedEventArgs e)
+        {
+            ClearProgressNotice.Text = "";
+            ClearProgress.IsEnabled = false;
+            ClearProgressConfirm.Visibility = Visibility.Visible;
+            ConfirmClearProgress.Focus();
+        }
+
+        private void CancelClearProgress_Click(object sender, RoutedEventArgs e)
+        {
+            ClearProgressConfirm.Visibility = Visibility.Collapsed;
+            ClearProgress.IsEnabled = true;
+        }
+
+        private void ConfirmClearProgress_Click(object sender, RoutedEventArgs e)
+        {
+            if (!plugin.ClearAllData())
+            {
+                ClearProgressNotice.Text = "清除失败，请检查数据目录权限。".Translate();
+                return;
+            }
+            ClearProgressConfirm.Visibility = Visibility.Collapsed;
+            ClearProgress.IsEnabled = true;
+            ClearProgressNotice.Text = "存档已清除。".Translate();
+            Render();
         }
 
         private void WeatherOdds_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -302,7 +331,8 @@ namespace VPet.Plugin.Fisher
             }
             foreach (var pack in data.Packs)
             {
-                string apiStatus = pack.Outdated ? " · 过时（禁止打开）" : pack.Status == "NeedsUpdate" ? " · 需要更新 Fisher" : "";
+                string apiStatus = pack.Outdated ? " · " + "已过时".Translate()
+                    : pack.Status == "NeedsUpdate" ? " · " + "需更新模组".Translate() : "";
                 var enabled = new CheckBox { Content = $"{pack.Name.Text(LocalizeCore.CurrentCulture ?? "zh-Hans", s=>s.Translate())} · {pack.Id} {pack.Version} · API {pack.ApiVersion}{apiStatus}",
                     IsChecked = pack.Enabled, IsEnabled = !plugin.Store.Pending && pack.Status == "Ok", Foreground=Foreground, Margin=new Thickness(0,6,0,6) };
                 enabled.Click += (_,_) =>

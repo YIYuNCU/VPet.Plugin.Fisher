@@ -139,13 +139,14 @@ internal static class StoryEngine
         string id = boss ? BareHookBossCollectible : BareHookOrdinaryCollectible;
         if (!story.Collectibles.Add(id)) return 0;
         long coins = boss ? 3000 : 600;
-        int nectar = boss ? 15 : 5;
+        int nectarPortions = boss ? 15 : 5;
+        int nectarUses = nectarPortions * 10; // Nectar is 10 uses per portion.
         if (journal.Coins > long.MaxValue - coins) journal.Coins = long.MaxValue;
         else journal.Coins += coins;
         if (journal.BaitUses != null)
         {
             long current = journal.BaitUses.TryGetValue(ContentSnapshot.Nectar, out var uses) ? uses : 0;
-            journal.BaitUses[ContentSnapshot.Nectar] = (int)Math.Clamp(current + nectar, 0, 1_000_000_000L);
+            journal.BaitUses[ContentSnapshot.Nectar] = (int)Math.Clamp(current + nectarUses, 0, 1_000_000_000L);
         }
         QueuePending(journal, id, "collectible", now == default ? DateTimeOffset.Now : now);
         return coins;

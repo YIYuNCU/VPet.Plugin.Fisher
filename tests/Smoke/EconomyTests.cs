@@ -342,7 +342,7 @@ internal static class EconomyTests
         R(bareSvc.OnManualBite(bareNormalRound, bareNormal, "creek", FishingMode.Nightmare, bareNormal.Max) &&
             bareSvc.Commit(bareNormalRound, bareNormal, new FixedRandom(), FishOrigin.Manual, bareNormal.Max,
                 "creek", null, false, FishingMode.Nightmare) is { } bareNormalCatch &&
-            bareSvc.Journal.Coins == 600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 5 &&
+            bareSvc.Journal.Coins == 600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 50 &&
             bareSvc.Journal.Story.Collectibles.Contains(StoryEngine.BareHookOrdinaryCollectible) &&
             bareSvc.Journal.Story.PendingNotices.Any(n => n.Id == StoryEngine.BareHookOrdinaryCollectible),
             "Bare hook ordinary fish reward");
@@ -352,7 +352,7 @@ internal static class EconomyTests
             bareSvc.OnManualBite(bareBossRound, bareBoss, "lake", FishingMode.Nightmare, bareBoss.Max) &&
             bareSvc.Commit(bareBossRound, bareBoss, new FixedRandom(), FishOrigin.Manual, bareBoss.Max,
                 "lake", null, false, FishingMode.Nightmare) is { } bareBossCatch &&
-            bareSvc.Journal.Coins == 3600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 20 &&
+            bareSvc.Journal.Coins == 3600 && bareSvc.Journal.BaitUses[ContentSnapshot.Nectar] == 200 &&
             bareSvc.Journal.Story.Collectibles.Contains(StoryEngine.BareHookBossCollectible),
             "Bare hook boss reward");
         var bareRepeatRound = Guid.NewGuid();

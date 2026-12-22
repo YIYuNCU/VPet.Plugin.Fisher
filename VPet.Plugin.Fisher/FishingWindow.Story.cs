@@ -58,7 +58,7 @@ public partial class FishingWindow
             if (seen.Contains(chapter.IntroEventId))
                 replay.Add((chapter.IntroEventId, Join(Tr(chapter.Title), Tr("开场"))));
             if (seen.Contains(chapter.CompleteEventId))
-                replay.Add((chapter.CompleteEventId, Join(Tr(chapter.Title), Tr("完成"))));
+                replay.Add((chapter.CompleteEventId, Join(Tr(chapter.Title), Tr("结语"))));
         }
         if (seen.Contains(StoryCatalog.EpilogueEvent))
             replay.Add((StoryCatalog.EpilogueEvent, Tr(StoryCatalog.EpilogueTitle)));
@@ -109,8 +109,15 @@ public partial class FishingWindow
     {
         var list = new List<string>();
         if (reward == null) return [];
-        if (reward.AutoDevice) list.Add(Tr("自动钓鱼装置"));
+        if (reward.AutoDevice) list.Add(Tr("自动钓鱼装置（三章后启用）"));
         if (reward.BagCapacity > 0) list.Add(Format("鱼篓容量提升至 {0}", reward.BagCapacity));
+        if (reward.Id == "reward:vol1.ch1.complete")
+        {
+            list.Add(Tr("湖畔之外水势更急，先备好轻木竿。"));
+            list.Add(Tr("新水岸工料更贵，青竹竿只适合湖畔。"));
+        }
+        else if (reward.Id == "reward:vol1.ch2.complete")
+            list.Add(Tr("海岸工料再涨，留意钓竿与修理费。"));
         if (reward.Coins > 0) list.Add(reward.Coins + " " + Tr("渔币"));
         if (!string.IsNullOrEmpty(reward.BaitId) && reward.BaitUses > 0)
         {

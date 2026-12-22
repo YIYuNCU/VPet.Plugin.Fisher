@@ -776,6 +776,23 @@ internal sealed class SettlementService
         return new(ok, 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
+    public bool ClearAllData()
+    {
+        try
+        {
+            ModStorage.DeleteJournalFiles();
+            var opened = ModStorage.Open(content?.Invoke());
+            Apply(opened);
+            if (!ReadOnly) EnsureFixture();
+            return !ReadOnly;
+        }
+        catch (Exception e) when (StorageError(e))
+        {
+            ReadOnly = true; Error = true; Issue = JournalMessages.ValidationFailed;
+            return false;
+        }
+    }
+
     public bool Recover(string source)
     {
         var opened = ModStorage.Recover(source, content?.Invoke());

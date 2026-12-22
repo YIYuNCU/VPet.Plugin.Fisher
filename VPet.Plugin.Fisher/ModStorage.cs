@@ -814,6 +814,17 @@ internal static class ModStorage
         }
     }
 
+    internal static void DeleteJournalFiles()
+    {
+        lock (writer)
+        {
+            string folder = Folder;
+            if (!Directory.Exists(folder)) return;
+            foreach (var path in Directory.GetFiles(folder, "journal*"))
+                File.Delete(path);
+        }
+    }
+
     public static Journal Append(FishInstance fish, ContentSnapshot snapshot = null, Guid? expectedSaveId = null)
     {
         lock (writer)

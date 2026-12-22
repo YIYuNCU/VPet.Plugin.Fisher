@@ -523,7 +523,7 @@ public partial class FishingWindow : Window
         if (notice.Length == 0 && journal.AutoDeviceDurability is int device && device*5<=ContentSnapshot.AutoDeviceMax)
             notice = Join(Tr("装置耐久预警"),Format("耐久 {0}/{1}",device,ContentSnapshot.AutoDeviceMax));
         NoticeText.Text = notice;
-        AlertText.Text = session.ReadOnly ? Tr(session.JournalIssue) : Tr("渔获未保存");
+        AlertText.Text = session.ReadOnly ? Join(Tr("存档只读"), Tr(session.JournalIssue)) : Tr("渔获未保存");
         Alert.Visibility = ShowIf(session.ReadOnly || session.Unsaved);
         canCast = Lake.LoadedScene && resourceNotice.Length == 0 && !session.ReadOnly && !journal.Full && fit is not (Fit.Empty or Fit.Invalid);
         RefreshAuto(reattach);
@@ -650,7 +650,7 @@ public partial class FishingWindow : Window
             string warningLabel = WarningLabel(round.ModeProfile.Mode, round.Warning);
             WarningText.Text = warningLabel;
             WarningText.Visibility = ShowIf(warningLabel.Length > 0);
-            if (hasWarning && !settings.HighContrastHints)
+            if (hasWarning)
                 Warning.Background = round.Warning == "sprint" ? SprintWarning : ReleaseWarning;
             string hook = Now-Lake.StateAt < 1.6 ? Tr(round.Hook switch
             {

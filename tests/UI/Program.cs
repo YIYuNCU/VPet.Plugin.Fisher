@@ -252,7 +252,7 @@ class Program
         Click(window.SiteButton);
         Click(Body<Button>()[1]);
         Click(window.AutoButton);
-        Assert(Body<RadioButton>().Any(b=>b.IsChecked==true && (string)b.Content=="30"),"Default duration");
+        Assert(Body<RadioButton>().Any(b=>b.IsChecked==true && (b.Content?.ToString() ?? "").StartsWith("30")),"Default duration");
         await Shot("auto-setup");
         Select("开始钓鱼");
         Assert(session.Running && !window.Act.IsEnabled && !window.BaitButton.IsEnabled,"Automatic");

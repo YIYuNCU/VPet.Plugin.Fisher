@@ -121,39 +121,43 @@
                                 <ComboBox x:Name="CbCustomUnhook" Grid.Row="2" Grid.Column="2" Margin="5,4"
                                         Style="{DynamicResource StandardComboBoxStyle}" FontSize="14" SelectionChanged="CustomUnhook_Changed" />
                             </Grid>
-                            <TextBlock Text="{ll:Str 天气概率}" VerticalAlignment="Center" Margin="10,6,10,2" />
-                            <WrapPanel Margin="10,0,10,2">
+                            <StackPanel Orientation="Horizontal" Margin="10,6,10,2">
+                                <TextBlock Text="{ll:Str 天气概率}" VerticalAlignment="Center" />
+                                <TextBlock Text="{ll:Str 按比例换算}" FontSize="12" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource DARKPrimaryDark}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <UniformGrid Columns="2" Margin="10,0,10,2">
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 晴天}" Width="48" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherSunny" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherSunny" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 晴天}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherSunny" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherSunny" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 多云}" Width="48" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherCloudy" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherCloudy" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 多云}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherCloudy" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherCloudy" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 小雨}" Width="48" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherLightRain" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherLightRain" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 小雨}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherLightRain" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherLightRain" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 大雨}" Width="48" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherHeavyRain" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherHeavyRain" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 大雨}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherHeavyRain" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherHeavyRain" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 大雾}" Width="48" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherFog" Width="82" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherFog" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 大雾}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherFog" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherFog" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
-                                    <TextBlock Text="{ll:Str 特殊天气}" Width="56" VerticalAlignment="Center" />
-                                    <Slider x:Name="SlWeatherSpecial" Width="78" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LbWeatherSpecial" Width="38" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{ll:Str 特殊天气}" Width="44" VerticalAlignment="Center" />
+                                    <Slider x:Name="SlWeatherSpecial" Width="96" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WeatherOdds_Changed" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LbWeatherSpecial" Width="30" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
-                            </WrapPanel>
+                            </UniformGrid>
                         </StackPanel>
                         <TextBlock Grid.Row="3" Text="{ll:Str 钓鱼音效}" VerticalAlignment="Center" Margin="10,0" />
                         <pu:Switch x:Name="CbSoundEnabled" Grid.Row="3" Grid.Column="2" Margin="5,0"
@@ -247,6 +251,28 @@
                             Padding="12,6" Margin="10,4,10,8" HorizontalAlignment="Left"
                             Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
                             BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                    <Button x:Name="ClearProgress" Content="{ll:Str 清除存档}" Click="ClearProgress_Click"
+                            Padding="12,6" Margin="10,4,10,4" HorizontalAlignment="Left"
+                            Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                    <Border x:Name="ClearProgressConfirm" Visibility="Collapsed" Margin="10,2,10,6" Padding="10"
+                            Background="{DynamicResource PrimaryLight}" CornerRadius="6">
+                        <StackPanel>
+                            <TextBlock Text="{ll:Str 将清除鱼篓、图鉴、剧情、渔币与全部备份，无法恢复；设置与内容包保留。}"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="ConfirmClearProgress" Content="{ll:Str 确认清除}" Click="ConfirmClearProgress_Click"
+                                        Padding="12,6" Margin="0,0,8,0"
+                                        Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                                        BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                                <Button x:Name="CancelClearProgress" Content="{ll:Str 取消}" Click="CancelClearProgress_Click"
+                                        Padding="12,6"
+                                        Background="{DynamicResource PrimaryLighter}" BorderBrush="{DynamicResource SecondaryDark}"
+                                        BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ClearProgressNotice" TextWrapping="Wrap" Margin="10,0,10,8" />
                 </StackPanel>
             </ScrollViewer>
         </TabItem>

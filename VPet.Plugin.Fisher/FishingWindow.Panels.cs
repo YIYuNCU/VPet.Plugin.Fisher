@@ -155,8 +155,13 @@ public partial class FishingWindow
 
     void Choices(string key)
     {
-        string title = key switch { "Site"=>Tr("钓场"), "Rod"=>Tr("钓竿"), "Bait"=>Tr("鱼饵"), _=>BuildBookHeader(Journal) };
-        BeginPanel(key,title.Length>0 ? title : Join(SiteName.Text,Tr("图鉴"),BookCount.Text),key=="Bait" ? 480 : 790);
+        string title = key switch { "Site"=>Tr("钓场"), "Rod"=>Tr("钓竿"), "Bait"=>Tr("鱼饵"), _=>Join(Tr("图鉴"),SiteName.Text) };
+        BeginPanel(key,title,key=="Bait" ? 480 : 790);
+        if (key == "Book")
+        {
+            string progress = BuildBookHeader(Journal);
+            if (progress.Length > 0) Body.Children.Add(Label(progress,12));
+        }
         var grid = new UniformGrid { Columns = key=="Book" ? (ActualWidth < 800 ? 4 : 5) : 3 };
         Body.Children.Add(grid);
         void Option(string name, string path, string info, bool selected, Action apply, RodDef rod = null, bool enabled = true)
@@ -181,8 +186,14 @@ public partial class FishingWindow
         {
             var reasons = BuildSiteLockReasons(Journal);
             foreach (var site in Data.SiteDefs)
-                Option(Text(site.Name),site.Image,reasons[Data.SiteIndex(site.Id)],site.Id==SiteId,
+            {
+                string info = reasons[Data.SiteIndex(site.Id)];
+                if (settings.Rod == ContentSnapshot.Bamboo && site.Id != "lake" &&
+                    session.RodSelectable(ContentSnapshot.Bamboo))
+                    info = Join(info, Tr("需换竿"));
+                Option(Text(site.Name),site.Image,info,site.Id==SiteId,
                     ()=>session.SiteId=site.Id, enabled:session.SiteUnlocked(site.Id));
+            }
         }
         else if (key == "Rod")
         {
@@ -192,7 +203,11 @@ public partial class FishingWindow
                 var owned = session.RodSelectable(rod.Id);
                 bool allowed = RodCost.AllowedAtSite(rod.Id, SiteId);
                 string detail = owned ? Join(Format("耐久 {0}/{1}",d,rod.MaxDurability),d*5<=rod.MaxDurability ? Tr("耐久预警") : "") : Tr("未拥有");
-                if (!allowed) detail = Join(detail, Tr("仅限湖畔使用"));
+                if (rod.Id == ContentSnapshot.Bamboo)
+                    detail = Join(detail, Tr(allowed ? "仅限湖畔使用" : "湖畔专用 · 换竿再用"));
+                else if (owned && RodStress.ExtraWear(rod, Data.At(SiteId).OrderByDescending(f => f.Max).FirstOrDefault(),
+                    Data.At(SiteId).Max(f => f.Max), Site) > 0)
+                    detail = Join(detail, Tr("水急易伤竿"));
                 Option(Text(rod.Name),rod.Icon,detail,rod.Id==Rod.Id,()=>settings.Rod=rod.Id,rod,owned && allowed);
             }
         }
@@ -264,11 +279,20 @@ public partial class FishingWindow
         var custom = new StackPanel { Visibility = ShowIf(settings.FishingMode == FishingMode.Custom) };
         foreach (var mode in Enum.GetValues<FishingMode>())
         {
-            var p = new FishingModeConfig(mode,settings.CustomWaitMin,settings.CustomWaitMax,settings.CustomUnhookBase).Normalized().Profile;
+            var p = new FishingModeConfig(mode,settings.CustomWaitMin,settings.CustomWaitMax,settings.CustomUnhookBase,
+                settings.Weather).Normalized().Profile;
             var option = new StackPanel();
-            option.Children.Add(Label($"{Tr(ModeNames[(int)mode]+"模式")}    {p.WaitMin}–{p.WaitMax}s",16,true));
-            option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase}",Tr("力度速度")+$" ×{p.BarSpeed:0.00}",Tr("试探上限")+" "+(p.MaxNibbles==int.MaxValue ? Tr("不限") : p.MaxNibbles.ToString()),
-                Tr(p.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼"),p.CoinMultiplier>1 ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:F2} / ×{p.XpMultiplier:F2}" : ""),12));
+            option.Children.Add(Label($"{Tr(ModeNames[(int)mode]+"模式")}    {p.WaitMin:0}–{p.WaitMax:0}s",16,true));
+            string gain = p.CoinMultiplier > 1
+                ? $"{Tr("渔币")}/{Tr("经验")} ×{p.CoinMultiplier:0.##}/×{p.XpMultiplier:0.##}" : "";
+            string tag = mode switch
+            {
+                FishingMode.Nightmare => Tr("冲刺/卸力看颜色"),
+                FishingMode.Custom => Tr("不计图鉴与剧情"),
+                _ => ""
+            };
+            string auto = Tr(p.AllowsAutoFishing ? "允许自动钓鱼（完成三章剧情后解锁）" : "禁止自动钓鱼");
+            option.Children.Add(Label(Join($"{Tr("脱钩基础值")} {p.UnhookBase:0}", auto, gain, tag),12));
             var button = ButtonFor(option,()=>
             {
                 if (mode == FishingMode.Custom)
@@ -307,7 +331,12 @@ public partial class FishingWindow
             weatherRow.Children.Add(Label(Tr(weatherNames[i])));
             weatherRow.Children.Add(weatherBoxes[i]);
         }
-        custom.Children.Add(Row(Label(Tr("天气概率")),weatherRow));
+        var weatherPanel = new StackPanel();
+        weatherPanel.Children.Add(Row(Label(Tr("天气概率")),Label(Tr("按比例换算"),12)));
+        weatherRow.HorizontalAlignment = HorizontalAlignment.Center;
+        weatherPanel.Children.Add(weatherRow);
+        custom.Children.Add(weatherPanel);
+        custom.Children.Add(Label(Tr("不计图鉴与剧情"),12));
         custom.Children.Add(ButtonFor(Tr("应用自定义设置"),()=>
         {
             if (!int.TryParse(min.Text,out int a) || !int.TryParse(max.Text,out int b)) return;
@@ -346,7 +375,7 @@ public partial class FishingWindow
         var row=Row();
         foreach (var d in new[] {"15","30","60","0"})
         {
-            var radio = new RadioButton { Content=d=="0" ? Tr("不限时") : d, Margin=new Thickness(10), IsChecked=duration==d };
+            var radio = new RadioButton { Content=d=="0" ? Tr("不限时") : $"{d} {Tr("分钟")}", Margin=new Thickness(10), IsChecked=duration==d };
             radio.Checked += (_,_)=>duration=d;
             row.Children.Add(radio);
         }
@@ -510,12 +539,23 @@ public partial class FishingWindow
             long price=rod!=null ? session.RodRepairQuote(rod)
                 : max>0 ? (long)Math.Ceiling(fullCost*(decimal)(max-remaining)/max) : 0;
             var detail=Format("耐久 {0}/{1}",remaining,max);
+            if (rod != null)
+            {
+                long unit = RodCost.Repair(rod, 1, Journal, Data);
+                detail = Join(detail, unit > 0 ? Format("每耐久 {0}", unit) : Tr("免费修"));
+            }
             var warning=remaining*5<=max ? Tr(rod==null ? "装置耐久预警" : "钓竿耐久预警") : "";
+            int mapFactor = RodCost.MapFactor(Journal, Data);
             Item(name,rod?.Icon,Join(detail,warning),Tr(remaining>=max ? "耐久已满" : "修理"),price,remaining>=max ? null :
-                ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price)),
+                ()=>Confirm("确认修理",Join(name,detail+" → "+max,Format("价格 {0}",price),
+                    rod!=null && mapFactor>1 ? Format("行情 ×{0}", mapFactor) : ""),
                     ()=>rod==null ? session.RepairDevice() : session.RepairRod(rod.Id),"修理完成"),rod);
         }
-        Body.Children.Add(Label(Tr("钓竿"),17,true));
+        var rodHeader = Row(Label(Tr("钓竿"),17,true));
+        var factorLabel = Label(Format("行情 ×{0}", RodCost.MapFactor(Journal, Data)),12);
+        factorLabel.ToolTip = Format("随已解锁钓场浮动 · {0} 处", RodCost.MapStage(Journal, Data));
+        rodHeader.Children.Add(factorLabel);
+        Body.Children.Add(rodHeader);
         foreach (var rod in Data.Rods)
         {
             string name=Text(rod.Name);
@@ -523,8 +563,10 @@ public partial class FishingWindow
             else
             {
                 long price=session.RodPrice(rod);
-                Item(name,rod.Icon,Join(Tr("未拥有"),Format("价格 {0}",price)),Tr("购买"),price,
-                    ()=>Confirm("确认购买",Join(name,Format("价格 {0}",price),Tr("耐久")+" "+rod.MaxDurability),()=>session.BuyRod(rod.Id),"购买成功"),rod);
+                int mapFactor = RodCost.MapFactor(Journal, Data);
+                Item(name,rod.Icon,Join(Tr("未拥有"),Tr("耐久")+" "+rod.MaxDurability),Tr("购买"),price,
+                    ()=>Confirm("确认购买",Join(name,Format("价格 {0}",price),Tr("耐久")+" "+rod.MaxDurability,
+                        mapFactor>1 ? Format("行情 ×{0}", mapFactor) : ""),()=>session.BuyRod(rod.Id),"购买成功"),rod);
             }
         }
         Body.Children.Add(Label(Tr("鱼饵"),17,true));
@@ -540,8 +582,8 @@ public partial class FishingWindow
                 int threshold = bait.Id == ContentSnapshot.Bread ? ContentSnapshot.BreadRefillThreshold : 1;
                 detail = Join(detail, Format("低于 {0} 份可领取", threshold));
                 bool available = uses < threshold;
-                Item(name, bait.Icon, detail, Tr(available ? "免费领取" : "余量未用尽"), 0, available ?
-                    ()=>Confirm("确认领取",Join(name,added),()=>session.ClaimFreeBait(bait.Id),"领取成功",true) : null);
+                Item(name, bait.Icon, detail, Tr(available ? "免费领取" : "量足暂不可领"), 0, available ?
+                    ()=>Confirm("确认领取",Join(name,Format("补至 {0} 次", bait.UsesPerPortion)),()=>session.ClaimFreeBait(bait.Id),"领取成功",true) : null);
             }
             else Item(name,bait.Icon,detail,Tr("购买"),bait.Price,
                 ()=>Confirm("确认购买",Join(name,Format("价格 {0}",bait.Price),added,Format("购买后余量 {0} 次",uses+bait.UsesPerPortion)),
@@ -586,7 +628,7 @@ public partial class FishingWindow
         if (native.Length == 0) return "";
         int found = native.Count(id => codex.TryGetValue(id, out var entry) && entry.Count > 0);
         int done = journal.Story?.CompletedChapters?.Count(id => StoryCatalog.Chapters.Any(ch => ch.Id == id)) ?? 0;
-        return $"{Tr("首卷原生")} {found}/{native.Length} · {Tr("章节进度")} {done}/{StoryCatalog.Chapters.Length}";
+        return Format("原生 {0}/{1} · 章节 {2}/{3}", found, native.Length, done, StoryCatalog.Chapters.Length);
     }
 
 
