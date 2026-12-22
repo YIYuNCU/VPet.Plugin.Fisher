@@ -216,7 +216,8 @@ internal sealed class FishingScene : FrameworkElement
     static readonly Brush RainShade = ColorBrush("#28304460"), Fog = ColorBrush("#48EEFAFA"),
         Shine = ColorBrush("#AAFFFFFA"), Fish = ColorBrush("#2E094558"), Pink = ColorBrush("#D9FFCCDB"),
         Maple = ColorBrush("#DDEB6A26"), Dark = ColorBrush("#492E2B"), Red = ColorBrush("#FF6038"),
-        Cream = ColorBrush("#FFF5CA"), Shadow = ColorBrush("#3EAB4C42");
+        Cream = ColorBrush("#FFF5CA"), Shadow = ColorBrush("#3EAB4C42"),
+        SprintCue = ColorBrush("#FFF26A24"), ReleaseCue = ColorBrush("#FF52D4FF");
     static readonly Pen Line = new(ColorBrush("#BD264155"), 3), Tail = new(Fish, 7),
         Ripple = new(Brushes.FloralWhite,2.4), Ring = new(Brushes.White,3),
         RainPen = new(ColorBrush("#88FFFFFF"), 1.6), Target = new(Brushes.White, 3.5) { DashStyle = DashStyles.Dash };
@@ -310,6 +311,52 @@ internal sealed class FishingScene : FrameworkElement
         dc.DrawEllipse(Cream,null,new(422,647+offset),5,5);
     }
 
+    void DrawBehaviorCue(DrawingContext dc, Point at, FishingRound current, double t)
+    {
+        bool warnedSprint = current.Warning == "sprint";
+        bool warnedRelease = current.Warning == "release";
+        bool sprint = warnedSprint || current.BehaviorWave > .35 && current.Warning == null;
+        bool release = warnedRelease || current.BehaviorWave < -.35 && current.Warning == null;
+        if (!sprint && !release) return;
+        double pulse = reduced ? 0 : 3.5 * Sin(t * 14);
+        dc.PushOpacity(current.Warning == null ? .78 : 1.0);
+        if (sprint)
+        {
+            var center = new Point(at.X, at.Y - 82 - pulse);
+            var border = new Pen(Brushes.White, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            var fill = new Pen(SprintCue, 6.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            foreach (var pen in new[] { border, fill })
+            {
+                dc.DrawLine(pen, new(center.X, center.Y - 22), new(center.X, center.Y + 2));
+                dc.DrawEllipse(null, pen, new Point(center.X, center.Y + 15), 1.5, 1.5);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                double side = at.X + (i - 1) * 20;
+                double y = at.Y + 8 + i % 2 * 8;
+                dc.DrawLine(new Pen(Brushes.White, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round },
+                    new(side, y), new(side, y + 16));
+                dc.DrawLine(new Pen(SprintCue, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round },
+                    new(side, y), new(side, y + 16));
+            }
+        }
+        else
+        {
+            var border = new Pen(Brushes.White, 6.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            var fill = new Pen(ReleaseCue, 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            for (int i = 0; i < 2; i++)
+            {
+                double y = at.Y - 76 + i * 12 + pulse;
+                foreach (var pen in new[] { border, fill })
+                {
+                    dc.DrawLine(pen, new(at.X - 15, y), new(at.X, y + 12));
+                    dc.DrawLine(pen, new(at.X, y + 12), new(at.X + 15, y));
+                }
+            }
+        }
+        dc.Pop();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         if (background == null || round == null || ActualWidth <= 0 || ActualHeight <= 0) return;
@@ -360,8 +407,8 @@ internal sealed class FishingScene : FrameworkElement
         double limit = 768+ActualWidth/sx*.44;
         double targetX = waterX+260+Max(0,Min(limit,waterX+560)-waterX-260)*power;
         double targetY = 704-128*power;
-        double x = Min(limit,tip.X+(targetX-tip.X)*u+(fight ? Sin(t*3)*20 : 0));
-        double bob = fight ? bend*.12+Sin(t*3)*3 : test ? Sin(t*30)*10 : Sin(t*3)*4;
+        double x = Min(limit,tip.X+(targetX-tip.X)*u+(fight ? Sin(t*3)*20+round.BehaviorWave*24 : 0));
+        double bob = fight ? bend*.12+Sin(t*3)*3+round.BehaviorWave*8 : test ? Sin(t*30)*10 : Sin(t*3)*4;
         double y = tip.Y+124+(targetY+bob-tip.Y-124)*u-(returning ? 65 : 150)*Sin(u*PI);
         var end = new Point(x,y-17);
         var control = fight && ext==null && image!=null
@@ -397,6 +444,7 @@ internal sealed class FishingScene : FrameworkElement
             dc.DrawEllipse(Cream,null,new(x,y-9),8,6);
             dc.DrawEllipse(Brushes.White,null,new(x-3,y-23),2,5);
         }
+        if (fight) DrawBehaviorCue(dc, new Point(x, y), round, t);
         if (returning && landed!=null)
         {
             double p = elapsed/reel, s = 170d/Max(landed.PixelWidth,landed.PixelHeight);

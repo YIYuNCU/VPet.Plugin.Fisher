@@ -18,7 +18,7 @@ internal sealed record StoryObjectiveDef(string Id, StoryObjectiveKind Kind, str
     bool ManualOnly, string Text);
 
 internal sealed record StoryRewardDef(string Id, long Coins = 0, string BaitId = null, int BaitUses = 0,
-    bool AutoDevice = false, string CollectibleId = null, string TitleId = null);
+    bool AutoDevice = false, string CollectibleId = null, string TitleId = null, int BagCapacity = 0);
 
 internal sealed record StoryChapterDef(string Id, string SiteId, string Title, string Npc,
     string[] Prerequisites, StoryObjectiveDef[] Objectives, StoryRewardDef Reward,
@@ -80,7 +80,7 @@ internal static class StoryCatalog
                 new("vol1.ch1.first_sell_lake", StoryObjectiveKind.SellFromSite, LakeSiteId, 1, false,
                     "成功出售一条湖畔鱼")
             ],
-            new("reward:vol1.ch1.complete", AutoDevice: true, BaitId: ContentSnapshot.Worm, BaitUses: 20),
+            new("reward:vol1.ch1.complete", AutoDevice: true, BaitId: ContentSnapshot.Worm, BaitUses: 20, BagCapacity: 60),
             [
                 "阿澄：「呀，又有人把这本旧日记翻出来了呢。不急着往湖心甩竿，先吹吹风、听一会儿浅水轻拍栈桥的声音吧。」",
                 "阿澄：「嘘，先别急着收线呢。你看浮漂旁那片落樱，等漂影比花瓣沉得更低时，再轻轻提竿就好。」",
@@ -105,7 +105,7 @@ internal static class StoryCatalog
                     "亲手钓获 1 条溪谷稀有及以上鱼")
             ],
             new("reward:vol1.ch2.complete", Coins: 100, BaitId: ContentSnapshot.Shrimp, BaitUses: 20,
-                CollectibleId: "collectible:creek_gauge_rubbing"),
+                CollectibleId: "collectible:creek_gauge_rubbing", BagCapacity: 100),
             [
                 "小岚：「你就是带着渡口旧日记来的记录员？来得正巧，我刚测完上游那根旧水尺的刻度。」",
                 "小岚：「听见水声骤然一轻没？那是鱼贴着石背借力卸劲呢——手别跟着松，立刻把线补紧！」",
@@ -131,7 +131,7 @@ internal static class StoryCatalog
                     "退潮时在海岸成功钓获 1 条鱼")
             ],
             new("reward:vol1.ch3.complete", Coins: 200, TitleId: "title:lighthouse_recorder",
-                CollectibleId: "collectible:route_map"),
+                CollectibleId: "collectible:route_map", BagCapacity: 120),
             [
                 "望叔：「顺着旧水尺寻到灯塔来了？递过来瞧瞧——嗯，墨迹是新的，脚下踩的，倒是同一条老海路。」",
                 "望叔：「礁上那道发白的线不是浪沫，是上回大潮晒干的盐。海有呼吸，涨一次，落一次——两回水位都记全了，才算懂了岸。」",

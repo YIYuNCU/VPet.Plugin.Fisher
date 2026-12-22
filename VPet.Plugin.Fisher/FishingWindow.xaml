@@ -103,9 +103,9 @@
         </Grid>
        </Grid>
       </Border>
-      <Border x:Name="Warning" Style="{StaticResource Tip}" Background="#E87A302D" Margin="0,6" Visibility="Collapsed">
+      <Border x:Name="Warning" Style="{StaticResource Tip}" Background="#E87A302D" Margin="0,6" MinWidth="168" Visibility="Collapsed">
        <StackPanel><Path Stroke="White" StrokeThickness="2.5" HorizontalAlignment="Center" Data="M1 9 Q6 0 10 9 T19 9 28 9 37 9"/>
-        <TextBlock x:Name="WarningText" FontWeight="Bold"/></StackPanel>
+        <TextBlock x:Name="WarningText" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center" Margin="0,2,0,0"/></StackPanel>
       </Border>
      </StackPanel>
     </Grid>

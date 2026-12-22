@@ -120,8 +120,8 @@ internal static class SessionTests
         Require(s.AttemptDuration==0 && s.LastCatchImage==null,"Stopped animation");
         Start();
         Advance(900);
-        Require(s.Running && s.Pause==PauseReason.Full && s.Caught==59 && s.Remaining>0 && s.Journal.Inventory.Count==60,
-            "Session fills bag and pauses before expiry");
+        Require(s.Running && s.Pause==PauseReason.Full && s.Caught==29 && s.Remaining>0 &&
+            s.Journal.Inventory.Count==JournalRules.BaseCapacity,"Session fills bag and pauses before expiry");
         s.Stop();
         string path=Path.Combine(VPet_Simulator.Windows.Interface.ExtensionValue.GetMODStorage("Fisher"),"journal.json");
         ModStorage.Save(new Journal());

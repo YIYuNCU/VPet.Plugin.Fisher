@@ -234,7 +234,7 @@ namespace VPet.Plugin.Fisher
             }
             else
             {
-                var text = "鱼篓".Translate() + $" {session.Journal.BagCount}/{Journal.Capacity}";
+                var text = "鱼篓".Translate() + $" {session.Journal.BagCount}/{session.Journal.Capacity}";
                 if (session.Migration is { } report)
                     text += " · " + string.Format(JournalMessages.MigrationSummary.Translate(),
                         report.Kept, report.CodexSpecies, report.DuplicateEntries, report.Overflow);

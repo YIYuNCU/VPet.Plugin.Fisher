@@ -735,7 +735,8 @@ internal static class ModStorage
         }
         journal = created;
         report = new MigrationReport(legacy.Catches.Count, inventory.Count, duplicates, duplicateIds.Count,
-            external, uninstalled, codex.Count, Math.Max(0, inventory.Count - Journal.Capacity));
+            external, uninstalled, codex.Count,
+            Math.Max(0, inventory.Count(f => f.Origin != FishOrigin.Legacy) - JournalRules.BaseCapacity));
         return true;
     }
 
@@ -828,7 +829,8 @@ internal static class ModStorage
                 fish.PriceAtCatch < 0 ||
                 (!string.IsNullOrEmpty(fish.CaughtSiteId) && !JournalRules.ValidSiteId(fish.CaughtSiteId)))
                 throw new InvalidDataException();
-            if (fish.Location == FishLocation.FishBag && journal.Full) throw new JournalFullException();
+            if (fish.Location == FishLocation.FishBag && fish.Origin != FishOrigin.Legacy && journal.Full)
+                throw new JournalFullException();
 
             journal.Inventory.Add(fish);
             var index = journal.Codex.FindIndex(c => c.SpeciesId == fish.SpeciesId);

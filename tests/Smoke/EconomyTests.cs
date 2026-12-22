@@ -509,7 +509,7 @@ internal static class EconomyTests
                 Text: "在湖畔发现 3 种内置鱼" } &&
             ch1.Objectives[2] is { Kind: StoryObjectiveKind.SellFromSite, SiteId: "lake", Count: 1, ManualOnly: false,
                 Text: "成功出售一条湖畔鱼" } &&
-            ch1.Reward == new StoryRewardDef("reward:vol1.ch1.complete", 0, ContentSnapshot.Worm, 20, true) &&
+            ch1.Reward == new StoryRewardDef("reward:vol1.ch1.complete", 0, ContentSnapshot.Worm, 20, true, BagCapacity: 60) &&
             ch1.IntroEventId == "vol1.ch1.intro" && ch1.CompleteEventId == "vol1.ch1.complete" &&
             ch1.IntroLines.Length == 3 && ch1.CompleteLines.Length == 3 &&
             ch1.Clue == "阿澄说，清晨或黄昏的小雨里，给花蜜团沾一片樱瓣，春樱湖主或许会现身。" &&
@@ -525,7 +525,7 @@ internal static class EconomyTests
             ch2.Objectives[1] is { Kind: StoryObjectiveKind.ManualRareAtSite, SiteId: "creek", Count: 1, ManualOnly: true,
                 Text: "亲手钓获 1 条溪谷稀有及以上鱼" } &&
             ch2.Reward == new StoryRewardDef("reward:vol1.ch2.complete", 100, ContentSnapshot.Shrimp, 20, false,
-                "collectible:creek_gauge_rubbing") &&
+                "collectible:creek_gauge_rubbing", BagCapacity: 100) &&
             ch2.IntroLines.Length == 3 && ch2.CompleteLines.Length == 2 &&
             ch2.Review == "水尺背后刻着和船票一样的灯塔。原来上一位记录员也走过这条路。" &&
             ch2.KeepsakeId == "keepsake:creek_diary" && ch2.PostcardId == "postcard:creek",
@@ -542,7 +542,7 @@ internal static class EconomyTests
             ch3.Objectives[2] is { Kind: StoryObjectiveKind.TideCatchAtSite, SiteId: "coast", Count: 1, ManualOnly: false,
                 Text: "退潮时在海岸成功钓获 1 条鱼" } &&
             ch3.Reward == new StoryRewardDef("reward:vol1.ch3.complete", 200, null, 0, false,
-                "collectible:route_map", "title:lighthouse_recorder") &&
+                "collectible:route_map", "title:lighthouse_recorder", BagCapacity: 120) &&
             ch3.IntroLines.Length == 3 && ch3.CompleteLines.Length == 3 &&
             ch3.Review == "望叔递来一张没写目的地的船票。这回，我知道该把它夹在哪一页了。" &&
             ch3.KeepsakeId == "keepsake:coast_key" && ch3.PostcardId == "postcard:coast",

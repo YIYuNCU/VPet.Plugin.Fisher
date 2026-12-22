@@ -442,6 +442,21 @@ internal sealed class SettlementService
         return new(ok, total, ok ? "" : (error.Length > 0 ? error : "保存失败"));
     }
 
+    public TradeResult ClearLegacyFish()
+    {
+        string error = "";
+        int removed = 0;
+        bool ok = Change(j =>
+        {
+            removed = j.Inventory.RemoveAll(f => f != null &&
+                f.Location == FishLocation.FishBag && f.Origin == FishOrigin.Legacy);
+            if (removed == 0) throw new TradeRejectedException("没有可清理的旧档鱼");
+            AddTransaction(j, "clear_legacy", "", 0, 0, "");
+            return true;
+        }, false, code => error = code);
+        return new(ok, ok ? removed : 0, ok ? "" : (error.Length > 0 ? error : "保存失败"));
+    }
+
     public TradeResult BuyRod(string id)
     {
         string error = "";

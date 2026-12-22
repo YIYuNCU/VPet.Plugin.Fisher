@@ -119,6 +119,14 @@ internal static class ModeTests
         var nightBand = BandResolver.Resolve(Scene.From(content.SiteAt("lake")), bamboo, minnow, minnow.Min, nightP);
         R(nightBand.C - nightBand.B < hardBand.C - hardBand.B && nightBand.B > hardBand.B && nightBand.C < hardBand.C,
           "Nightmare narrows common fish bands");
+        R(NightmareDifficulty.BehaviorPeriodScale(nightP, minnow) == 0.85 &&
+          NightmareDifficulty.BehaviorPeriodScale(nightP, sailfish) == 1.0 &&
+          NightmareDifficulty.BehaviorPeriodScale(hardP, minnow) == 1.0 &&
+          Near(NightmareDifficulty.BehaviorPull(nightP, minnow, 5, 0.4, 1), 12.0) &&
+          NightmareDifficulty.BehaviorPull(nightP, minnow, 5, 0.4, -1) == 0 &&
+          Near(NightmareDifficulty.BehaviorPull(nightP, sailfish, 5, 0.4, 1), 7.0) &&
+          Near(NightmareDifficulty.BehaviorPull(hardP, minnow, 5, 0.4, -1), 3.0),
+          "Nightmare strengthens ordinary sprint/release swings without overloading kings");
         R(UnhookMath.WeightFactor(sailfish, sailfish.Max) > UnhookMath.WeightFactor(sailfish, sailfish.Min), "Heavier fish higher weight factor");
         R(UnhookMath.RodFactor(bamboo) > UnhookMath.RodFactor(seaRod), "Better rod lowers rod factor");
 
@@ -213,6 +221,6 @@ internal static class ModeTests
             $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
 
         VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
-        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, reward multipliers and auto-mode gating");
+        Console.WriteLine("PASS 0.7.3 modes, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, sprint/release force, reward multipliers and auto-mode gating");
     }
 }

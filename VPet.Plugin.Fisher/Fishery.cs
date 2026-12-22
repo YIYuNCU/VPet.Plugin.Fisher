@@ -164,9 +164,11 @@ internal static class FishBehaviorMath
         _ => NoEvents
     };
 
-    public static string Warning(FishDef target, double behaviorTime, double stamina, double maxStamina, double drain, int bossPhase)
+    public static string Warning(FishDef target, double behaviorTime, double stamina, double maxStamina, double drain,
+        int bossPhase, double periodScale = 1.0)
     {
         if (target == null || target.Behavior == FishBehavior.Legacy || target.Period <= 0) return null;
+        double period = target.Period * Math.Max(0.05, periodScale);
         if (target.Behavior == FishBehavior.King)
         {
             // King phase changes take priority over the ordinary waveform warning.
@@ -176,15 +178,15 @@ internal static class FishBehaviorMath
                 double left = (stamina - threshold) / drain;
                 if (left >= 0 && left <= WarnLead)
                 {
-                    double u = Phase(behaviorTime, target.Period);
+                    double u = Phase(behaviorTime, period);
                     double current = Wave(KingPhase(bossPhase), u);
                     double next = Wave(KingPhase(bossPhase + 1), 0);
                     return next >= current ? "sprint" : "release";
                 }
             }
-            return UpcomingWarning(Events(KingPhase(bossPhase)), behaviorTime, target.Period);
+            return UpcomingWarning(Events(KingPhase(bossPhase)), behaviorTime, period);
         }
-        return UpcomingWarning(Events(target.Behavior), behaviorTime, target.Period);
+        return UpcomingWarning(Events(target.Behavior), behaviorTime, period);
     }
 
     static string UpcomingWarning((double At, string Type)[] events, double behaviorTime, double period)

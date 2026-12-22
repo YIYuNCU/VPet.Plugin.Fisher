@@ -56,6 +56,14 @@ public partial class FishingWindow : Window
     double Now => clock.Elapsed.TotalSeconds;
     static readonly string[] Ranks = { "普通", "优秀", "稀有", "史诗", "传说", "鱼王" };
     static readonly string[] Weather = { "晴天", "多云", "小雨", "大雨", "大雾", "特殊天气" };
+    static readonly Brush SprintWarning = FrozenBrush(196, 72, 32);
+    static readonly Brush ReleaseWarning = FrozenBrush(25, 104, 142);
+    static Brush FrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(238, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     static string Tr(string text) => string.IsNullOrEmpty(text) ? "" : text.Translate();
     static string Format(string key, params object[] values) => string.Format(Tr(key), values);
@@ -615,7 +623,15 @@ public partial class FishingWindow : Window
         RiskBar.Width = 1.64*Math.Clamp(round.UnhookProgress,0,100);
         RiskBar.Background = round.UnhookProgress >= 70 ? Brushes.IndianRed : Brushes.Orange;
         Warning.Visibility = ShowIf(!string.IsNullOrEmpty(round.Warning));
-        WarningText.Text = round.Warning == null ? "" : Tr(round.Warning == "sprint" ? "将冲刺" : "将卸力");
+        if (round.Warning == null)
+            WarningText.Text = "";
+        else
+        {
+            bool sprint = round.Warning == "sprint";
+            WarningText.Text = Tr(sprint ? "冲刺！松线" : "卸力！补线");
+            if (!settings.HighContrastHints)
+                Warning.Background = sprint ? SprintWarning : ReleaseWarning;
+        }
         string hook = Now-Lake.StateAt < 1.6 ? Tr(round.Hook switch
         {
             HookQuality.Perfect => "精准刺鱼", HookQuality.Shallow => "浅钩", _ => ""

@@ -110,6 +110,7 @@ public partial class FishingWindow
         var list = new List<string>();
         if (reward == null) return [];
         if (reward.AutoDevice) list.Add(Tr("自动钓鱼装置"));
+        if (reward.BagCapacity > 0) list.Add(Format("鱼篓容量提升至 {0}", reward.BagCapacity));
         if (reward.Coins > 0) list.Add(reward.Coins + " " + Tr("渔币"));
         if (!string.IsNullOrEmpty(reward.BaitId) && reward.BaitUses > 0)
         {

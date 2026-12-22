@@ -75,7 +75,6 @@ internal sealed class Journal
 {
     public const int CurrentVersion = 2;
     public const int CurrentRevision = 3;
-    public const int Capacity = 60;
 
     public int Version { get; init; } = CurrentVersion;
     public int Revision { get; init; } = CurrentRevision;
@@ -95,13 +94,29 @@ internal sealed class Journal
     public List<TransactionRecord> Transactions { get; init; } = [];
     public StoryState Story { get; set; } = new();
 
-    [JsonIgnore] public int BagCount => Inventory?.Count(f => f != null && f.Location == FishLocation.FishBag) ?? 0;
+    [JsonIgnore] public int Capacity => JournalRules.Capacity(this);
+    [JsonIgnore] public int BagCount => Inventory?.Count(f => f != null && f.Location == FishLocation.FishBag && f.Origin != FishOrigin.Legacy) ?? 0;
     [JsonIgnore] public bool Full => BagCount >= Capacity;
     public CodexEntry Entry(string speciesId) => Codex.FirstOrDefault(c => c.SpeciesId == speciesId);
 }
 
 internal static class JournalRules
 {
+    public const int BaseCapacity = 30;
+
+    public static int Capacity(Journal journal)
+    {
+        int capacity = BaseCapacity;
+        var completed = journal?.Story?.CompletedChapters;
+        if (completed == null || completed.Count == 0) return capacity;
+        foreach (var chapter in StoryCatalog.Chapters)
+        {
+            int unlock = chapter?.Reward?.BagCapacity ?? 0;
+            if (unlock > capacity && completed.Contains(chapter.Id)) capacity = unlock;
+        }
+        return capacity;
+    }
+
     public static int? Rank(ContentSnapshot data, string speciesId)
     {
         var fish = data?.Fish.FirstOrDefault(f => f.SaveId == speciesId);

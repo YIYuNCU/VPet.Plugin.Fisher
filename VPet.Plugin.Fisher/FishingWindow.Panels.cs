@@ -350,7 +350,20 @@ public partial class FishingWindow
         bool Sellable(FishInstance f) => f.Location==FishLocation.FishBag && f.Origin!=FishOrigin.Legacy;
         var available=inventory.Where(f=>Sellable(f) && !f.Locked).ToDictionary(f=>f.Id);
         selection.IntersectWith(available.Keys);
+        int legacyCount = inventory.Count(f => f != null && f.Location == FishLocation.FishBag && f.Origin == FishOrigin.Legacy);
         var tools = Row(Label(Join(BagCount.Text,Journal.BagCount>Journal.Capacity ? Tr("超出容量，仅限制新增") : ""),15,true));
+        if (legacyCount > 0)
+        {
+            var cleanup = ButtonFor(Format("一键清理旧档鱼 ({0})", legacyCount), () =>
+            {
+                var result = session.ClearLegacyFish();
+                uiNotice = result.Ok ? Format("已清理 {0} 条旧档鱼", result.Amount) : Tr(result.Error);
+                RefreshInfo();
+                Bag(true);
+            });
+            cleanup.IsEnabled = !session.ReadOnly;
+            tools.Children.Add(cleanup);
+        }
         foreach (var key in new[] {"按时间","按重量","按鱼种"})
             tools.Children.Add(ButtonFor(Tr(key),()=>{sort=key; Bag();},sort==key));
         Body.Children.Add(tools);

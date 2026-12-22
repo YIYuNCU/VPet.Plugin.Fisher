@@ -142,21 +142,17 @@ internal static class JournalTests
             opened = ModStorage.Open(content);
             Require(!opened.ReadOnly && opened.Journal.Inventory.Count == 1000 &&
                 opened.Journal.Inventory.Select(f => f.Id).ToHashSet().SetEquals(thousand.Select(f => f.Item1)) &&
-                opened.Report is { Kept: 1000, Overflow: 940, CodexSpecies: 30 }, "1000 fish migration");
+                opened.Report is { Kept: 1000, Overflow: 0, CodexSpecies: 30 } &&
+                opened.Journal.BagCount == 0 && !opened.Journal.Full, "1000 legacy fish migration");
             foreach (var entry in opened.Journal.Codex)
             {
                 var group = thousand.Where(f => f.Item2 == entry.SpeciesId).ToArray();
                 Require(entry.Count == group.Length && entry.MaxGrams == group.Max(f => f.Item3) &&
                     entry.ShinyCount == group.Count(f => f.Item5), "1000 max weight/count");
             }
-            var overflowFile = File.ReadAllBytes(file);
-            try
-            {
-                ModStorage.Append(new FishInstance(Guid.NewGuid(), "00", 123, stamp, false), content);
-                throw new Exception("Overflow should reject new fish");
-            }
-            catch (JournalFullException) { }
-            Require(File.ReadAllBytes(file).SequenceEqual(overflowFile), "Overflow original untouched");
+            var afterLegacy = ModStorage.Append(new FishInstance(Guid.NewGuid(), "00", 123, stamp, false), content);
+            Require(afterLegacy.Inventory.Count == 1001 && afterLegacy.BagCount == 1 && !afterLegacy.Full,
+                "Legacy fish no longer block new catches");
 
             // Duplicate IDs: identical rows collapse and report counts; conflicting rows stop untouched.
             file = Fresh(root, "duplicate", out folder);
@@ -346,7 +342,7 @@ internal static class JournalTests
             Require(duplicateCatch.Id == firstCatch.Id && settlement.Journal.Inventory.Count(f => f.Id == firstCatch.Id) == 1 &&
                 ModStorage.Load(content).Inventory.Count == settlement.Journal.Inventory.Count, "Round dedupe service");
 
-            // Capacity blocks new catches and pauses an active automatic session at 60.
+            // Capacity blocks new catches and pauses an active automatic session at the initial 30.
             file = Fresh(root, "capacity", out folder);
             var sessionPet = new PetStatus(new object(), "");
             double clock = 0;
@@ -355,7 +351,7 @@ internal static class JournalTests
             session.Start(ContentSnapshot.Bread, 0, false);
             Require(session.Running, "Start below capacity");
             session.Stop();
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < JournalRules.BaseCapacity; i++)
                 ModStorage.Append(new FishInstance(Guid.NewGuid(), (i % 30).ToString("D2"), 100 + i,
                     stamp.AddSeconds(i), false), content);
             var fullBefore = File.ReadAllBytes(file);
@@ -369,9 +365,9 @@ internal static class JournalTests
             var fullSettlement = new SettlementService(() => content);
             Require(fullSettlement.Full && fullSettlement.Commit(Guid.NewGuid(), common,
                 new Scripted(100, 1), FishOrigin.Manual) == null && !fullSettlement.Error &&
-                ModStorage.Load(content).Inventory.Count == 60, "Settlement refuses full bag");
+                ModStorage.Load(content).Inventory.Count == JournalRules.BaseCapacity, "Settlement refuses full bag");
             file = Fresh(root, "pausefull", out folder);
-            for (int i = 0; i < 59; i++)
+            for (int i = 0; i < JournalRules.BaseCapacity - 1; i++)
                 ModStorage.Append(new FishInstance(Guid.NewGuid(), (i % 30).ToString("D2"), 100 + i,
                     stamp.AddSeconds(i), false), content);
             clock = 0;
@@ -381,13 +377,53 @@ internal static class JournalTests
             session.Start(ContentSnapshot.Bread, 0, false);
             for (int i = 0; i < 40 && session.Caught == 0; i++) { clock++; session.Pulse(); }
             Require(session.Caught == 1 && session.Pause == PauseReason.Full && session.Running,
-                "Automatic pauses when the 60th catch fills the bag");
-            Require(session.Attempts == 1 && session.Journal.Inventory.Count == 60, "Full pause has no extra cast");
+                "Automatic pauses when the 30th catch fills the bag");
+            Require(session.Attempts == 1 && session.Journal.Inventory.Count == JournalRules.BaseCapacity,
+                "Full pause has no extra cast");
             var unlockedForSale = session.Journal.Inventory.FirstOrDefault(f => !f.Locked);
             Require(unlockedForSale != null && session.Sell([unlockedForSale.Id]).Ok &&
-                session.Journal.Inventory.Count == 59 && session.Pause == PauseReason.Full && session.Running,
+                session.Journal.Inventory.Count == JournalRules.BaseCapacity - 1 &&
+                session.Pause == PauseReason.Full && session.Running,
                 "Paused automatic session can free bag space before confirmed resume");
             session.Stop();
+
+            // Legacy fish are excluded from bag count and can be cleared in one step.
+            file = Fresh(root, "legacy-cleanup", out folder);
+            var legacyId = Guid.NewGuid();
+            var manualId = Guid.NewGuid();
+            ModStorage.Save(new Journal
+            {
+                Inventory =
+                [
+                    new FishInstance(legacyId, "00", 120, stamp, false, FishOrigin.Legacy, FishLocation.FishBag, true, 0),
+                    new FishInstance(manualId, "00", 180, stamp.AddSeconds(1), false, FishOrigin.Manual,
+                        FishLocation.FishBag, false, 8)
+                ],
+                Codex = [new CodexEntry("00", 2, 180, stamp, 0)]
+            });
+            var loadedLegacy = ModStorage.Load(content);
+            Require(loadedLegacy.BagCount == 1 && loadedLegacy.Capacity == JournalRules.BaseCapacity && !loadedLegacy.Full,
+                "Legacy fish do not count toward bag capacity");
+            var cleaner = new SettlementService(() => content);
+            var cleared = cleaner.ClearLegacyFish();
+            Require(cleared.Ok && cleared.Amount == 1 && cleaner.Journal.Inventory.Count == 1 &&
+                cleaner.Journal.Inventory.Single().Id == manualId &&
+                cleaner.Journal.Inventory.Single().Origin == FishOrigin.Manual &&
+                cleaner.Journal.Codex.Single().Count == 2, "One-click legacy cleanup preserves normal fish and codex");
+            var clearedAgain = cleaner.ClearLegacyFish();
+            Require(!clearedAgain.Ok && clearedAgain.Error == "没有可清理的旧档鱼" && cleaner.Journal.Inventory.Count == 1,
+                "Legacy cleanup without legacy fish is a no-op");
+
+            // Story chapters expand the bag 30 -> 60 -> 100 -> 120.
+            var capJournal = new Journal();
+            Require(capJournal.Capacity == 30 && capJournal.BagCount == 0, "Initial bag capacity");
+            capJournal.Story = new StoryState();
+            capJournal.Story.CompletedChapters.Add(StoryCatalog.Ch1Id);
+            Require(capJournal.Capacity == 60, "Chapter 1 bag capacity");
+            capJournal.Story.CompletedChapters.Add(StoryCatalog.Ch2Id);
+            Require(capJournal.Capacity == 100, "Chapter 2 bag capacity");
+            capJournal.Story.CompletedChapters.Add(StoryCatalog.Ch3Id);
+            Require(capJournal.Capacity == 120, "Chapter 3 bag capacity");
 
             // Read-only mode disables manual, automatic and lock writes, and leaves bytes untouched.
             file = Fresh(root, "readonly", out folder);

@@ -31,6 +31,7 @@ internal sealed class FishingRound
     public bool BossEligible { get; private set; }
     public bool ForcedPity { get; private set; }
     public string Warning { get; private set; }
+    public double BehaviorWave { get; private set; }
     public int NibbleCount => nibbles.Length;
     public int ActiveNibbleIndex { get; private set; } = -1;
     private double remaining, waitDuration, waitElapsed, biteDuration, slack, overload, elapsed, behaviorTime, accumulator;
@@ -60,6 +61,7 @@ internal sealed class FishingRound
         Mode = ModeProfile.Mode;
         UnhookProgress = 0;
         Hook = HookQuality.None;
+        BehaviorWave = 0;
         nibbles = [];
         ActiveNibbleIndex = -1;
         waitElapsed = 0;
@@ -137,6 +139,7 @@ internal sealed class FishingRound
                 Stamina = MaxStamina;
                 slack = overload = elapsed = behaviorTime = accumulator = 0;
                 bossPhase = 0;
+                BehaviorWave = 0;
                 Warning = null;
                 break;
         }
@@ -180,15 +183,20 @@ internal sealed class FishingRound
             behaviorTime += dt;
             double scenePull = Scene.From(Water.SiteDef ?? Snapshot.SiteAt(Water.SiteId)).Pull;
             double basePull = FishDifficulty.Pull(Target, Grams) * scenePull;
-            double pull;
+            double wave;
             if (Target.Behavior == FishBehavior.Legacy)
-                pull = basePull * (1 + Target.Amplitude * Math.Sin(Math.PI * elapsed));
+            {
+                wave = Math.Sin(Math.PI * elapsed);
+            }
             else
             {
-                double u = Cycle(behaviorTime, Target.Period);
+                double period = Target.Period * NightmareDifficulty.BehaviorPeriodScale(ModeProfile, Target);
+                double u = Cycle(behaviorTime, period);
                 var behavior = Target.Behavior == FishBehavior.King ? FishBehaviorMath.KingPhase(bossPhase) : Target.Behavior;
-                pull = basePull * (1 + Target.Amplitude * FishBehaviorMath.Wave(behavior, u));
+                wave = FishBehaviorMath.Wave(behavior, u);
             }
+            BehaviorWave = wave;
+            double pull = NightmareDifficulty.BehaviorPull(ModeProfile, Target, basePull, Target.Amplitude, wave);
             Tension = Math.Clamp(Tension + dt * ModeProfile.BarSpeed * ((held ? 26 : -32) + pull), 0, 100);
             slack = Tension < 10 ? slack + dt : 0;
             overload = Tension >= 100 ? overload + dt : 0;
@@ -235,7 +243,8 @@ internal sealed class FishingRound
             }
         }
         if (State == Phase.Fighting)
-            Warning = FishBehaviorMath.Warning(Target, behaviorTime, Stamina, MaxStamina, Bands.Drain(Tension), bossPhase);
+            Warning = FishBehaviorMath.Warning(Target, behaviorTime, Stamina, MaxStamina, Bands.Drain(Tension), bossPhase,
+                NightmareDifficulty.BehaviorPeriodScale(ModeProfile, Target));
     }
 
     static double Cycle(double t, double period)

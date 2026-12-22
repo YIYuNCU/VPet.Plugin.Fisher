@@ -124,6 +124,24 @@ internal static class NightmareDifficulty
         profile.Mode != FishingMode.Nightmare || fish == null
             ? 1.0
             : Rank(fish) switch { 0 => 2.6, 1 => 2.3, 2 => 1.9, 3 => 1.55, 4 => 1.25, _ => 1.0 };
+
+    public static double BehaviorPeriodScale(FishingModeProfile profile, FishDef fish) =>
+        profile.Mode != FishingMode.Nightmare || fish == null
+            ? 1.0
+            : fish.Rank switch { <= 2 => 0.85, <= 4 => 0.92, _ => 1.0 };
+
+    public static double BehaviorPull(FishingModeProfile profile, FishDef fish, double basePull, double amplitude, double wave)
+    {
+        if (profile.Mode != FishingMode.Nightmare)
+            return basePull * (1 + amplitude * wave);
+        // Nightmare makes sprint/release swings decisive for ordinary fish by adding a flat
+        // impulse on top of their pull, while high-rank and king swings stay fair.
+        int rank = Math.Clamp(fish?.Rank ?? 0, 0, 5);
+        double scale = rank switch { 0 => 1.9, 1 => 1.7, 2 => 1.5, 3 => 1.2, 4 => 1.05, _ => 1.0 };
+        double flat = rank switch { 0 => 8.0, 1 => 6.5, 2 => 5.0, 3 => 3.0, 4 => 1.0, _ => 0.0 };
+        double swing = amplitude * wave * (basePull * scale + flat);
+        return Math.Max(0, basePull + swing);
+    }
 }
 
 internal static class UnhookMath

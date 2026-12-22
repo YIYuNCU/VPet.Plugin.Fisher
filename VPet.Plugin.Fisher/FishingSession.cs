@@ -211,6 +211,14 @@ internal sealed class FishingSession
         return result;
     }
 
+    public TradeResult ClearLegacyFish()
+    {
+        if (Running && Pause == PauseReason.None) return new TradeResult(false, 0, "正在自动钓鱼");
+        var result = settlement.ClearLegacyFish();
+        Changed?.Invoke();
+        return result;
+    }
+
     public TradeResult BuyRod(string id)
     {
         var result = settlement.BuyRod(id);
