@@ -6,8 +6,9 @@
 - 剧情复看：日记新增「复看剧情」区，只列出 `SeenEvents` 中已看过的序幕、章节开场/完结、尾声与收集品事件；复看以 `replay: true` 走独立播放路径，不调用 `MarkStoryEventSeen` / `Evaluate`、不重复发奖、不显示奖励卡片，结束/跳过后返回日记。
 - 回到上一幕：剧情对话新增「上一幕」按钮，首幕禁用，随后续幕可回退并再次「继续」，首次播放与复看共用同一套行索引逻辑。
 - 噩梦难度：候鱼 20–60 s、脱钩基础值 40、绿区回落 3/s、浅钩初值 40、直咬 0.08、试探强度 0.20；新增 `NightmareDifficulty`，噩梦模式下鱼种脱钩系数 `max(base, 1.25) × 1.50`（普通白条鱼 0.75→1.875），并按稀有度收窄色带（Rank0–5 `0.58/0.66/0.76/0.85/0.92/1.00`）、提高体力（`2.6/2.3/1.9/1.55/1.25/1.00`）；奖励倍率与禁止自动钓鱼不变。
-- 四语与版本：四语 `.lps` 新增「复看剧情」「上一幕」「开场」键至各 **533 键** 对齐；`package.py`、`Scan` 与 `info.lps` 同步 `0.7.3` / `ver#703`。详见 [0.7.3 验收记录](docs/0.7.3/RESULTS.md)。
-- 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项、`docs/0.3.2/check.py`、四语 533 键逐键对齐、`Simulation`/`Check`/`Scan` 编译通过；`Check.exe --story-only`、`--story-gallery`、`--interaction-only` 全部 PASS；`tools/package.py` 产出 `artifacts/build/Fisher-local-WPF.zip`（119 文件，80,135,454 字节，扫描 1/1 DLL 无阻止项，DLL `0.7.3+f274d43a15ddc569c7c0bbd2bc9ad04d13ffc582`，SHA-256 `b93f8fd3d272d18925efcb2cd5587a1ab281e24ecb0cbc447b890cf843e4c904`）。
+- 力度条速度：新增 `FishingModeProfile.BarSpeed`，同时绑定遛鱼张力条变化与抛竿蓄力条填充速度（`Tension += dt × BarSpeed × ((held ? 26 : -32) + pull)`；`castPower = clamp((now - castStart) × BarSpeed, 0, 1)`）。模式倍率为剧情 0.90 / 简单 1.00 / 困难 1.12 / 噩梦 1.35 / 自定义 `0.90 + 0.0125 × 脱钩基础值`；模式面板与设置摘要显示「力度速度 ×」。
+- 四语与版本：四语 `.lps` 新增「复看剧情」「上一幕」「开场」「力度速度」键至各 **534 键** 对齐；`package.py`、`Scan` 与 `info.lps` 同步 `0.7.3` / `ver#703`。详见 [0.7.3 验收记录](docs/0.7.3/RESULTS.md)。
+- 自动化验证：Release Rebuild 0 警告 0 错误；Smoke 33 项、`docs/0.3.2/check.py`、四语 534 键逐键对齐、`Simulation`/`Check`/`Scan` 编译通过；`Check.exe --story-only`、`--story-gallery`、`--interaction-only` 全部 PASS；`tools/package.py` 产出 `artifacts/build/Fisher-local-WPF.zip`（119 文件，80,135,712 字节，扫描 1/1 DLL 无阻止项，DLL `0.7.3+6db7f36e72a206ee38b052ae8d4907302b3950b0`，SHA-256 `5de869fa250a6b47bedf08f0a681b3bf02c70208672679665d177e4e9bfa311d`）。
 - 状态：未部署 Steam VPet（线上仍为 0.7.2 设置热修 `bebb828`），未打标签或推送；真实宿主人工复看/上一幕手感与噩梦实战难度待人工验收。回退可直接回退源码至 `8cd713e` 重新构建，存档无需迁移。
 
 ## 0.7.2 · 纯 WPF 钓场（2026-12-20，本地实现并部署到 Steam VPet 内部试玩）
