@@ -92,10 +92,12 @@ internal static class BareHookMath
     public const double NormalChance = 0.005;
     public const double BossChance = 0.0001;
     public const double OutsideTimeChance = 0.00005;
-    // Pure luck wait: 1% independent chance per second, converted to an unbounded exponential wait.
-    // P(hook within 60s) = 1 - 0.99^60 ≈ 45.28%; expected wait ≈ 99.5s; no maximum wait.
-    public const double LuckPerSecond = 0.01;
-    public static readonly double WaitRate = -Math.Log(1 - LuckPerSecond);
+    // Pure luck wait with a 300s expected value: exponential rate λ = 1/300 per second.
+    // Per-second chance = 1 - e^(-1/300) ≈ 0.3327%; P(hook within 60s) = 1 - e^(-0.2) ≈ 18.13%;
+    // median wait = ln(2) * 300 ≈ 207.94s; no maximum wait.
+    public const double ExpectedWaitSeconds = 300;
+    public static readonly double WaitRate = 1.0 / ExpectedWaitSeconds;
+    public static readonly double LuckPerSecond = 1 - Math.Exp(-WaitRate);
 
     public static double ProbabilityWithin(double seconds) =>
         seconds <= 0 ? 0 : 1 - Math.Exp(-WaitRate * seconds);

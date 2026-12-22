@@ -127,12 +127,14 @@ internal static class RulesTests
             Near(BareHookMath.Chance(content.Fish[9], new Waters("lake", ContentSnapshot.BareHook, 4, false, false) { Hour = 12 }),
                 BareHookMath.OutsideTimeChance),
             "Bare hook chance tiers");
-        R(Near(BareHookMath.LuckPerSecond, 0.01) &&
-            Near(BareHookMath.ProbabilityWithin(60), 1 - Math.Pow(0.99, 60), 1e-9) &&
+        R(Near(BareHookMath.ExpectedWaitSeconds, 300) &&
+            Near(BareHookMath.WaitRate, 1.0 / 300) &&
+            Near(BareHookMath.LuckPerSecond, 1 - Math.Exp(-1.0 / 300), 1e-12) &&
+            Near(BareHookMath.ProbabilityWithin(60), 1 - Math.Exp(-0.2), 1e-9) &&
             BareHookMath.ProbabilityWithin(0) == 0 &&
             Near(BareHookMath.RollWaitSeconds(new BareRng(0.0)), 0) &&
-            BareHookMath.RollWaitSeconds(new BareRng(0.999999)) > 600,
-            "Bare hook pure-luck wait math (P60 ≈ 45.28%, unbounded)");
+            BareHookMath.RollWaitSeconds(new BareRng(0.999999)) > 3000,
+            "Bare hook pure-luck wait math (expected 300s, P60 ≈ 18.13%, unbounded)");
         var bareWaitWater = new Waters("lake", ContentSnapshot.BareHook, 0, false, false) { Hour = 12 };
         var bareWaitPool = BaitResolver.Resolve(content, bareWaitWater);
         var bareWait = new FishingRound();
@@ -143,7 +145,7 @@ internal static class RulesTests
             "Bare hook enters pure-luck waiting without nibbles");
         bareWait.Tick(1000, false);
         R(bareWait.State == Phase.Waiting, "Bare hook is not force-retrieved while waiting");
-        for (int i = 0; i < 10000 && bareWait.State == Phase.Waiting; i++) bareWait.Tick(0.1, false);
+        for (int i = 0; i < 60000 && bareWait.State == Phase.Waiting; i++) bareWait.Tick(0.1, false);
         R(bareWait.State == Phase.Bite && bareWait.Target != null, "Bare hook bites after a long unbounded wait");
         var bareQuick = new FishingRound();
         bareQuick.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.0), false,
