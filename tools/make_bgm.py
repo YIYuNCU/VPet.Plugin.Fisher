@@ -131,68 +131,6 @@ def bell(midi: float, dur: float = 3.2, _seed: int = 0) -> np.ndarray:
     return norm_peak(out * attack)
 
 
-def add_flute_line(song, notes, gain: float, pan: float = 0.0, seed: int = 0,
-                   legato_gap_beats: float = 1.0):
-    """Render a connected legato flute line (continuous pitch contour, no per-note re-attacks)."""
-    events = sorted(((bar * song.beats_per_bar + beat) * song.beat, dur * song.beat, midi)
-                    for bar, beat, midi, dur in notes)
-    if not events:
-        return
-    phrases = []
-    current = [events[0]]
-    for ev in events[1:]:
-        prev_end = current[-1][0] + current[-1][1]
-        if ev[0] - prev_end > legato_gap_beats * song.beat:
-            phrases.append(current)
-            current = [ev]
-        else:
-            current.append(ev)
-    phrases.append(current)
-    for pi, phrase in enumerate(phrases):
-        phrase_start = phrase[0][0]
-        last_end = max(s + d for s, d, _ in phrase)
-        tail = 0.20
-        total = last_end - phrase_start + tail
-        n = max(1, int(round(total * SR)))
-        t = np.arange(n) / SR
-        midi_arr = np.full(n, float(phrase[-1][2]))
-        boundaries = []
-        for i, (s, d, midi) in enumerate(phrase):
-            seg_start = s - phrase_start
-            if i + 1 < len(phrase):
-                seg_end = phrase[i + 1][0] - phrase_start
-                boundaries.append(seg_end)
-            else:
-                seg_end = last_end - phrase_start
-            a = max(0, int(round(seg_start * SR)))
-            b = min(n, int(round(max(seg_end, seg_start + 0.001) * SR)))
-            if b > a:
-                midi_arr[a:b] = midi
-        freq_arr = 440.0 * 2 ** ((midi_arr - 69) / 12)
-        # Keep pitch steps clean and immediate: phase stays continuous across boundaries
-        # so legato notes connect without any portamento/scoop in pitch.
-        phase = np.cumsum(TAU * freq_arr / SR)
-        ramp = np.clip((t - 0.18) / 0.45, 0, 1)
-        vibrato = 0.46 * np.sin(TAU * 5.1 * t + seed * 0.3 + pi * 0.7) * ramp
-        phi = phase + vibrato
-        tone = np.sin(phi) + 0.20 * np.sin(2 * phi) + 0.06 * np.sin(3 * phi) + 0.025 * np.sin(4 * phi)
-        env = fade_env(n, min(0.10, total * 0.3), min(0.26, total * 0.35))
-        if boundaries:
-            dip = np.zeros(n)
-            half = int(0.045 * SR)
-            for b_sec in boundaries:
-                c = int(round(b_sec * SR))
-                a = max(0, c - half)
-                b = min(n, c + half)
-                if b > a:
-                    dip[a:b] += np.sin(np.linspace(0, np.pi, b - a)) ** 2
-            env *= 1.0 - 0.07 * np.minimum(1.0, dip)
-        swell = 0.90 + 0.10 * np.sin(np.pi * np.clip(t / total, 0, 1))
-        audio = tone * env * swell
-        audio /= np.max(np.abs(audio)) + 1e-9
-        add(song.dry, int(round(phrase_start * SR)), audio, pan, gain)
-
-
 def bass_voice(midi: float, dur: float) -> np.ndarray:
     f = midi_freq(midi)
     n = max(1, int(dur * SR))
@@ -323,25 +261,9 @@ LAKE_BELL_A = [
     (4, 0.0, 73), (4, 2.0, 78), (5, 1.0, 76), (5, 3.0, 74),
     (6, 0.0, 71), (6, 1.5, 74), (6, 3.0, 76), (7, 1.0, 74), (7, 3.0, 69),
 ]
-LAKE_FLUTE_B = [
-    (8, 0.0, 78, 1.9), (8, 2.1, 81, 1.1),
-    (9, 0.0, 76, 1.1), (9, 1.4, 73, 0.8), (9, 2.4, 76, 1.3),
-    (10, 0.0, 74, 1.9), (10, 2.3, 78, 1.1),
-    (11, 0.0, 73, 1.7), (11, 2.0, 69, 1.5),
-    (12, 0.0, 71, 1.0), (12, 1.1, 74, 1.0), (12, 2.2, 79, 1.5),
-    (13, 0.0, 78, 1.8), (13, 2.3, 76, 1.1),
-    (14, 0.0, 76, 1.0), (14, 1.2, 74, 0.9), (14, 2.3, 71, 1.3),
-    (15, 0.0, 69, 1.8), (15, 2.0, 73, 0.7), (15, 2.8, 76, 0.8),
-]
 LAKE_BELL_A2 = [
     (16, 0.0, 78), (16, 2.0, 81), (17, 1.0, 78), (17, 2.6, 74),
     (18, 0.0, 74), (18, 2.0, 79), (19, 1.0, 76), (19, 3.0, 73),
-]
-LAKE_FLUTE_A2 = [
-    (20, 0.0, 69, 1.3), (20, 1.5, 73, 1.2), (20, 2.9, 76, 0.8),
-    (21, 0.0, 74, 1.8), (21, 2.1, 78, 1.2),
-    (22, 0.0, 76, 1.2), (22, 1.4, 73, 0.8), (22, 2.4, 69, 1.4),
-    (23, 0.0, 74, 2.6),
 ]
 
 
@@ -396,11 +318,9 @@ def render_lake() -> np.ndarray:
     for bar, beat, midi in LAKE_BELL_A:
         pan = 0.25 * np.sin(midi * 0.31)
         add(song.dry, song.sample(bar, beat), bell(midi, 3.0), pan, gain=0.145)
-    add_flute_line(song, LAKE_FLUTE_B, gain=0.155, pan=0.06, seed=11)
     for bar, beat, midi in LAKE_BELL_A2:
         pan = 0.25 * np.sin(midi * 0.31)
         add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.125)
-    add_flute_line(song, LAKE_FLUTE_A2, gain=0.165, pan=-0.04, seed=13)
 
     # High spring wind chimes in the second and third sections.
     for bar, beat, midi in [(9, 2.9, 86), (12, 3.4, 90), (15, 1.7, 85),
@@ -435,32 +355,6 @@ CREEK_PROGRESSION = [
     "Em7", "Cmaj7", "Gadd9", "Dsus4", "Em7", "Cmaj7", "Am7", "Bm7",
     "G", "D/F#", "Em7", "Cmaj7", "G", "Dsus4", "Cmaj7", "B7sus4",
     "Em7", "Cmaj7", "G", "D", "Am7", "Em7", "Cmaj7", "B7sus4",
-]
-CREEK_FLUTE_A = [
-    (4, 0.0, 71, 1.4), (4, 1.5, 69, 0.9), (4, 2.5, 67, 1.1),
-    (5, 0.0, 64, 1.8), (5, 2.2, 67, 1.2),
-    (6, 0.0, 69, 1.3), (6, 1.4, 72, 0.9), (6, 2.4, 71, 1.2),
-    (7, 0.0, 69, 1.1), (7, 1.3, 66, 1.0), (7, 2.5, 71, 1.0),
-]
-CREEK_FLUTE_B = [
-    (8, 0.0, 74, 1.3), (8, 1.5, 71, 0.9), (8, 2.5, 67, 1.1),
-    (9, 0.0, 69, 1.8), (9, 2.2, 66, 1.0),
-    (10, 0.0, 67, 1.0), (10, 1.2, 71, 0.9), (10, 2.3, 76, 1.3),
-    (11, 0.0, 74, 1.3), (11, 1.5, 72, 0.9), (11, 2.5, 71, 1.1),
-    (12, 0.0, 74, 1.0), (12, 1.4, 76, 1.3), (12, 2.9, 74, 0.7),
-    (13, 0.0, 69, 1.3), (13, 1.5, 67, 0.9), (13, 2.5, 66, 1.1),
-    (14, 0.0, 64, 1.0), (14, 1.2, 67, 0.9), (14, 2.2, 71, 1.4),
-    (15, 0.0, 69, 1.3), (15, 1.5, 66, 0.9), (15, 2.5, 71, 1.1),
-]
-CREEK_FLUTE_A2 = [
-    (16, 0.0, 76, 1.2), (16, 1.4, 74, 0.7), (16, 2.4, 71, 1.1),
-    (17, 0.0, 67, 1.0), (17, 1.2, 71, 0.9), (17, 2.3, 76, 1.2),
-    (18, 0.0, 74, 1.3), (18, 1.5, 71, 0.9), (18, 2.5, 67, 1.1),
-    (19, 0.0, 69, 1.1), (19, 1.4, 66, 0.9), (19, 2.4, 74, 1.2),
-    (20, 0.0, 76, 0.9), (20, 1.1, 74, 0.9), (20, 2.1, 72, 0.9), (20, 3.1, 69, 0.7),
-    (21, 0.0, 71, 1.8), (21, 2.2, 67, 1.1),
-    (22, 0.0, 69, 1.0), (22, 1.2, 67, 0.8), (22, 2.1, 64, 1.4),
-    (23, 0.0, 66, 1.1), (23, 1.4, 69, 0.9), (23, 2.4, 71, 1.1),
 ]
 
 
@@ -525,9 +419,6 @@ def render_creek() -> np.ndarray:
                     add(song.dry, song.sample(bar, beat), hand_drum(seed=bar * 3 + int(beat * 10), pitch=88.0),
                         0.0, gain=gain)
 
-    add_flute_line(song, CREEK_FLUTE_A, gain=0.135, pan=0.05, seed=21)
-    add_flute_line(song, CREEK_FLUTE_B, gain=0.155, pan=-0.04, seed=23)
-    add_flute_line(song, CREEK_FLUTE_A2, gain=0.165, pan=0.06, seed=25)
 
     # Light octave answer bells in the return section.
     for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88), (23, 3.4, 83)]:
@@ -567,26 +458,6 @@ COAST_BELL_A = [
     (2, 0.0, 69), (2, 2.0, 72), (3, 1.0, 74), (3, 2.5, 67),
     (4, 0.0, 76), (4, 2.0, 79), (5, 0.0, 71), (5, 2.0, 76),
     (6, 1.0, 72), (6, 2.5, 69), (7, 0.5, 74), (7, 2.0, 67),
-]
-COAST_FLUTE_B = [
-    (8, 0.0, 76, 1.4), (8, 1.5, 74, 0.7), (8, 2.2, 72, 0.8),
-    (9, 0.0, 71, 1.6), (9, 1.8, 67, 1.1),
-    (10, 0.0, 69, 1.2), (10, 1.2, 72, 1.0), (10, 2.3, 76, 0.9),
-    (11, 0.0, 74, 1.5), (11, 1.5, 72, 1.3),
-    (12, 0.0, 65, 1.2), (12, 1.2, 69, 1.0), (12, 2.3, 74, 1.0),
-    (13, 0.0, 76, 1.4), (13, 1.5, 72, 0.8), (13, 2.3, 69, 0.9),
-    (14, 0.0, 69, 1.0), (14, 1.0, 72, 0.8), (14, 1.9, 76, 1.4),
-    (15, 0.0, 74, 1.8), (15, 2.0, 67, 1.0),
-]
-COAST_FLUTE_A2 = [
-    (16, 0.0, 76, 1.2), (16, 1.3, 79, 1.0), (16, 2.4, 76, 0.9),
-    (17, 0.0, 72, 1.0), (17, 1.1, 76, 1.0), (17, 2.2, 69, 1.0),
-    (18, 0.0, 69, 1.0), (18, 1.0, 72, 1.0), (18, 2.0, 76, 1.2),
-    (19, 0.0, 74, 1.2), (19, 1.3, 71, 0.8), (19, 2.2, 79, 1.0),
-    (20, 0.0, 71, 1.2), (20, 1.2, 76, 1.0), (20, 2.2, 79, 1.0),
-    (21, 0.0, 69, 1.0), (21, 1.0, 72, 1.0), (21, 2.0, 76, 1.2),
-    (22, 0.0, 74, 1.5), (22, 1.5, 72, 1.0),
-    (23, 0.0, 76, 2.5),
 ]
 
 
@@ -635,7 +506,6 @@ def render_coast() -> np.ndarray:
     for bar, beat, midi in COAST_BELL_A:
         pan = 0.24 * np.sin(midi * 0.3)
         add(song.dry, song.sample(bar, beat), bell(midi, 3.6), pan, gain=0.13)
-    add_flute_line(song, COAST_FLUTE_B + COAST_FLUTE_A2, gain=0.155, pan=0.05, seed=31)
 
     # Lighthouse sparkle answers in the return section.
     for bar, beat, midi in [(17, 2.6, 84), (18, 2.7, 88), (19, 2.6, 86), (20, 2.7, 88),
