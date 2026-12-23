@@ -1,5 +1,12 @@
 # Fisher 开发记录
 
+## 1.0.1 · 鱼王声律剧情暗线、清单 `ver#010011` 与 `v1.0.1` 标签（2026-12-23，已推送并部署 Steam VPet PID 36916）
+
+- 版本与存档：工程版本 `1.0.1`、清单 `ver#010010` → **`ver#010011`**（`bd8f216`）、DLL `1.0.1.0`；存档维持 `Version=2, Revision=4`，无新增字段/迁移。
+- 背景故事暗线：按负责人要求，在背景故事中暗示“曲调一变（更快、更高、鼓点更沉）就会有鱼王”，不直接提及背景音乐/系统切换；委托 `文案设计` 的 `文案设计`（文案）设计并融入全篇（`docs/1.0.1/COPY_KING_TUNE_HE.json`：19 条编辑，5 新增/14 替换，母题“水岸之曲 / 风里的旧调 / 水底潮鼓”）。落入序幕页脚、三章 Intro/Complete/Clue、鱼王图鉴 09/19/29 的 Clue/Note、隐藏尾声、后日谈及漂流瓶纪念物日记；不新增玩法与收集品，不改出现条件/偏好饵事实。四语 `.lps` 同步至各 **685 键**（0 重复/0 缺失），`StoryCatalog.cs` 与 `tests/Smoke/EconomyTests.cs` 同步（`e3ffe6d`）。
+- 验证：Release Rebuild 0 警告 0 错误；Smoke 全部 PASS；`docs/0.3.2/check.py` PASS；四语 685 键及 19 条编辑比对通过；真实 WPF `Check.exe --story-only` PASS；`tools/package.py` 打包并扫描 **129 文件**、1/1 DLL 通过；归档 `artifacts/releases/Fisher-1.0.1-story-tune-010011-WPF.zip`（96,997,120 字节，SHA-256 `67afad0e5d7bd8dbfbd9378f7fd4f3eb9520c3c3b7c0dcb619d14614c7b5e9e5`，DLL SHA-256 `8618e434f3b5934f97fdf53dfe8c37d2179c02606e69fa8ab88ab95c50361863`）。
+- 部署与推送：备份上一修订 129 文件至 `artifacts/backup/Fisher-1.0.1-steam-mod-before-story-tune-20261223-180511`，停止 PID 37584 后清空并完整解压归档（129/129 文件 SHA-256 一致，清单 `ver#010011`，`ModData/Fisher` 288 文件未触碰），重启 Steam VPet PID **36916**、`Responding=True`。已推送 `master` 与 `v1.0.1` 标签到 `origin`；未上架 Steam 商店，真实宿主新剧情展示/人工听感待负责人确认。详见 [1.0.1 验收与部署记录](docs/1.0.1/RESULTS.md)。
+
 ## 1.0.1 · 正式归档与 Steam VPet 部署：分场景背景音乐（无长笛）+ 后日谈（2026-12-23，本地实现、自动化验证、打包并部署 Steam VPet PID 38024；未打标签、未推送）
 
 - 版本与存档：工程版本 `1.0.1`、清单 `ver#010010`、DLL `1.0.1.0`（`1.0.1+661aa5c570ff95687ae036bfbdad9398ae7e6356`）；存档维持 `Version=2, Revision=4`，无新增字段、无迁移。
