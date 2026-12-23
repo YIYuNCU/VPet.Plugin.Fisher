@@ -17,6 +17,7 @@ namespace VPet.Plugin.Fisher;
 public partial class FishingWindow : Window
 {
     readonly DispatcherTimer timer = new(DispatcherPriority.Input);
+    readonly DispatcherTimer bgmFadeTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
     readonly Stopwatch clock = new();
     readonly FishingSession session;
     FishingRound round => session.Manual;
@@ -89,6 +90,7 @@ public partial class FishingWindow : Window
         if (!session.ReadOnly) session.RefreshOrders();
 
         timer.Tick += OnTick;
+        bgmFadeTimer.Tick += BackgroundMusicFadeTick;
         Loaded += (_, _) => UpdateVisibility();
         // Fixture UI tests run on a shared desktop and must not fail when another window takes focus.
         Deactivated += (_, _) => { if (!settings.TestFixture) CancelInput(); };
@@ -444,8 +446,11 @@ public partial class FishingWindow : Window
         ShowPanel("Result");
     }
 
-    MediaPlayer splash, caught, bgm;
+    MediaPlayer splash, caught, bgm, bgmOutgoing;
     bool bgmActive;
+    string bgmFile = "";
+    double bgmFadeElapsed, bgmOutgoingStart;
+    const double BgmFadeSeconds = 0.65;
 
     void Play(ref MediaPlayer player, string file)
     {
@@ -462,15 +467,25 @@ public partial class FishingWindow : Window
         player.Play();
     }
 
-    string BackgroundMusicPath => Path.Combine(Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location),"Art","Audio","fishing_bgm.mp3");
+    static string BackgroundMusicFile(string siteId) => siteId switch
+    {
+        "creek" => "fishing_bgm_creek.mp3",
+        "coast" => "fishing_bgm_coast.mp3",
+        _ => "fishing_bgm_lake.mp3"
+    };
+
+    static string BackgroundMusicPathFor(string siteId) => Path.Combine(
+        Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location), "Art", "Audio", BackgroundMusicFile(siteId));
 
     bool BackgroundMusicWanted() => !closed && IsLoaded && IsVisible && WindowState != WindowState.Minimized &&
-        settings.BackgroundMusicEnabled && settings.BackgroundMusicVolume > 0 && File.Exists(BackgroundMusicPath);
+        settings.BackgroundMusicEnabled && settings.BackgroundMusicVolume > 0 && File.Exists(BackgroundMusicPathFor(SiteId));
 
     void SyncBackgroundMusic()
     {
+        double target = settings.BackgroundMusicVolume / 100d;
         if (!BackgroundMusicWanted())
         {
+            StopBackgroundMusicFade();
             if (bgmActive && bgm != null)
             {
                 try { bgm.Pause(); } catch { }
@@ -478,32 +493,67 @@ public partial class FishingWindow : Window
             }
             return;
         }
+        string file = BackgroundMusicFile(SiteId);
+        if (bgm != null && bgmFile != file)
+        {
+            if (bgmActive)
+            {
+                DiscardOutgoingBackgroundMusic();
+                bgmOutgoing = bgm;
+                bgmOutgoingStart = Math.Max(0.0001, bgm.Volume);
+                bgm = null;
+                bgmActive = false;
+                bgmFadeElapsed = 0;
+            }
+            else
+            {
+                CloseBackgroundPlayer(ref bgm);
+                bgmFile = "";
+            }
+        }
         if (bgm == null)
         {
+            var player = new MediaPlayer();
+            bool attached = false;
             try
             {
-                bgm = new MediaPlayer();
-                bgm.MediaEnded += BackgroundMusicEnded;
-                bgm.Open(new Uri(BackgroundMusicPath));
+                player.MediaEnded += BackgroundMusicEnded;
+                player.MediaFailed += BackgroundMusicFailed;
+                attached = true;
+                player.Open(new Uri(BackgroundMusicPathFor(SiteId)));
             }
             catch
             {
-                StopBackgroundMusic();
+                if (attached)
+                {
+                    try { player.MediaEnded -= BackgroundMusicEnded; player.MediaFailed -= BackgroundMusicFailed; } catch { }
+                }
+                try { player.Close(); } catch { }
+                DiscardOutgoingBackgroundMusic();
+                bgmFile = "";
                 return;
             }
+            bgm = player;
+            bgmFile = file;
+            try { bgm.Volume = bgmOutgoing != null ? 0 : target; } catch { }
+            if (bgmOutgoing != null && !bgmFadeTimer.IsEnabled) bgmFadeTimer.Start();
         }
-        bgm.Volume = settings.BackgroundMusicVolume / 100d;
         if (!bgmActive)
         {
             try { bgm.Play(); } catch { }
             bgmActive = true;
         }
+        if (bgmOutgoing == null)
+        {
+            try { bgm.Volume = target; } catch { }
+        }
     }
 
     void BackgroundMusicEnded(object sender, EventArgs e)
     {
+        if (closed || !ReferenceEquals(sender, bgm)) return;
         bgmActive = false;
-        if (closed || bgm == null || !ReferenceEquals(sender, bgm) || !BackgroundMusicWanted()) return;
+        if (!BackgroundMusicWanted() || bgmFile != BackgroundMusicFile(SiteId)) return;
         try
         {
             bgm.Position = TimeSpan.Zero;
@@ -514,19 +564,74 @@ public partial class FishingWindow : Window
         catch { }
     }
 
+    void BackgroundMusicFailed(object sender, ExceptionEventArgs e)
+    {
+        if (!ReferenceEquals(sender, bgm)) return;
+        bgmActive = false;
+        CloseBackgroundPlayer(ref bgm);
+        bgmFile = "";
+        StopBackgroundMusicFade();
+    }
+
+    void BackgroundMusicFadeTick(object sender, EventArgs e)
+    {
+        bgmFadeElapsed += bgmFadeTimer.Interval.TotalSeconds;
+        double progress = Math.Clamp(bgmFadeElapsed / BgmFadeSeconds, 0, 1);
+        double target = settings.BackgroundMusicVolume / 100d;
+        if (bgm != null && bgmActive)
+        {
+            try { bgm.Volume = target * progress; } catch { }
+        }
+        if (bgmOutgoing != null)
+        {
+            try { bgmOutgoing.Volume = bgmOutgoingStart * (1 - progress); } catch { }
+            if (progress >= 1) DiscardOutgoingBackgroundMusic();
+        }
+        if (progress >= 1)
+        {
+            bgmFadeTimer.Stop();
+            if (bgm != null && bgmActive)
+            {
+                try { bgm.Volume = target; } catch { }
+            }
+        }
+    }
+
+    void StopBackgroundMusicFade()
+    {
+        bgmFadeTimer.Stop();
+        DiscardOutgoingBackgroundMusic();
+        bgmFadeElapsed = 0;
+    }
+
+    void DiscardOutgoingBackgroundMusic()
+    {
+        CloseBackgroundPlayer(ref bgmOutgoing);
+        bgmOutgoingStart = 0;
+    }
+
+    void CloseBackgroundPlayer(ref MediaPlayer player)
+    {
+        var target = player;
+        player = null;
+        if (target == null) return;
+        try
+        {
+            target.MediaEnded -= BackgroundMusicEnded;
+            target.MediaFailed -= BackgroundMusicFailed;
+            target.Stop();
+            target.Close();
+        }
+        catch { }
+    }
+
     void StopBackgroundMusic()
     {
         bgmActive = false;
-        var player = bgm;
-        bgm = null;
-        if (player == null) return;
-        try
-        {
-            player.MediaEnded -= BackgroundMusicEnded;
-            player.Stop();
-            player.Close();
-        }
-        catch { }
+        bgmFadeTimer.Stop();
+        DiscardOutgoingBackgroundMusic();
+        CloseBackgroundPlayer(ref bgm);
+        bgmFile = "";
     }
 
     void NormalizeBaitForMode()
@@ -555,6 +660,7 @@ public partial class FishingWindow : Window
     {
         NormalizeBaitForMode();
         if (Site == null) session.SiteId = Data.SiteIds[0];
+        SyncBackgroundMusic();
         var now = DateTime.Now;
         minute = now.Ticks/TimeSpan.TicksPerMinute;
         var w = round.Active ? round.Water : Waters.At(Data,SiteId,settings.Bait,now,session.ModeConfig.Profile.Weather);

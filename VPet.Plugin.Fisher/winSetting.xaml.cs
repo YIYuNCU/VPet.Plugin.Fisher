@@ -223,7 +223,14 @@ namespace VPet.Plugin.Fisher
             try
             {
                 string dir = Path.GetDirectoryName(typeof(winSetting).Assembly.Location) ?? "";
-                string audioPath = Path.Combine(dir, "Art", "Audio", "fishing_bgm.mp3");
+                string siteId = plugin.Session?.SiteId;
+                string file = siteId switch
+                {
+                    "creek" => "fishing_bgm_creek.mp3",
+                    "coast" => "fishing_bgm_coast.mp3",
+                    _ => "fishing_bgm_lake.mp3"
+                };
+                string audioPath = Path.Combine(dir, "Art", "Audio", file);
                 if (!File.Exists(audioPath)) return;
                 StartPreview(audioPath, plugin.Set.BackgroundMusicVolume);
             }

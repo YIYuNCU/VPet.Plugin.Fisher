@@ -11,7 +11,7 @@ if 'ver#10000:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
 files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','ja')]
 files+=['plugin/VPet.Plugin.Fisher.dll']
 files+=['plugin/Art/'+name for name in ['Lake.png','Creek.png','CoastPainted.png']]
-files+=['plugin/Art/Audio/'+name for name in ['fish_surface.mp3','fish_caught.mp3','fishing_bgm.mp3']]
+files+=['plugin/Art/Audio/'+name for name in ['fish_surface.mp3','fish_caught.mp3','fishing_bgm_lake.mp3','fishing_bgm_creek.mp3','fishing_bgm_coast.mp3']]
 files+=['plugin/Art/Story/'+name for name in [
  'prologue/prologue_0.png','prologue/prologue_1.png',
  'ch1/ch1_intro.png','ch1/ch1_complete.png',
