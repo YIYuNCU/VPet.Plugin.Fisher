@@ -378,8 +378,8 @@ LAKE_BELL_B = [
     (14, 0.0, 76), (14, 1.5, 71), (14, 2.8, 74),
     (15, 0.8, 73), (15, 2.2, 69), (15, 3.1, 76),
 ]
-# Variation C plucked eighth-note broken chords (indices into arp_tones).
-LAKE_PLUCK_C = [0, 2, 1, 3, 2, 4, 1, 3]
+# Variation C plucked syncopated quarter-note broken chords (beat, arp index).
+LAKE_PLUCK_C = [(0.0, 0), (0.75, 2), (1.75, 1), (2.75, 4)]
 
 
 
@@ -468,7 +468,7 @@ COAST_GUZHENG_B = [
     (14, 2.1, 69, 2.4, 0.0, 0.44, 0.0),
     (15, 2.0, (67, 74, 79), 4.5, 0.0, 0.62, 0.11),
 ]
-COAST_GUZHENG_GLISS = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88]
+COAST_GUZHENG_GLISS = [60, 64, 67, 72, 76]
 # Loop hand-off: closing G phrase (G-C | B-D) rings into the opening Cmaj7 guzheng E5.
 COAST_GUZHENG_OPEN = [
     (0, 0.0, 76, 5.0, 0.0, 0.60, 0.0),
@@ -513,17 +513,19 @@ def add_guzheng_score(score: Score, notes, gain: float, pan: float, seed: int):
         bar, beat, pitch, dur_beats = item[:4]
         bend = item[4] if len(item) > 4 else 0.0
         vel = item[5] if len(item) > 5 else 1.0
-        roll_s = item[6] if len(item) > 6 else 0.045
+        # Tight 叠音 roll (max ~60 ms for a triad) avoids audible flam/delay.
+        roll_s = min(0.030, item[6] if len(item) > 6 else 0.030)
         pitches = pitch if isinstance(pitch, (tuple, list)) else (pitch,)
-        seconds = min(11.0, max(1.8, dur_beats * (60.0 / score.bpm) * 1.15 + 1.25))
-        base_offset = rng.uniform(-0.016, 0.016)
+        # Proportional natural ring: short notes are not stretched, long notes retain tail.
+        seconds = min(8.5, max(1.6, dur_beats * (60.0 / score.bpm) + 0.9))
+        base_offset = rng.uniform(-0.008, 0.008)
         count = len(pitches)
         for j, midi in enumerate(pitches):
             is_top = j == count - 1
             vib = 0.016 if is_top and dur_beats >= 3.0 and bend == 0.0 else 0.0
             note_bend = bend if is_top else 0.0
             note_vel = vel * (1.0 if is_top else (0.68 + 0.08 * (j / max(1, count - 1))))
-            offset_s = base_offset + j * roll_s + (0.0 if j == 0 else rng.uniform(-0.006, 0.006))
+            offset_s = base_offset + j * roll_s + (0.0 if j == 0 else rng.uniform(-0.004, 0.004))
             note_pan = float(_np.clip(
                 pan + (0.0 if count == 1 else -0.11 + 0.22 * (j / (count - 1))) + 0.05 * _np.sin(i * 1.7 + seed),
                 -0.48, 0.48))
@@ -621,17 +623,24 @@ def build_lake(boss: bool = False) -> Score:
             sc.add("bass", bar, 3.5, 0.42, root + 7, bass_gain * 0.40, vel=0.54, seed=bar * 5 + 2)
 
         if boss:
-            pattern = LAKE_PLUCK_C if sec == 2 else [0, 2, 1, 3, 4, 2, 3, 1]
-            for step, index in enumerate(pattern):
-                acc = 0.90 if step in (0, 4) else 0.62 if step % 2 == 0 else 0.48
-                base = 0.037 if sec == 2 else 0.033
-                sc.add("pluck", bar, step * 0.5, 1.0, arp_tones[index], base * acc,
-                       vel=acc, pan=-0.22 if step % 2 == 0 else 0.22,
-                       seed=bar * 31 + step, seconds=1.25, bright=0.68)
+            if sec == 2:
+                pattern = [0, 2, 1, 3, 2, 4, 1, 3]
+                for step, index in enumerate(pattern):
+                    acc = 0.90 if step in (0, 4) else 0.62 if step % 2 == 0 else 0.48
+                    sc.add("pluck", bar, step * 0.5, 1.0, arp_tones[index], 0.037 * acc,
+                           vel=acc, pan=-0.22 if step % 2 == 0 else 0.22,
+                           seed=bar * 31 + step, seconds=1.25, bright=0.68)
+            else:
+                pattern = [0, 2, 1, 3, 4, 2, 3, 1]
+                for step, index in enumerate(pattern):
+                    acc = 0.90 if step in (0, 4) else 0.62 if step % 2 == 0 else 0.48
+                    sc.add("pluck", bar, step * 0.5, 1.0, arp_tones[index], 0.033 * acc,
+                           vel=acc, pan=-0.22 if step % 2 == 0 else 0.22,
+                           seed=bar * 31 + step, seconds=1.25, bright=0.68)
         elif sec == 2:
-            for step, index in enumerate(LAKE_PLUCK_C):
-                acc = 0.90 if step in (0, 4) else 0.62 if step % 2 == 0 else 0.48
-                sc.add("pluck", bar, step * 0.5, 1.0, arp_tones[index], 0.034 * acc,
+            for step, (beat, index) in enumerate(LAKE_PLUCK_C):
+                acc = 0.90 if step in (0, 3) else 0.62 if step % 2 == 0 else 0.48
+                sc.add("pluck", bar, beat, 1.0, arp_tones[index], 0.034 * acc,
                        vel=acc, pan=-0.22 if step % 2 == 0 else 0.22,
                        seed=bar * 31 + step, seconds=1.25, bright=0.68)
         else:
@@ -786,7 +795,7 @@ def build_coast(boss: bool = False) -> Score:
 
     add_guzheng_score(sc, COAST_GUZHENG_OPEN, 0.105, 0.04, 705)
     add_guzheng_score(sc, COAST_GUZHENG_B, 0.148, -0.06, 710)
-    add_guzheng_gliss_score(sc, 8 * sc.beats_per_bar, COAST_GUZHENG_GLISS, 0.9, 0.016, seed=720)
+    add_guzheng_gliss_score(sc, 8 * sc.beats_per_bar, COAST_GUZHENG_GLISS, 1.5, 0.018, seed=720)
     add_guzheng_score(sc, COAST_GUZHENG_CLOSE, 0.115, -0.02, 740)
 
     if boss:
