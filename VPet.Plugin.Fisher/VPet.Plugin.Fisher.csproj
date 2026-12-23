@@ -5,6 +5,7 @@
 
     <UseWPF>true</UseWPF>
     <Version>1.0.1</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <AssemblyName>VPet.Plugin.Fisher</AssemblyName>
   </PropertyGroup>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -200,7 +200,7 @@ foreach (var group in players.GroupBy(p => (p.Skill, p.Strategy)).OrderBy(g => g
         $"| {SkillName(group.Key.Skill)} | {(group.Key.Strategy == "sell" ? "出售优先" : "收藏优先")} | {list.Count} | {Med(p => p.FirstRodMinutes ?? double.NaN):F1} | {Med(p => p.CreekMinutes ?? double.NaN):F1} | {Med(p => p.CoastMinutes ?? double.NaN):F1} | {reached / (double)list.Count:P1} | {Med(p => p.Coins):F0} | {Med(p => p.NetPerHour):F0} | {list.Max(p => p.MaxFailStreak)} |"));
 }
 sb.AppendLine();
-sb.AppendLine("> 说明：玩家模拟是首轮粗粒度模型，用于检查新手购竿与解锁节奏、负收益和连续失败暴露；不替代 0.7.1 真人试玩。");
+sb.AppendLine("> 说明：玩家模拟是首轮粗粒度简化模拟，用于检查新手购竿与解锁节奏、负收益和连续失败暴露；不替代 0.7.1 真人试玩。");
 sb.AppendLine();
 
 var output = sb.ToString().Replace("\r\n", "\n");

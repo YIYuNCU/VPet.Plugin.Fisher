@@ -39,11 +39,11 @@ internal readonly record struct FishRule(double Pull, int Energy, double Reactio
 // 0.7.0 frozen first-pass built-in rule table. Keep IDs aligned with Species.All.
 internal static class BuiltinRules
 {
-    // 0.7.4 sixth revision compresses high-rank sell prices so targeted bait in new scenes
-    // cannot turn legendary/king catches into a coin faucet (see docs/0.7.4/RESULTS.md §10).
+    // High-rank sell prices are compressed so targeted bait in later scenes
+    // cannot turn legendary/king catches into a coin faucet.
     public static readonly int[] PriceBase = [8, 16, 36, 60, 80, 320];
     public static readonly int[] XpBase = [5, 10, 25, 60, 150, 500];
-    // Rarity distribution before pity modifiers, from docs/08 section 7.1.
+    // Rarity distribution before pity modifiers.
     public static readonly double[] TierWeights = [55, 25, 13, 5, 1.8, .2];
 
     public static readonly FishRule[] Fish =
