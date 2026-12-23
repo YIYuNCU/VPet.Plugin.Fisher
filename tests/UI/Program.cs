@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -242,6 +243,64 @@ class Program
         Console.WriteLine($"20 reopens, peers={peers.Count}, alive={refs.Count(r=>r.IsAlive)}");
         Assert(!refs.Any(r=>r.IsAlive),"Window retained");
         GC.KeepAlive(peers);
+    }
+
+    static object PrivateField(object target, string name) =>
+        typeof(FishingWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target);
+
+    static async Task AudioLifecycle()
+    {
+        window.Close();
+        store = new ContentStore();
+        store.Refresh(FisherPlugin.PacksRoot, null, true);
+        set = new Setting
+        {
+            TestFixture = true,
+            SoundEnabled = true,
+            SoundVolume = 1,
+            BackgroundMusicEnabled = true,
+            BackgroundMusicVolume = 2
+        };
+        session = new FishingSession(store, () => pet, new Random(28), fixture: () => true);
+        var windows = new List<WeakReference>();
+        var players = new List<WeakReference>();
+        var sites = new[] { "lake", "creek", "coast" };
+        for (int i = 0; i < 12; i++)
+        {
+            Open(false);
+            await Task.Delay(120);
+            string before = sites[i % sites.Length];
+            string after = sites[(i + 1) % sites.Length];
+            session.SiteId = before;
+            window.NotifySettingsChanged();
+            await Task.Delay(80);
+            var current = PrivateField(window, "bgm");
+            Assert(current != null, "Background music player created");
+            players.Add(new WeakReference(current));
+            session.SiteId = after;
+            window.NotifySettingsChanged();
+            await Task.Delay(100);
+            var outgoing = PrivateField(window, "bgmOutgoing");
+            Assert(outgoing != null, "Old background music player kept only for crossfade");
+            players.Add(new WeakReference(outgoing));
+            players.Add(new WeakReference(PrivateField(window, "bgm")));
+            windows.Add(new WeakReference(window));
+            window.Close();
+            await Task.Delay(30);
+        }
+        window = null;
+        for (int i = 0; i < 10 && (windows.Any(r => r.IsAlive) || players.Any(r => r.IsAlive)); i++)
+        {
+            await Task.Delay(200);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        int aliveWindows = windows.Count(r => r.IsAlive);
+        int alivePlayers = players.Count(r => r.IsAlive);
+        Console.WriteLine($"audio lifecycle: 12 reopens with scene crossfade, windowsAlive={aliveWindows}, playersAlive={alivePlayers}");
+        Assert(aliveWindows == 0, "Audio-enabled window retained");
+        Assert(alivePlayers == 0, "Background music MediaPlayer retained after close");
     }
 
     static void Sample(string root)
@@ -525,7 +584,8 @@ class Program
                 Open();
                 await Task.Delay(200);
                 Assert(window.Lake.LoadedScene,"Scene");
-                if (args.Contains("--story-only")) await StoryCheck();
+                if (args.Contains("--audio-lifecycle")) await AudioLifecycle();
+                else if (args.Contains("--story-only")) await StoryCheck();
                 else if (args.Contains("--story-gallery")) await StoryGallery();
                 else
                 {
