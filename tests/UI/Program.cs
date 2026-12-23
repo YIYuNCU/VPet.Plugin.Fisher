@@ -269,6 +269,11 @@ class Program
         {
             Open(false);
             await Task.Delay(120);
+            var splash = PrivateField(window, "splash");
+            var caught = PrivateField(window, "caught");
+            Assert(splash != null && caught != null, "Bite and catch sound players preloaded on window open");
+            players.Add(new WeakReference(splash));
+            players.Add(new WeakReference(caught));
             string before = sites[i % sites.Length];
             string after = sites[(i + 1) % sites.Length];
             session.SiteId = before;

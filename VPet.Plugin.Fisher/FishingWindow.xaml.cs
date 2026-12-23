@@ -88,6 +88,7 @@ public partial class FishingWindow : Window
         NormalizeBaitForMode();
         session.Changed += OnSession;
         if (!session.ReadOnly) session.RefreshOrders();
+        PrepareSoundPlayers();
 
         timer.Tick += OnTick;
         bgmFadeTimer.Tick += BackgroundMusicFadeTick;
@@ -102,8 +103,8 @@ public partial class FishingWindow : Window
         {
             closed = true;
             timer.Stop();
-            splash?.Close();
-            caught?.Close();
+            CloseSoundPlayer(ref splash);
+            CloseSoundPlayer(ref caught);
             StopBackgroundMusic();
             Actions.Cancel();
             ActionEmitted = null;
@@ -213,6 +214,7 @@ public partial class FishingWindow : Window
         session.ConfigureMode(settings.ModeConfig());
         NormalizeBaitForMode();
         ApplyTheme();
+        PrepareSoundPlayers();
         SyncBackgroundMusic();
         OnContent();
     }
@@ -455,16 +457,46 @@ public partial class FishingWindow : Window
     void Play(ref MediaPlayer player, string file)
     {
         if (!settings.SoundEnabled || settings.SoundVolume == 0) return;
-        var path = Path.Combine(Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location),"Art","Audio",file);
-        if (!File.Exists(path)) return;
-        if (player == null)
-        {
-            player = new MediaPlayer();
-            player.Open(new Uri(path));
-        }
+        EnsureSoundPlayer(ref player, file);
+        if (player == null) return;
         player.Position = TimeSpan.Zero;
         player.Volume = settings.SoundVolume / 100d;
         player.Play();
+    }
+
+    // MediaPlayer.Open is asynchronous and cold playback takes ~0.5 s; open the short
+    // bite/catch clips when the window opens so the first cue is not delayed.
+    void PrepareSoundPlayers()
+    {
+        if (!settings.SoundEnabled || settings.SoundVolume == 0) return;
+        EnsureSoundPlayer(ref splash, "fish_surface.mp3");
+        EnsureSoundPlayer(ref caught, "fish_caught.mp3");
+    }
+
+    static string SoundPath(string file) => Path.Combine(
+        Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location), "Art", "Audio", file);
+
+    void EnsureSoundPlayer(ref MediaPlayer player, string file)
+    {
+        if (player != null) return;
+        var path = SoundPath(file);
+        if (!File.Exists(path)) return;
+        var created = new MediaPlayer();
+        try { created.Open(new Uri(path)); }
+        catch
+        {
+            try { created.Close(); } catch { }
+            return;
+        }
+        player = created;
+    }
+
+    static void CloseSoundPlayer(ref MediaPlayer player)
+    {
+        var target = player;
+        player = null;
+        if (target == null) return;
+        try { target.Stop(); target.Close(); } catch { }
     }
 
     static string BackgroundMusicFile(string siteId) => siteId switch
