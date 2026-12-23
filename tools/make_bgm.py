@@ -505,6 +505,17 @@ class Score:
                                 pan=float(pan), **extra))
 
 
+BOSS_TRANSPOSE = 3
+
+
+def transpose_score(score: Score, semitones: int) -> Score:
+    """Raise/lower all pitched events; drum/shaker placeholder notes stay untouched."""
+    for ev in score.events:
+        if ev["inst"] not in ("hand_drum", "shaker"):
+            ev["midi"] = int(ev["midi"] + semitones)
+    return score
+
+
 def add_guzheng_score(score: Score, notes, gain: float, pan: float, seed: int):
     """Append guzheng notes (single/dyad/chord, optional press-bend) with gentle humanization."""
     import numpy as _np
@@ -601,7 +612,7 @@ def write_midi(score: Score, path):
 #   A 0-7 / B 8-15 / C 变奏 16-23 / A' 24-31
 # ---------------------------------------------------------------------------
 def build_lake(boss: bool = False) -> Score:
-    sc = Score("lake", 72.0, 4, len(LAKE_PROGRESSION), "D")
+    sc = Score("lake", 84.0 if boss else 72.0, 4, len(LAKE_PROGRESSION), "D")
     last = len(LAKE_PROGRESSION) - 1
     for bar, name in enumerate(LAKE_PROGRESSION):
         root, pad_tones, arp_tones = LAKE_CHORDS[name]
@@ -665,11 +676,14 @@ def build_lake(boss: bool = False) -> Score:
 
     if boss:
         for bar in range(len(LAKE_PROGRESSION)):
-            sc.add("hand_drum", bar, 0.0, 0.5, 36, 0.028, vel=0.56, pan=0.0, seed=bar * 3, pitch=86.0)
-            sc.add("hand_drum", bar, 2.5, 0.5, 36, 0.018, vel=0.42, pan=0.0, seed=bar * 3 + 1, pitch=82.0)
+            sc.add("hand_drum", bar, 0.0, 0.5, 36, 0.062, vel=0.82, pan=0.0, seed=bar * 3, pitch=78.0)
+            sc.add("hand_drum", bar, 1.5, 0.5, 36, 0.024, vel=0.52, pan=0.0, seed=bar * 3 + 1, pitch=82.0)
+            sc.add("hand_drum", bar, 2.5, 0.5, 36, 0.044, vel=0.68, pan=0.0, seed=bar * 3 + 2, pitch=78.0)
+            sc.add("hand_drum", bar, 3.5, 0.5, 36, 0.025, vel=0.54, pan=0.0, seed=bar * 3 + 3, pitch=84.0)
             for step, beat in enumerate((0.5, 1.5, 2.5, 3.5)):
-                sc.add("shaker", bar, beat, 0.25, 70, 0.0105, vel=0.46,
+                sc.add("shaker", bar, beat, 0.25, 70, 0.015, vel=0.56,
                        pan=0.26 if step % 2 else -0.26, seed=bar * 16 + step)
+        transpose_score(sc, BOSS_TRANSPOSE)
     return sc
 
 
@@ -677,7 +691,7 @@ def build_lake(boss: bool = False) -> Score:
 # 枫叶溪谷 · 枫溪流韵：E minor/G major, 88 BPM, 4/4, 24 bars
 # ---------------------------------------------------------------------------
 def build_creek(boss: bool = False) -> Score:
-    sc = Score("creek", 88.0, 4, len(CREEK_PROGRESSION), "G")
+    sc = Score("creek", 100.0 if boss else 88.0, 4, len(CREEK_PROGRESSION), "G")
     last = len(CREEK_PROGRESSION) - 1
     for bar, name in enumerate(CREEK_PROGRESSION):
         root, pad_tones, arp_tones = CREEK_CHORDS[name]
@@ -720,12 +734,16 @@ def build_creek(boss: bool = False) -> Score:
 
         if bar < last and (boss or bar >= 4):
             for step in (2, 6, 10, 14):
-                sc.add("shaker", bar, step * 0.25, 0.25, 70, 0.021 if boss else 0.018,
-                       vel=0.45, pan=0.30 if step in (6, 14) else -0.30, seed=bar * 16 + step)
+                sc.add("shaker", bar, step * 0.25, 0.25, 70, 0.024 if boss else 0.018,
+                       vel=0.54 if boss else 0.45, pan=0.30 if step in (6, 14) else -0.30, seed=bar * 16 + step)
         if bar < last and (boss or (bar >= 4 and sec > 0)):
-            for beat, gain in ((0.0, 0.050 if boss else 0.048), (2.5, 0.032 if boss else 0.030)):
-                sc.add("hand_drum", bar, beat, 0.5, 36, gain, vel=0.52, pan=0.0,
-                       seed=bar * 3 + int(beat * 10), pitch=88.0)
+            hits = ((0.0, 0.072 if boss else 0.048, 78.0 if boss else 88.0),
+                    (1.5, 0.030, 82.0),
+                    (2.5, 0.052 if boss else 0.030, 78.0 if boss else 88.0),
+                    (3.5, 0.028, 84.0)) if boss else ((0.0, 0.048, 88.0), (2.5, 0.030, 88.0))
+            for beat, gain, pitch in hits:
+                sc.add("hand_drum", bar, beat, 0.5, 36, gain, vel=0.78 if boss and beat == 0.0 else 0.52,
+                       pan=0.0, seed=bar * 3 + int(beat * 10), pitch=pitch)
 
     gain_scale = 1.08 if boss else 1.0
     for bar, beat, midi in [(17, 3.0, 83), (19, 3.0, 86), (20, 3.5, 88), (22, 2.8, 88),
@@ -735,6 +753,8 @@ def build_creek(boss: bool = False) -> Score:
         gain = (0.046 if bar >= 16 else 0.038) * gain_scale
         sc.add("bell", bar, beat, 1.2, midi, gain, vel=0.72,
                pan=0.24 * np.sin(midi * 0.35 + bar * 0.7), seed=bar * 23 + midi, seconds=1.9)
+    if boss:
+        transpose_score(sc, BOSS_TRANSPOSE)
     return sc
 
 
@@ -748,7 +768,7 @@ def pattern_c_creek(): return [1, 2, 4, 2, 3, 4, 5, 4, 3, 2, 1, 2, 4, 3, 5, 4]
 #   A 0-7 / B 8-15 / C 变奏 16-23 / A' 24-31
 # ---------------------------------------------------------------------------
 def build_coast(boss: bool = False) -> Score:
-    sc = Score("coast", 72.0, 3, len(COAST_PROGRESSION), "C")
+    sc = Score("coast", 84.0 if boss else 72.0, 3, len(COAST_PROGRESSION), "C")
     last = len(COAST_PROGRESSION) - 1
     for bar, name in enumerate(COAST_PROGRESSION):
         root, pad_tones, arp_tones = COAST_CHORDS[name]
@@ -800,11 +820,13 @@ def build_coast(boss: bool = False) -> Score:
 
     if boss:
         for bar in range(len(COAST_PROGRESSION)):
-            sc.add("hand_drum", bar, 0.0, 0.5, 36, 0.030, vel=0.54, pan=0.0, seed=bar * 3, pitch=84.0)
-            sc.add("hand_drum", bar, 2.0, 0.5, 36, 0.018, vel=0.42, pan=0.0, seed=bar * 3 + 1, pitch=80.0)
+            sc.add("hand_drum", bar, 0.0, 0.5, 36, 0.068, vel=0.84, pan=0.0, seed=bar * 3, pitch=76.0)
+            sc.add("hand_drum", bar, 1.0, 0.5, 36, 0.028, vel=0.54, pan=0.0, seed=bar * 3 + 1, pitch=82.0)
+            sc.add("hand_drum", bar, 2.0, 0.5, 36, 0.046, vel=0.70, pan=0.0, seed=bar * 3 + 2, pitch=78.0)
             for step, beat in enumerate((0.5, 1.5, 2.5)):
-                sc.add("shaker", bar, beat, 0.25, 70, 0.010, vel=0.44,
+                sc.add("shaker", bar, beat, 0.25, 70, 0.0145, vel=0.54,
                        pan=0.24 if step % 2 else -0.24, seed=bar * 17 + step)
+        transpose_score(sc, BOSS_TRANSPOSE)
     return sc
 
 
@@ -885,7 +907,7 @@ def main():
         stem = Path(filename).stem
         write_midi(normal, midi_dir / f"{stem}.mid")
         write_midi(boss, midi_dir / f"{stem}_boss.mid")
-        print(f"wrote MIDI {stem}.mid + {stem}_boss.mid ({normal.bpm:g} BPM, {normal.bars} bars)")
+        print(f"wrote MIDI {stem}.mid + {stem}_boss.mid ({normal.bpm:g}/{boss.bpm:g} BPM, {normal.bars} bars)")
     for name, filename, normal, boss, cfg in plans:
         write_track(filename, synthesize(normal, cfg))
         write_track(filename.replace(".mp3", "_boss.mp3"), synthesize(boss, cfg))
