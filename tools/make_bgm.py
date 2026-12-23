@@ -169,13 +169,8 @@ def add_flute_line(song, notes, gain: float, pan: float = 0.0, seed: int = 0,
             if b > a:
                 midi_arr[a:b] = midi
         freq_arr = 440.0 * 2 ** ((midi_arr - 69) / 12)
-        k = max(1, int(0.048 * SR))
-        if k > 1:
-            kernel = np.hanning(k)
-            kernel /= kernel.sum()
-            pad_left = k // 2
-            padded = np.pad(freq_arr, (pad_left, k - 1 - pad_left), mode="edge")
-            freq_arr = np.convolve(padded, kernel, mode="valid")[:n]
+        # Keep pitch steps clean and immediate: phase stays continuous across boundaries
+        # so legato notes connect without any portamento/scoop in pitch.
         phase = np.cumsum(TAU * freq_arr / SR)
         ramp = np.clip((t - 0.18) / 0.45, 0, 1)
         vibrato = 0.46 * np.sin(TAU * 5.1 * t + seed * 0.3 + pi * 0.7) * ramp
