@@ -661,7 +661,7 @@ internal static class EconomyTests
             StoryCatalog.PrologueEvent == "vol1.prologue" && StoryCatalog.EpilogueEvent == "vol1.epilogue" &&
             StoryCatalog.PrologueTitle == "旧渡口的失物箱" && StoryCatalog.EpilogueTitle == "旧船票的背面",
             "Story volume constants");
-        R(StoryCatalog.PrologueLines.Length == 4 && StoryCatalog.EpilogueLines.Length == 3 &&
+        R(StoryCatalog.PrologueLines.Length == 5 && StoryCatalog.EpilogueLines.Length == 3 &&
             StoryCatalog.PrologueLines.All(l => !string.IsNullOrWhiteSpace(l)) &&
             StoryCatalog.EpilogueLines.All(l => !string.IsNullOrWhiteSpace(l)), "Prologue/epilogue lines");
         R(StoryCatalog.AfterwordEvent == "vol1.afterword" &&
@@ -690,8 +690,8 @@ internal static class EconomyTests
                 Text: "成功出售一条湖畔鱼" } &&
             ch1.Reward == new StoryRewardDef("reward:vol1.ch1.complete", 0, ContentSnapshot.Worm, 20, true, BagCapacity: 60) &&
             ch1.IntroEventId == "vol1.ch1.intro" && ch1.CompleteEventId == "vol1.ch1.complete" &&
-            ch1.IntroLines.Length == 3 && ch1.CompleteLines.Length == 3 &&
-            ch1.Clue == "阿澄说，清晨或黄昏的小雨里，给花蜜团沾一片樱瓣，春樱湖主或许会现身。" &&
+            ch1.IntroLines.Length == 4 && ch1.CompleteLines.Length == 3 &&
+            ch1.Clue == "阿澄说，清晨或黄昏的小雨里，给花蜜团沾一片樱瓣，若风里的湖调悄然转急、拔高又沉下轻鼓，春樱湖主或许就会顺声现身。" &&
             ch1.Review == "铃铛第一次响起时，我把自己的名字写在了船票背面。" &&
             ch1.KeepsakeId == "keepsake:lake_bottle" && ch1.PostcardId == "postcard:lake",
             "Chapter 1 objectives, reward, lines and keepsake");
@@ -705,7 +705,7 @@ internal static class EconomyTests
                 Text: "亲手钓获 1 条溪谷稀有及以上鱼" } &&
             ch2.Reward == new StoryRewardDef("reward:vol1.ch2.complete", 100, ContentSnapshot.Shrimp, 20, false,
                 "collectible:creek_gauge_rubbing", BagCapacity: 100) &&
-            ch2.IntroLines.Length == 3 && ch2.CompleteLines.Length == 2 &&
+            ch2.IntroLines.Length == 4 && ch2.CompleteLines.Length == 3 &&
             ch2.Review == "水尺背后刻着和船票一样的灯塔。原来上一位记录员也走过这条路。" &&
             ch2.KeepsakeId == "keepsake:creek_diary" && ch2.PostcardId == "postcard:creek",
             "Chapter 2 objectives, reward, lines and keepsake");
@@ -722,7 +722,7 @@ internal static class EconomyTests
                 Text: "退潮时在海岸成功钓获 1 条鱼" } &&
             ch3.Reward == new StoryRewardDef("reward:vol1.ch3.complete", 200, null, 0, false,
                 "collectible:route_map", "title:lighthouse_recorder", BagCapacity: 120) &&
-            ch3.IntroLines.Length == 3 && ch3.CompleteLines.Length == 3 &&
+            ch3.IntroLines.Length == 4 && ch3.CompleteLines.Length == 3 &&
             ch3.Review == "望叔递来一张没写目的地的船票。这回，我知道该把它夹在哪一页了。" &&
             ch3.KeepsakeId == "keepsake:coast_key" && ch3.PostcardId == "postcard:coast",
             "Chapter 3 objectives, reward, lines and keepsake");
