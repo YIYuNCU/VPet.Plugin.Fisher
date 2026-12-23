@@ -135,18 +135,13 @@ def flute(midi: float, dur: float, seed: int = 0) -> np.ndarray:
     f = midi_freq(midi)
     n = max(1, int(dur * SR))
     t = np.arange(n) / SR
-    rng = np.random.default_rng(seed)
     ramp = np.clip((t - 0.12) / 0.35, 0, 1)
     vibrato = 0.52 * np.sin(TAU * 5.1 * t + seed * 0.3) * ramp
     phi = TAU * f * t + vibrato
-    tone = np.sin(phi) + 0.23 * np.sin(2 * phi) + 0.09 * np.sin(3 * phi) + 0.04 * np.sin(4 * phi)
-    breath = rng.standard_normal(n)
-    kernel = np.hanning(28)
-    breath = np.convolve(breath, kernel / kernel.sum(), mode="same")
-    breath *= 0.55 * np.sqrt(np.mean(tone ** 2) / (np.mean(breath ** 2) + 1e-9))
-    env = fade_env(n, min(0.075, dur * 0.25), min(0.16, dur * 0.3))
-    swell = 0.86 + 0.14 * np.sin(np.pi * np.clip(t / max(dur, 1e-6), 0, 1))
-    return norm_peak((tone + breath) * env * swell)
+    tone = np.sin(phi) + 0.20 * np.sin(2 * phi) + 0.06 * np.sin(3 * phi) + 0.025 * np.sin(4 * phi)
+    env = fade_env(n, min(0.085, dur * 0.25), min(0.17, dur * 0.3))
+    swell = 0.88 + 0.12 * np.sin(np.pi * np.clip(t / max(dur, 1e-6), 0, 1))
+    return norm_peak(tone * env * swell)
 
 
 def bass_voice(midi: float, dur: float) -> np.ndarray:
@@ -181,40 +176,13 @@ def shaker(seed: int = 0) -> np.ndarray:
     return norm_peak(noise * env)
 
 
-def smooth_noise(n: int, seed: int, lowcut: float, highcut: float, slope: float = 2.0) -> np.ndarray:
-    """Unit-RMS circular noise with a gentle band limit (no narrow hissy peaks)."""
+def filtered_noise(n: int, shape_fn, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     noise = rng.standard_normal(n)
     spectrum = np.fft.rfft(noise)
     freqs = np.fft.rfftfreq(n, 1 / SR)
-    hp = freqs ** 2 / (freqs ** 2 + lowcut ** 2)
-    lp = 1.0 / (1.0 + (freqs / highcut) ** 2) ** (slope / 2.0)
-    out = np.fft.irfft(spectrum * hp * lp, n=n)
-    return out / (np.sqrt(np.mean(out ** 2)) + 1e-9)
-
-
-def stereo_noise(n: int, seed: int, lowcut: float, highcut: float, slope: float = 2.0,
-                 center: float = 0.8) -> tuple[np.ndarray, np.ndarray]:
-    """Mostly-correlated stereo ambience with a small decorrelated side layer."""
-    base = smooth_noise(n, seed, lowcut, highcut, slope)
-    side = max(0.0, 1.0 - center * center) ** 0.5
-    left = base * center + smooth_noise(n, seed + 101, lowcut * 1.2, highcut * 1.1, slope + 0.3) * side
-    right = base * center + smooth_noise(n, seed + 202, lowcut * 1.2, highcut * 1.1, slope + 0.3) * side
-    return left, right
-
-
-def wave_envelope(n: int, dur: float, waves) -> np.ndarray:
-    """Circular asymmetric swell envelope: (peak_fraction, amp, attack_s, release_s)."""
-    t = np.arange(n) / SR
-    env = np.zeros(n)
-    for frac, amp, attack, release in waves:
-        dt = (t - frac * dur + dur * 0.5) % dur - dur * 0.5
-        up = (dt >= -attack) & (dt < 0)
-        down = (dt >= 0) & (dt <= release)
-        env[up] += amp * (0.5 - 0.5 * np.cos(np.pi * (dt[up] + attack) / attack))
-        env[down] += amp * (0.5 + 0.5 * np.cos(np.pi * dt[down] / release))
-    peak = float(np.max(env))
-    return env / peak if peak > 0 else env
+    out = np.fft.irfft(spectrum * shape_fn(freqs), n=n)
+    return out / (np.max(np.abs(out)) + 1e-9)
 
 
 def apply_reverb(dry: np.ndarray, mix: float, seed: int, decay: float = 3.0) -> np.ndarray:
@@ -257,7 +225,7 @@ def write_track(name: str, mix: np.ndarray, peak: float = 0.80) -> Path:
     out = root / "VPet.Plugin.Fisher/Art/Audio" / name
     mix = mix.copy()
     mix *= peak / (np.max(np.abs(mix)) + 1e-9)
-    fade = int(0.004 * SR)
+    fade = int(0.010 * SR)
     ramp = np.linspace(0.0, 1.0, fade)
     mix[:fade] *= ramp[:, None]
     mix[-fade:] *= ramp[::-1, None]
@@ -394,13 +362,12 @@ def render_lake() -> np.ndarray:
                             (17, 0.2, 86), (19, 0.4, 90), (20, 2.0, 93), (22, 3.2, 86)]:
         add(song.dry, song.sample(bar, beat), bell(midi, 2.2), rng.uniform(-0.55, 0.55), gain=0.032)
 
-    # Soft lakeside breeze: low-passed, mostly correlated, long slow swell (no hiss).
-    breeze_l, breeze_r = stereo_noise(song.n, 31, 50, 360, slope=1.8, center=0.88)
+    # Soft lakeside air with a slow circular swell.
+    air = filtered_noise(song.n, lambda f: np.exp(-((f - 3000) / 1500) ** 2) + 0.45 * np.exp(-((f - 750) / 420) ** 2), 31)
     t = np.arange(song.n) / SR
-    dur = song.n / SR
-    swell = 0.68 + 0.17 * np.sin(TAU * 2 * t / dur + 0.5) + 0.09 * np.sin(TAU * 4 * t / dur + 1.2)
-    song.dry[:, 0] += breeze_l * swell * 0.010
-    song.dry[:, 1] += breeze_r * swell * 0.010
+    swell = 0.55 + 0.45 * np.sin(TAU * 3 * t / (song.n / SR) + 0.5)
+    song.dry[:, 0] += air * swell * 0.017
+    song.dry[:, 1] += np.roll(air, 173) * swell * 0.017
     return apply_reverb(song.dry, 0.27, seed=77, decay=3.0)
 
 
@@ -522,16 +489,13 @@ def render_creek() -> np.ndarray:
     for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88), (23, 3.4, 83)]:
         add(song.dry, song.sample(bar, beat), bell(midi, 2.0), rng.uniform(-0.5, 0.5), gain=0.028)
 
-    # Flowing stream: layered low/mid murmur with slow organic drift (no high hiss).
-    n, dur = song.n, song.n / SR
-    t = np.arange(n) / SR
-    low_l, low_r = stereo_noise(n, 41, 80, 560, slope=1.7, center=0.85)
-    mid_l, mid_r = stereo_noise(n, 43, 260, 950, slope=2.3, center=0.84)
-    high_l, high_r = stereo_noise(n, 47, 650, 1550, slope=3.0, center=0.88)
-    e1 = 0.68 + 0.18 * np.sin(TAU * 2 * t / dur + 0.4) + 0.10 * np.sin(TAU * 3 * t / dur + 1.7)
-    e2 = 0.62 + 0.20 * np.sin(TAU * 3 * t / dur - 0.8) + 0.10 * np.sin(TAU * 5 * t / dur + 0.3)
-    song.dry[:, 0] += low_l * e1 * 0.0095 + mid_l * e2 * 0.0042 + high_l * e2 * 0.0009
-    song.dry[:, 1] += low_r * e1 * 0.0095 + mid_r * e2 * 0.0042 + high_r * e2 * 0.0009
+    # Flowing stream: higher-filtered circular noise with two ripple cycles per loop.
+    water = filtered_noise(song.n, lambda f: np.exp(-((f - 4200) / 1900) ** 2) + 0.35 * np.exp(-((f - 1100) / 500) ** 2), 41)
+    t = np.arange(song.n) / SR
+    dur = song.n / SR
+    ripple = 0.58 + 0.26 * np.sin(TAU * 16 * t / dur + 0.7) + 0.16 * np.sin(TAU * 37 * t / dur + 1.9)
+    song.dry[:, 0] += water * ripple * 0.022
+    song.dry[:, 1] += np.roll(water, 211) * ripple * 0.022
     return apply_reverb(song.dry, 0.21, seed=91, decay=3.3)
 
 
@@ -639,19 +603,15 @@ def render_coast() -> np.ndarray:
                             (21, 2.6, 84), (22, 2.6, 86), (23, 1.5, 88), (23, 2.2, 84)]:
         add(song.dry, song.sample(bar, beat), bell(midi, 2.4), rng.uniform(-0.55, 0.55), gain=0.028)
 
-    # Ocean waves: deep, smooth, mostly-correlated swells with a quiet lagging foam layer.
-    n, dur = song.n, song.n / SR
-    wave_env = wave_envelope(n, dur, [
-        (0.10, 1.00, 4.6, 8.6),
-        (0.36, 0.82, 3.8, 8.2),
-        (0.61, 0.94, 4.8, 9.0),
-        (0.86, 0.76, 3.6, 7.6),
-    ])
-    foam_env = 0.72 * np.roll(wave_env, int(1.2 * SR)) + 0.28 * np.roll(wave_env, int(2.1 * SR))
-    wave_l, wave_r = stereo_noise(n, 51, 40, 430, slope=1.8, center=0.84)
-    foam_l, foam_r = stereo_noise(n, 55, 350, 1200, slope=2.8, center=0.88)
-    song.dry[:, 0] += wave_l * wave_env * 0.034 + foam_l * foam_env * 0.0030
-    song.dry[:, 1] += wave_r * wave_env * 0.034 + foam_r * foam_env * 0.0030
+    # Ocean waves: three broad circular swells with decorrelated stereo noise.
+    wave_l = filtered_noise(song.n, lambda f: np.exp(-((f - 600) / 480) ** 2) + 0.55 * np.exp(-((f - 1800) / 1100) ** 2), 51)
+    wave_r = filtered_noise(song.n, lambda f: np.exp(-((f - 680) / 520) ** 2) + 0.55 * np.exp(-((f - 1900) / 1200) ** 2), 52)
+    t = np.arange(song.n) / SR
+    dur = song.n / SR
+    wave_env = 0.38 + 0.42 * (0.5 + 0.5 * np.sin(TAU * 4 * t / dur - 1.1)) ** 2 + \
+               0.20 * (0.5 + 0.5 * np.sin(TAU * 7 * t / dur + 0.6)) ** 2
+    song.dry[:, 0] += wave_l * wave_env * (0.030 + 0.006 * (t / dur))
+    song.dry[:, 1] += wave_r * wave_env * (0.030 + 0.006 * (t / dur))
     return apply_reverb(song.dry, 0.30, seed=113, decay=2.8)
 
 
