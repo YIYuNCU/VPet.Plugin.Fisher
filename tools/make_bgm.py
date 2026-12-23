@@ -574,6 +574,7 @@ def write_midi(score: Score, path):
     mid.tracks.append(meta)
     meta.append(mido.MetaMessage("track_name", name=f"{score.name} {'C' if score.key == 'C' else score.key} {score.bpm:g}bpm", time=0))
     meta.append(mido.MetaMessage("set_tempo", tempo=int(round(60_000_000 / score.bpm)), time=0))
+    meta.append(mido.MetaMessage("time_signature", numerator=score.beats_per_bar, denominator=4, time=0))
     groups = {}
     for ev in score.events:
         groups.setdefault(ev["inst"], []).append(ev)
