@@ -50,6 +50,9 @@ namespace VPet.Plugin.Fisher
             CbSoundEnabled.IsChecked = plugin.Set.SoundEnabled;
             SlSoundVolume.Value = plugin.Set.SoundVolume;
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
+            CbBgmEnabled.IsChecked = plugin.Set.BackgroundMusicEnabled;
+            SlBgmVolume.Value = plugin.Set.BackgroundMusicVolume;
+            LbBgmVolume.Text = plugin.Set.BackgroundMusicVolume + "%";
             CbFishingMode.Items.Clear();
             foreach (var (mode, label) in new[] {
                 (FishingMode.Story, "剧情模式"),
@@ -104,6 +107,7 @@ namespace VPet.Plugin.Fisher
             Bind(CbAllowExtensionWrites);
             Bind(CbHostMoneyLink);
             Bind(CbSoundEnabled);
+            Bind(CbBgmEnabled);
             ExtensionWarning.Visibility = plugin.Set.AllowExtensionWrites ? Visibility.Visible : Visibility.Collapsed;
             UpdateModeControls();
             loadingSettings = false;
@@ -135,6 +139,9 @@ namespace VPet.Plugin.Fisher
             LbSoundVolume.Text = plugin.Set.SoundVolume + "%";
             SlSoundVolume.IsEnabled = plugin.Set.SoundEnabled;
             BtnTestSound.IsEnabled = plugin.Set.SoundEnabled && plugin.Set.SoundVolume > 0;
+            LbBgmVolume.Text = plugin.Set.BackgroundMusicVolume + "%";
+            SlBgmVolume.IsEnabled = plugin.Set.BackgroundMusicEnabled;
+            BtnTestBgm.IsEnabled = plugin.Set.BackgroundMusicEnabled && plugin.Set.BackgroundMusicVolume > 0;
             string autoText = profile.AllowsAutoFishing
                 ? (plugin.Session?.AutoFishingUnlocked == true ? "可自动" : "允许自动钓鱼（完成三章剧情后解锁）").Translate()
                 : "禁止自动钓鱼".Translate();
@@ -167,6 +174,8 @@ namespace VPet.Plugin.Fisher
             plugin.Set.HostMoneyLinkEnabled = CbHostMoneyLink.IsChecked == true;
             plugin.Set.SoundEnabled = CbSoundEnabled.IsChecked == true;
             plugin.Set.SoundVolume = (int)Math.Round(SlSoundVolume.Value);
+            plugin.Set.BackgroundMusicEnabled = CbBgmEnabled.IsChecked == true;
+            plugin.Set.BackgroundMusicVolume = (int)Math.Round(SlBgmVolume.Value);
             if (CbFishingMode.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string modeTag)
                 plugin.Set.FishingModeName = modeTag;
             int wmin = (int)Math.Round(SlCustomWaitMin.Value);
@@ -193,6 +202,7 @@ namespace VPet.Plugin.Fisher
         private void FishingMode_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
         private void CustomUnhook_Changed(object sender, SelectionChangedEventArgs e) => SaveSettings();
         private void SoundVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => SaveSettings();
+        private void BgmVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => SaveSettings();
         private void TestSound_Click(object sender, RoutedEventArgs e)
         {
             if (plugin == null || !plugin.Set.SoundEnabled || plugin.Set.SoundVolume <= 0) return;
@@ -203,13 +213,29 @@ namespace VPet.Plugin.Fisher
                 if (!File.Exists(audioPath))
                     audioPath = Path.Combine(dir, "Art", "Audio", "fish_surface.mp3");
                 if (!File.Exists(audioPath)) return;
-                StopPreviewSound();
-                previewPlayer = new MediaPlayer();
-                previewPlayer.Volume = Math.Clamp(plugin.Set.SoundVolume / 100.0, 0, 1);
-                previewPlayer.Open(new Uri(audioPath, UriKind.Absolute));
-                previewPlayer.Play();
+                StartPreview(audioPath, plugin.Set.SoundVolume);
             }
             catch { }
+        }
+        private void TestBgm_Click(object sender, RoutedEventArgs e)
+        {
+            if (plugin == null || !plugin.Set.BackgroundMusicEnabled || plugin.Set.BackgroundMusicVolume <= 0) return;
+            try
+            {
+                string dir = Path.GetDirectoryName(typeof(winSetting).Assembly.Location) ?? "";
+                string audioPath = Path.Combine(dir, "Art", "Audio", "fishing_bgm.mp3");
+                if (!File.Exists(audioPath)) return;
+                StartPreview(audioPath, plugin.Set.BackgroundMusicVolume);
+            }
+            catch { }
+        }
+        void StartPreview(string audioPath, int volume)
+        {
+            StopPreviewSound();
+            previewPlayer = new MediaPlayer();
+            previewPlayer.Volume = Math.Clamp(volume / 100.0, 0, 1);
+            previewPlayer.Open(new Uri(audioPath, UriKind.Absolute));
+            previewPlayer.Play();
         }
         void StopPreviewSound()
         {
@@ -278,6 +304,8 @@ namespace VPet.Plugin.Fisher
             CbHostMoneyLink.IsChecked = false;
             CbSoundEnabled.IsChecked = true;
             SlSoundVolume.Value = 70;
+            CbBgmEnabled.IsChecked = true;
+            SlBgmVolume.Value = 35;
             CbFishingMode.SelectedItem = CbFishingMode.Items[0];
             SlCustomWaitMin.Value = 8;
             SlCustomWaitMax.Value = 20;

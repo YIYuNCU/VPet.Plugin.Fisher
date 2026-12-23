@@ -135,7 +135,19 @@ internal static class StoryTests
             "TestFixture persists string 1");
         var defaults = Activator.CreateInstance(type);
         R(fixture.GetValue(defaults) is false, "Fresh Setting default false");
-        Console.WriteLine("PASS story catalog validation failures and Setting.TestFixture default/persistence");
+        var bgmEnabled = type.GetProperty("BackgroundMusicEnabled");
+        var bgmVolume = type.GetProperty("BackgroundMusicVolume");
+        R(bgmEnabled != null && (bool)bgmEnabled.GetValue(defaults) && (int)bgmVolume.GetValue(defaults) == 35,
+            "Background music defaults enabled at 35%");
+        bgmEnabled.SetValue(setting, false);
+        bgmVolume.SetValue(setting, -10);
+        R((bool)bgmEnabled.GetValue(setting) is false && (int)bgmVolume.GetValue(setting) == 0,
+            "Background music disable and lower volume clamp");
+        bgmVolume.SetValue(setting, 150);
+        R((int)bgmVolume.GetValue(setting) == 100, "Background music upper volume clamp");
+        bgmVolume.SetValue(setting, 42);
+        R((int)bgmVolume.GetValue(setting) == 42, "Background music volume persists");
+        Console.WriteLine("PASS story catalog validation failures, Setting.TestFixture and background music settings");
     }
 
     static void UnlockGates(ContentSnapshot content)

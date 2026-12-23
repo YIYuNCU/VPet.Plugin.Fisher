@@ -102,6 +102,7 @@ public partial class FishingWindow : Window
             timer.Stop();
             splash?.Close();
             caught?.Close();
+            StopBackgroundMusic();
             Actions.Cancel();
             ActionEmitted = null;
             store.Changed -= OnContent;
@@ -210,6 +211,7 @@ public partial class FishingWindow : Window
         session.ConfigureMode(settings.ModeConfig());
         NormalizeBaitForMode();
         ApplyTheme();
+        SyncBackgroundMusic();
         OnContent();
     }
 
@@ -217,6 +219,7 @@ public partial class FishingWindow : Window
     {
         if (!IsLoaded || closed) return;
         paused = !IsVisible || WindowState == WindowState.Minimized;
+        SyncBackgroundMusic();
         if (paused)
         {
             timer.Stop();
@@ -441,7 +444,8 @@ public partial class FishingWindow : Window
         ShowPanel("Result");
     }
 
-    MediaPlayer splash, caught;
+    MediaPlayer splash, caught, bgm;
+    bool bgmActive;
 
     void Play(ref MediaPlayer player, string file)
     {
@@ -456,6 +460,73 @@ public partial class FishingWindow : Window
         player.Position = TimeSpan.Zero;
         player.Volume = settings.SoundVolume / 100d;
         player.Play();
+    }
+
+    string BackgroundMusicPath => Path.Combine(Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location),"Art","Audio","fishing_bgm.mp3");
+
+    bool BackgroundMusicWanted() => !closed && IsLoaded && IsVisible && WindowState != WindowState.Minimized &&
+        settings.BackgroundMusicEnabled && settings.BackgroundMusicVolume > 0 && File.Exists(BackgroundMusicPath);
+
+    void SyncBackgroundMusic()
+    {
+        if (!BackgroundMusicWanted())
+        {
+            if (bgmActive && bgm != null)
+            {
+                try { bgm.Pause(); } catch { }
+                bgmActive = false;
+            }
+            return;
+        }
+        if (bgm == null)
+        {
+            try
+            {
+                bgm = new MediaPlayer();
+                bgm.MediaEnded += BackgroundMusicEnded;
+                bgm.Open(new Uri(BackgroundMusicPath));
+            }
+            catch
+            {
+                StopBackgroundMusic();
+                return;
+            }
+        }
+        bgm.Volume = settings.BackgroundMusicVolume / 100d;
+        if (!bgmActive)
+        {
+            try { bgm.Play(); } catch { }
+            bgmActive = true;
+        }
+    }
+
+    void BackgroundMusicEnded(object sender, EventArgs e)
+    {
+        bgmActive = false;
+        if (closed || bgm == null || !ReferenceEquals(sender, bgm) || !BackgroundMusicWanted()) return;
+        try
+        {
+            bgm.Position = TimeSpan.Zero;
+            bgm.Volume = settings.BackgroundMusicVolume / 100d;
+            bgm.Play();
+            bgmActive = true;
+        }
+        catch { }
+    }
+
+    void StopBackgroundMusic()
+    {
+        bgmActive = false;
+        var player = bgm;
+        bgm = null;
+        if (player == null) return;
+        try
+        {
+            player.MediaEnded -= BackgroundMusicEnded;
+            player.Stop();
+            player.Close();
+        }
+        catch { }
     }
 
     void NormalizeBaitForMode()

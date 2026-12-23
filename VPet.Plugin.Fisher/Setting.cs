@@ -64,6 +64,12 @@ namespace VPet.Plugin.Fisher
             get => System.Math.Clamp(Contains("SoundVolume") ? GetInt("SoundVolume", 70) : 70, 0, 100);
             set => SetInt("SoundVolume", System.Math.Clamp(value, 0, 100));
         }
+        public bool BackgroundMusicEnabled { get => DefaultTrue("BackgroundMusicEnabled"); set => SetBool("BackgroundMusicEnabled", value); }
+        public int BackgroundMusicVolume
+        {
+            get => System.Math.Clamp(Contains("BackgroundMusicVolume") ? GetInt("BackgroundMusicVolume", 35) : 35, 0, 100);
+            set => SetInt("BackgroundMusicVolume", System.Math.Clamp(value, 0, 100));
+        }
         internal FishingModeConfig ModeConfig() => new FishingModeConfig(FishingMode, CustomWaitMin, CustomWaitMax, CustomUnhookBase, Weather).Normalized();
         public string DisabledPacks { get => GetString("DisabledPacks", ""); set => SetString("DisabledPacks",value); }
         public string PreferredAction(string pet) => GetString(ActionKey(pet), "");

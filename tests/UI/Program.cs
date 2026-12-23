@@ -27,7 +27,7 @@ class Program
         {
             store = new ContentStore();
             store.Refresh(FisherPlugin.PacksRoot,null,true);
-            set = new Setting { TestFixture=!Environment.GetCommandLineArgs().Contains("--auto"), SoundEnabled=false };
+            set = new Setting { TestFixture=!Environment.GetCommandLineArgs().Contains("--auto"), SoundEnabled=false, BackgroundMusicEnabled=false };
             session = new FishingSession(store,()=>pet,new Random(28),fixture:()=>set.TestFixture);
         }
         window = new FishingWindow(store,set,null,session) { ShowActivated=false, ShowInTaskbar=false };
