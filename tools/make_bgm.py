@@ -131,17 +131,71 @@ def bell(midi: float, dur: float = 3.2, _seed: int = 0) -> np.ndarray:
     return norm_peak(out * attack)
 
 
-def flute(midi: float, dur: float, seed: int = 0) -> np.ndarray:
-    f = midi_freq(midi)
-    n = max(1, int(dur * SR))
-    t = np.arange(n) / SR
-    ramp = np.clip((t - 0.12) / 0.35, 0, 1)
-    vibrato = 0.52 * np.sin(TAU * 5.1 * t + seed * 0.3) * ramp
-    phi = TAU * f * t + vibrato
-    tone = np.sin(phi) + 0.20 * np.sin(2 * phi) + 0.06 * np.sin(3 * phi) + 0.025 * np.sin(4 * phi)
-    env = fade_env(n, min(0.085, dur * 0.25), min(0.17, dur * 0.3))
-    swell = 0.88 + 0.12 * np.sin(np.pi * np.clip(t / max(dur, 1e-6), 0, 1))
-    return norm_peak(tone * env * swell)
+def add_flute_line(song, notes, gain: float, pan: float = 0.0, seed: int = 0,
+                   legato_gap_beats: float = 1.0):
+    """Render a connected legato flute line (continuous pitch contour, no per-note re-attacks)."""
+    events = sorted(((bar * song.beats_per_bar + beat) * song.beat, dur * song.beat, midi)
+                    for bar, beat, midi, dur in notes)
+    if not events:
+        return
+    phrases = []
+    current = [events[0]]
+    for ev in events[1:]:
+        prev_end = current[-1][0] + current[-1][1]
+        if ev[0] - prev_end > legato_gap_beats * song.beat:
+            phrases.append(current)
+            current = [ev]
+        else:
+            current.append(ev)
+    phrases.append(current)
+    for pi, phrase in enumerate(phrases):
+        phrase_start = phrase[0][0]
+        last_end = max(s + d for s, d, _ in phrase)
+        tail = 0.20
+        total = last_end - phrase_start + tail
+        n = max(1, int(round(total * SR)))
+        t = np.arange(n) / SR
+        midi_arr = np.full(n, float(phrase[-1][2]))
+        boundaries = []
+        for i, (s, d, midi) in enumerate(phrase):
+            seg_start = s - phrase_start
+            if i + 1 < len(phrase):
+                seg_end = phrase[i + 1][0] - phrase_start
+                boundaries.append(seg_end)
+            else:
+                seg_end = last_end - phrase_start
+            a = max(0, int(round(seg_start * SR)))
+            b = min(n, int(round(max(seg_end, seg_start + 0.001) * SR)))
+            if b > a:
+                midi_arr[a:b] = midi
+        freq_arr = 440.0 * 2 ** ((midi_arr - 69) / 12)
+        k = max(1, int(0.048 * SR))
+        if k > 1:
+            kernel = np.hanning(k)
+            kernel /= kernel.sum()
+            pad_left = k // 2
+            padded = np.pad(freq_arr, (pad_left, k - 1 - pad_left), mode="edge")
+            freq_arr = np.convolve(padded, kernel, mode="valid")[:n]
+        phase = np.cumsum(TAU * freq_arr / SR)
+        ramp = np.clip((t - 0.18) / 0.45, 0, 1)
+        vibrato = 0.46 * np.sin(TAU * 5.1 * t + seed * 0.3 + pi * 0.7) * ramp
+        phi = phase + vibrato
+        tone = np.sin(phi) + 0.20 * np.sin(2 * phi) + 0.06 * np.sin(3 * phi) + 0.025 * np.sin(4 * phi)
+        env = fade_env(n, min(0.10, total * 0.3), min(0.26, total * 0.35))
+        if boundaries:
+            dip = np.zeros(n)
+            half = int(0.045 * SR)
+            for b_sec in boundaries:
+                c = int(round(b_sec * SR))
+                a = max(0, c - half)
+                b = min(n, c + half)
+                if b > a:
+                    dip[a:b] += np.sin(np.linspace(0, np.pi, b - a)) ** 2
+            env *= 1.0 - 0.07 * np.minimum(1.0, dip)
+        swell = 0.90 + 0.10 * np.sin(np.pi * np.clip(t / total, 0, 1))
+        audio = tone * env * swell
+        audio /= np.max(np.abs(audio)) + 1e-9
+        add(song.dry, int(round(phrase_start * SR)), audio, pan, gain)
 
 
 def bass_voice(midi: float, dur: float) -> np.ndarray:
@@ -347,15 +401,11 @@ def render_lake() -> np.ndarray:
     for bar, beat, midi in LAKE_BELL_A:
         pan = 0.25 * np.sin(midi * 0.31)
         add(song.dry, song.sample(bar, beat), bell(midi, 3.0), pan, gain=0.145)
-    for bar, beat, midi, dur in LAKE_FLUTE_B:
-        add(song.dry, song.sample(bar, beat), flute(midi, dur * song.beat * 0.97, seed=bar * 7 + midi),
-            0.16 * np.sin(midi * 0.4), gain=0.155)
+    add_flute_line(song, LAKE_FLUTE_B, gain=0.155, pan=0.06, seed=11)
     for bar, beat, midi in LAKE_BELL_A2:
         pan = 0.25 * np.sin(midi * 0.31)
         add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.125)
-    for bar, beat, midi, dur in LAKE_FLUTE_A2:
-        add(song.dry, song.sample(bar, beat), flute(midi, dur * song.beat * 0.97, seed=bar * 9 + midi),
-            0.16 * np.sin(midi * 0.4), gain=0.165)
+    add_flute_line(song, LAKE_FLUTE_A2, gain=0.165, pan=-0.04, seed=13)
 
     # High spring wind chimes in the second and third sections.
     for bar, beat, midi in [(9, 2.9, 86), (12, 3.4, 90), (15, 1.7, 85),
@@ -480,10 +530,9 @@ def render_creek() -> np.ndarray:
                     add(song.dry, song.sample(bar, beat), hand_drum(seed=bar * 3 + int(beat * 10), pitch=88.0),
                         0.0, gain=gain)
 
-    for bar, beat, midi, dur in CREEK_FLUTE_A + CREEK_FLUTE_B + CREEK_FLUTE_A2:
-        section_gain = 0.135 if bar < 8 else 0.155 if bar < 16 else 0.165
-        add(song.dry, song.sample(bar, beat), flute(midi, dur * song.beat * 0.97, seed=bar * 11 + midi),
-            0.18 * np.sin(midi * 0.37), gain=section_gain)
+    add_flute_line(song, CREEK_FLUTE_A, gain=0.135, pan=0.05, seed=21)
+    add_flute_line(song, CREEK_FLUTE_B, gain=0.155, pan=-0.04, seed=23)
+    add_flute_line(song, CREEK_FLUTE_A2, gain=0.165, pan=0.06, seed=25)
 
     # Light octave answer bells in the return section.
     for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88), (23, 3.4, 83)]:
@@ -591,12 +640,7 @@ def render_coast() -> np.ndarray:
     for bar, beat, midi in COAST_BELL_A:
         pan = 0.24 * np.sin(midi * 0.3)
         add(song.dry, song.sample(bar, beat), bell(midi, 3.6), pan, gain=0.13)
-    for bar, beat, midi, dur in COAST_FLUTE_B:
-        add(song.dry, song.sample(bar, beat), flute(midi, dur * song.beat * 0.97, seed=bar * 11 + midi),
-            0.17 * np.sin(midi * 0.36), gain=0.15)
-    for bar, beat, midi, dur in COAST_FLUTE_A2:
-        add(song.dry, song.sample(bar, beat), flute(midi, dur * song.beat * 0.97, seed=bar * 17 + midi),
-            0.17 * np.sin(midi * 0.36), gain=0.16)
+    add_flute_line(song, COAST_FLUTE_B + COAST_FLUTE_A2, gain=0.155, pan=0.05, seed=31)
 
     # Lighthouse sparkle answers in the return section.
     for bar, beat, midi in [(17, 2.6, 84), (18, 2.7, 88), (19, 2.6, 86), (20, 2.7, 88),
