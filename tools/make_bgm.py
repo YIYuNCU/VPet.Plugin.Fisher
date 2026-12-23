@@ -212,10 +212,7 @@ def write_track(name: str, mix: np.ndarray, peak: float = 0.80) -> Path:
     out = root / "VPet.Plugin.Fisher/Art/Audio" / name
     mix = mix.copy()
     mix *= peak / (np.max(np.abs(mix)) + 1e-9)
-    fade = int(0.010 * SR)
-    ramp = np.linspace(0.0, 1.0, fade)
-    mix[:fade] *= ramp[:, None]
-    mix[-fade:] *= ramp[::-1, None]
+    # Circular arrangement + circular reverb: no boundary fade, so the last sample flows into the first.
     pcm = np.clip(mix * 32767.0, -32768, 32767).astype("<i2")
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / (out.stem + ".wav")
@@ -253,7 +250,7 @@ LAKE_CHORDS = {
 LAKE_PROGRESSION = [
     "Dmaj7", "Bm7", "Gmaj7", "A7sus4", "F#m7", "Bm7", "Em7", "A7sus4",
     "Dmaj7", "A", "Bm7", "F#m7", "Gmaj7", "D/F#", "Em7", "A7",
-    "Dmaj7", "Bm7", "Gmaj7", "A7sus4", "F#m7", "Bm7", "Em7", "D",
+    "Dmaj7", "Bm7", "Gmaj7", "A7sus4", "F#m7", "Bm7", "Em7", "A7",
 ]
 LAKE_BELL_A = [
     (0, 0.0, 74), (0, 2.0, 78), (1, 1.0, 76), (1, 3.0, 74),
@@ -264,6 +261,13 @@ LAKE_BELL_A = [
 LAKE_BELL_A2 = [
     (16, 0.0, 78), (16, 2.0, 81), (17, 1.0, 78), (17, 2.6, 74),
     (18, 0.0, 74), (18, 2.0, 79), (19, 1.0, 76), (19, 3.0, 73),
+]
+# Closing phrase: A7 pickup (C#5) resolves into the opening D5 motif across the loop.
+LAKE_BELL_LOOP = [
+    (20, 0.5, 73), (20, 2.0, 69),
+    (21, 0.5, 71), (21, 2.0, 74),
+    (22, 0.5, 76), (22, 2.0, 71),
+    (23, 0.5, 69), (23, 1.5, 76), (23, 2.5, 73),
 ]
 
 
@@ -321,6 +325,9 @@ def render_lake() -> np.ndarray:
     for bar, beat, midi in LAKE_BELL_A2:
         pan = 0.25 * np.sin(midi * 0.31)
         add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.125)
+    for bar, beat, midi in LAKE_BELL_LOOP:
+        pan = 0.25 * np.sin(midi * 0.31)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.108)
 
     # High spring wind chimes in the second and third sections.
     for bar, beat, midi in [(9, 2.9, 86), (12, 3.4, 90), (15, 1.7, 85),
@@ -388,7 +395,8 @@ def render_creek() -> np.ndarray:
         pattern_b = [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 3, 1, 2, 5, 4, 2]
         pattern_c = [1, 2, 4, 2, 3, 4, 5, 4, 3, 2, 1, 2, 4, 3, 5, 4]
         pattern = pattern_a if bar < 8 else pattern_b if bar < 16 else pattern_c
-        steps = [0, 2, 4, 6, 8, 10, 12, 14] if bar < 4 else range(16)
+        last_bar = bar == len(CREEK_PROGRESSION) - 1
+        steps = [0, 2, 4, 6, 8, 10, 12, 14] if bar < 4 or last_bar else range(16)
         for step in steps:
             t_beats = step * 0.25 + rng.uniform(-0.006, 0.006)
             midi = arp_tones[pattern[step]]
@@ -420,9 +428,12 @@ def render_creek() -> np.ndarray:
                         0.0, gain=gain)
 
 
-    # Light octave answer bells in the return section.
-    for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88), (23, 3.4, 83)]:
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.0), rng.uniform(-0.5, 0.5), gain=0.028)
+    # Answer bells: B7sus4 dominant pickup resolves into Em7 and continues into bars 0-3.
+    for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88),
+                            (23, 1.2, 86), (23, 2.4, 83), (23, 3.4, 83),
+                            (0, 0.8, 88), (0, 2.3, 83), (1, 1.2, 86), (1, 2.6, 83),
+                            (2, 1.0, 86), (2, 2.5, 83), (3, 1.5, 81), (3, 3.0, 86)]:
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.0), rng.uniform(-0.5, 0.5), gain=0.027)
 
     # Flowing stream: higher-filtered circular noise with two ripple cycles per loop.
     water = filtered_noise(song.n, lambda f: np.exp(-((f - 4200) / 1900) ** 2) + 0.35 * np.exp(-((f - 1100) / 500) ** 2), 41)
@@ -451,7 +462,7 @@ COAST_CHORDS = {
 COAST_PROGRESSION = [
     "Cmaj7", "Am7", "Fmaj7", "Gsus4", "Cmaj7", "Em7", "Fmaj7", "G7sus4",
     "Am7", "Em7", "Fmaj7", "C/E", "Dm7", "Am7", "Fmaj7", "Gsus4",
-    "Cmaj7", "Am7", "Fmaj7", "G", "Em7", "Fmaj7", "Gsus4", "Cmaj7",
+    "Cmaj7", "Am7", "Fmaj7", "G", "Em7", "Fmaj7", "Gsus4", "G",
 ]
 COAST_BELL_A = [
     (0, 0.0, 76), (0, 2.0, 79), (1, 1.0, 76), (1, 2.5, 72),
@@ -507,9 +518,11 @@ def render_coast() -> np.ndarray:
         pan = 0.24 * np.sin(midi * 0.3)
         add(song.dry, song.sample(bar, beat), bell(midi, 3.6), pan, gain=0.13)
 
-    # Lighthouse sparkle answers in the return section.
+    # Lighthouse sparkle answers: final G cadence descends to D5, resolving into opening E5.
     for bar, beat, midi in [(17, 2.6, 84), (18, 2.7, 88), (19, 2.6, 86), (20, 2.7, 88),
-                            (21, 2.6, 84), (22, 2.6, 86), (23, 1.5, 88), (23, 2.2, 84)]:
+                            (21, 1.0, 84), (21, 2.3, 81),
+                            (22, 0.9, 79), (22, 2.0, 81),
+                            (23, 0.5, 83), (23, 1.4, 79), (23, 2.3, 74)]:
         add(song.dry, song.sample(bar, beat), bell(midi, 2.4), rng.uniform(-0.55, 0.55), gain=0.028)
 
     # Ocean waves: three broad circular swells with decorrelated stereo noise.
