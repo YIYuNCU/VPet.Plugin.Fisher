@@ -499,23 +499,46 @@ public partial class FishingWindow : Window
         try { target.Stop(); target.Close(); } catch { }
     }
 
-    static string BackgroundMusicFile(string siteId) => siteId switch
+    internal static string BackgroundMusicFile(string siteId, bool bossVariant = false)
     {
-        "creek" => "fishing_bgm_creek.mp3",
-        "coast" => "fishing_bgm_coast.mp3",
-        _ => "fishing_bgm_lake.mp3"
-    };
+        string normal = siteId switch
+        {
+            "creek" => "fishing_bgm_creek.mp3",
+            "coast" => "fishing_bgm_coast.mp3",
+            _ => "fishing_bgm_lake.mp3"
+        };
+        return bossVariant ? normal.Replace(".mp3", "_boss.mp3") : normal;
+    }
 
-    static string BackgroundMusicPathFor(string siteId) => Path.Combine(
-        Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location), "Art", "Audio", BackgroundMusicFile(siteId));
+    static string BackgroundMusicPath(string fileName) => Path.Combine(
+        Path.GetDirectoryName(typeof(FishingWindow).Assembly.Location), "Art", "Audio", fileName);
 
-    bool BackgroundMusicWanted() => !closed && IsLoaded && IsVisible && WindowState != WindowState.Minimized &&
-        settings.BackgroundMusicEnabled && settings.BackgroundMusicVolume > 0 && File.Exists(BackgroundMusicPathFor(SiteId));
+    Waters CurrentAudioWaters() => round.Active
+        ? round.Water
+        : Waters.At(Data, SiteId, settings.Bait, DateTime.Now, session.ModeConfig.Profile.Weather);
+
+    bool BossMusicWindow()
+    {
+        try { return CurrentAudioWaters().BossAllowed; }
+        catch { return false; }
+    }
+
+    string ResolveBackgroundMusicFile()
+    {
+        string normal = BackgroundMusicFile(SiteId);
+        if (!BossMusicWindow()) return normal;
+        string bossFile = BackgroundMusicFile(SiteId, true);
+        return File.Exists(BackgroundMusicPath(bossFile)) ? bossFile : normal;
+    }
+
+    bool BackgroundMusicWanted(string file) => !closed && IsLoaded && IsVisible && WindowState != WindowState.Minimized &&
+        settings.BackgroundMusicEnabled && settings.BackgroundMusicVolume > 0 && File.Exists(BackgroundMusicPath(file));
 
     void SyncBackgroundMusic()
     {
         double target = settings.BackgroundMusicVolume / 100d;
-        if (!BackgroundMusicWanted())
+        string file = ResolveBackgroundMusicFile();
+        if (!BackgroundMusicWanted(file))
         {
             StopBackgroundMusicFade();
             if (bgmActive && bgm != null)
@@ -525,7 +548,6 @@ public partial class FishingWindow : Window
             }
             return;
         }
-        string file = BackgroundMusicFile(SiteId);
         if (bgm != null && bgmFile != file)
         {
             if (bgmActive)
@@ -552,7 +574,7 @@ public partial class FishingWindow : Window
                 player.MediaEnded += BackgroundMusicEnded;
                 player.MediaFailed += BackgroundMusicFailed;
                 attached = true;
-                player.Open(new Uri(BackgroundMusicPathFor(SiteId)));
+                player.Open(new Uri(BackgroundMusicPath(file)));
             }
             catch
             {
@@ -585,7 +607,7 @@ public partial class FishingWindow : Window
     {
         if (closed || !ReferenceEquals(sender, bgm)) return;
         bgmActive = false;
-        if (!BackgroundMusicWanted() || bgmFile != BackgroundMusicFile(SiteId)) return;
+        if (!BackgroundMusicWanted(ResolveBackgroundMusicFile()) || bgmFile != ResolveBackgroundMusicFile()) return;
         try
         {
             bgm.Position = TimeSpan.Zero;

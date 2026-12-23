@@ -251,6 +251,10 @@ class Program
     static async Task AudioLifecycle()
     {
         window.Close();
+        foreach (var site in new[] { "lake", "creek", "coast" })
+            foreach (var boss in new[] { false, true })
+                Assert(File.Exists(Path.Combine(AppContext.BaseDirectory, "Art", "Audio",
+                    FishingWindow.BackgroundMusicFile(site, boss))), $"Missing BGM {site} boss={boss}");
         store = new ContentStore();
         store.Refresh(FisherPlugin.PacksRoot, null, true);
         set = new Setting
