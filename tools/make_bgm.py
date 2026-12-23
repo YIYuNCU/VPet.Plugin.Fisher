@@ -68,15 +68,15 @@ def warm_pad(midi: float, dur: float, seed: int, bright: float = 1.0) -> np.ndar
     t = np.arange(n) / SR
     rng = np.random.default_rng(seed)
     out = np.zeros(n)
-    harmonics = [(1, 1.0), (2, 0.24 * bright), (3, 0.11 * bright), (4, 0.055 * bright), (5, 0.025 * bright)]
-    for detune, amp in ((-0.09, 0.34), (-0.03, 0.28), (0.0, 0.46), (0.05, 0.30), (0.10, 0.32)):
+    harmonics = [(1, 1.0), (2, 0.20 * bright), (3, 0.08 * bright), (4, 0.035 * bright), (5, 0.015 * bright)]
+    for detune, amp in ((-0.035, 0.28), (-0.015, 0.30), (0.0, 0.48), (0.015, 0.30), (0.035, 0.28)):
         ff = f * 2 ** (detune / 12)
         phase = rng.uniform(0, TAU)
         for h, ha in harmonics:
             if ff * h < SR * 0.45:
                 out += amp * ha * np.sin(TAU * ff * h * t + phase * h)
-    env = fade_env(n, min(1.25, dur * 0.35), min(1.7, dur * 0.4))
-    tremolo = 0.88 + 0.12 * np.sin(TAU * rng.uniform(0.12, 0.22) * t + seed)
+    env = fade_env(n, min(1.0, dur * 0.30), min(1.2, dur * 0.32))
+    tremolo = 0.94 + 0.06 * np.sin(TAU * rng.uniform(0.10, 0.18) * t + seed)
     return norm_peak(out * env * tremolo)
 
 
@@ -129,6 +129,91 @@ def bell(midi: float, dur: float = 3.2, _seed: int = 0) -> np.ndarray:
             out += amp * np.sin(TAU * f * ratio * t + ratio) * np.exp(-t * decay)
     attack = np.clip(t / 0.003, 0, 1)
     return norm_peak(out * attack)
+
+
+def guzheng(midi: float, dur: float = 3.0, seed: int = 0, bend: float = 0.0,
+            slide_from: float = 0.0, vibrato: float = 0.016) -> np.ndarray:
+    """Synthesized guzheng pluck: warm string harmonics, long natural ring and subtle vibrato."""
+    f = midi_freq(midi)
+    n = max(1, int(dur * SR))
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(seed)
+    offset = np.zeros(n)
+    if slide_from != 0.0:
+        ramp = np.clip(t / 0.14, 0, 1)
+        smooth = ramp * ramp * (3 - 2 * ramp)
+        offset += slide_from * (1.0 - smooth)
+    if bend != 0.0:
+        ramp = np.clip((t - 0.14) / 0.24, 0, 1)
+        smooth = ramp * ramp * (3 - 2 * ramp)
+        offset += bend * smooth
+    if vibrato:
+        start = 0.62
+        depth = vibrato * np.clip((t - start) / 0.85, 0, 1)
+        offset += depth * np.sin(TAU * 4.0 * t + seed * 0.37)
+    freq = f * 2.0 ** (offset / 12.0)
+    phase = TAU * np.cumsum(freq) / SR
+    out = np.zeros(n)
+    max_h = min(14, max(4, int(SR * 0.42 / f)))
+    for k in range(1, max_h + 1):
+        inharm = k * np.sqrt(1.0 + 0.00010 * k * k)
+        amp = (0.72 + 0.28 * abs(np.cos(k * 0.55 + seed * 0.13))) / (k ** 1.28)
+        # Singing low-order sustain with faster upper-harmonic damping (warm, never harsh).
+        env = np.exp(-t * (0.48 + 0.34 * (k ** 1.18)))
+        p1 = rng.uniform(0, TAU)
+        p2 = rng.uniform(0, TAU)
+        out += amp * env * (0.86 * np.sin(phase * inharm + p1) +
+                            0.14 * np.sin(phase * inharm * 1.0005 + p2))
+    out *= np.clip(t / 0.003, 0, 1)
+    rel = min(n, int(0.32 * SR))
+    if rel > 0:
+        out[-rel:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, rel))
+    return norm_peak(out)
+
+
+def add_guzheng_phrase(song, notes, gain: float, pan: float = 0.0, seed: int = 0):
+    """Add sparse, ringing guzheng phrases with optional rolled dyads/chords (叠音).
+
+    Item format: (bar, beat, midi_or_tuple, dur_beats[, bend[, vel[, roll_s]]]).
+    """
+    rng = np.random.default_rng(seed + 991)
+    for i, item in enumerate(notes):
+        bar, beat, pitch, dur_beats = item[:4]
+        bend = item[4] if len(item) > 4 else 0.0
+        vel = item[5] if len(item) > 5 else 1.0
+        roll_s = item[6] if len(item) > 6 else 0.045
+        pitches = pitch if isinstance(pitch, (tuple, list)) else (pitch,)
+        # True ringing sustain so long notes bloom across barlines and overlap gently.
+        seconds = min(11.0, max(1.8, dur_beats * song.beat * 1.15 + 1.2))
+        base_start = song.sample(bar, beat) + int(round(rng.uniform(-0.016, 0.016) * SR))
+        count = len(pitches)
+        for j, midi in enumerate(pitches):
+            is_top = j == count - 1
+            # Only long, steady melody notes carry very subtle vibrato; dyad supports/bends stay pure.
+            vib = 0.016 if is_top and dur_beats >= 3.0 and bend == 0.0 else 0.0
+            note_bend = bend if is_top else 0.0
+            note_vel = vel * (1.0 if is_top else (0.68 + 0.08 * (j / max(1, count - 1))))
+            offset_s = j * roll_s + (0.0 if j == 0 else rng.uniform(-0.006, 0.006))
+            note_pan = float(np.clip(
+                pan + (0.0 if count == 1 else -0.11 + 0.22 * (j / (count - 1))) + 0.05 * np.sin(i * 1.7 + seed),
+                -0.48, 0.48,
+            ))
+            voice = guzheng(midi, seconds, seed=seed + i * 17 + j * 5, bend=note_bend, vibrato=vib)
+            add(song.dry, base_start + int(round(offset_s * SR)), voice, note_pan, gain * note_vel)
+
+
+def add_guzheng_gliss(song, end_abs_beat: float, midis, span_beats: float, gain: float,
+                      pan_from: float = -0.38, pan_to: float = 0.38, seed: int = 0):
+    count = len(midis)
+    if count == 0:
+        return
+    step = span_beats / count
+    for i, midi in enumerate(midis):
+        beat_pos = end_abs_beat - span_beats + i * step
+        pan = pan_from + (pan_to - pan_from) * (i / max(1, count - 1))
+        swell = 0.68 + 0.32 * np.sin(np.pi * (i + 0.5) / count)
+        voice = guzheng(midi, 2.6, seed=seed + i * 7, vibrato=0.0)
+        add(song.dry, int(round(beat_pos * song.beat * SR)), voice, pan, gain * swell)
 
 
 def bass_voice(midi: float, dur: float) -> np.ndarray:
@@ -269,11 +354,22 @@ LAKE_BELL_LOOP = [
     (22, 0.5, 76), (22, 2.0, 71),
     (23, 0.5, 69), (23, 1.5, 76), (23, 2.5, 73),
 ]
+# Warm bell lead for B; the closing A' bells resolve back into the opening motif.
+LAKE_BELL_B = [
+    (8, 0.0, 78), (8, 1.4, 81), (8, 2.8, 78),
+    (9, 0.5, 76), (9, 2.0, 73),
+    (10, 0.0, 78), (10, 1.5, 74),
+    (11, 0.6, 73), (11, 2.2, 69),
+    (12, 0.0, 74), (12, 1.5, 79), (12, 2.9, 78),
+    (13, 0.7, 74), (13, 2.2, 69),
+    (14, 0.0, 76), (14, 1.5, 71), (14, 2.8, 74),
+    (15, 0.8, 73), (15, 2.2, 69), (15, 3.1, 76),
+]
+
 
 
 def render_lake() -> np.ndarray:
     song = Song(72.0, 4, len(LAKE_PROGRESSION))
-    rng = np.random.default_rng(20261223)
 
     for bar, name in enumerate(LAKE_PROGRESSION):
         root, pad_tones, arp_tones = LAKE_CHORDS[name]
@@ -281,66 +377,59 @@ def render_lake() -> np.ndarray:
         bar_start = song.sample(bar)
         bar_len = song.bar_seconds
 
-        for i, midi in enumerate(pad_tones):
-            voice = warm_pad(midi, bar_len + 1.5, seed=bar * 17 + i, bright=1.0 + 0.25 * section)
-            pan = (-0.36, 0.24, -0.14, 0.34, 0.0)[i % 5]
-            add(song.dry, bar_start, voice, pan, gain=0.048 + 0.006 * section)
-        if section == 1:
-            for i, midi in enumerate(pad_tones[-2:]):
-                voice = warm_pad(midi + 12, bar_len + 1.2, seed=bar * 19 + i + 50, bright=1.35)
-                add(song.dry, bar_start, voice, 0.25 if i else -0.25, gain=0.019)
-        elif section == 2:
-            for i, midi in enumerate(pad_tones[1:4]):
-                voice = warm_pad(midi + 12, bar_len + 1.3, seed=bar * 23 + i + 90, bright=1.4)
-                add(song.dry, bar_start, voice, (0.3, -0.28, 0.1)[i], gain=0.023)
-
-        bass = bass_voice(root, 2 * song.beat + 0.2)
-        add(song.dry, bar_start, bass, 0.0, gain=0.15)
-        add(song.dry, bar_start + int(round(2 * song.beat * SR)), bass * 0.72, 0.0, gain=0.15)
-        if section > 0:
-            fifth = bass_voice(root + 7, 0.55 * song.beat)
-            add(song.dry, song.sample(bar, 3.5), fifth, 0.0, gain=0.075)
-
-        pattern = [0, 1, 2, 3, 4, 3, 2, 1] if section == 0 else \
-                  [0, 2, 1, 3, 4, 2, 3, 1] if section == 1 else \
-                  [0, 1, 2, 4, 3, 2, 1, 3]
-        for step in range(8):
-            if section == 0 and step == 7 and bar % 2 == 1:
-                continue
-            t_beat = step * 0.5 + rng.uniform(-0.007, 0.007)
-            start = song.sample(bar, max(0.0, t_beat))
-            midi = arp_tones[pattern[step]]
-            vel = (0.72 if step in (0, 4) else 0.5) * rng.uniform(0.9, 1.07) * (0.9 + 0.08 * section)
-            pan = 0.38 * np.sin(step * 1.3 + bar * 0.7)
-            add(song.dry, start, pluck(midi, 1.9, 0.85 + 0.1 * section), pan, gain=0.115 * vel)
+        # Clean four-voice pad with short overlap so chord changes stay crisp.
+        core_pad = pad_tones[:4]
+        pad_gain = 0.042 if section == 0 else 0.036 if section == 1 else 0.044
+        for i, midi in enumerate(core_pad):
+            voice = warm_pad(midi, bar_len + 0.65, seed=bar * 17 + i, bright=0.92 + 0.10 * section)
+            pan = (-0.28, 0.22, -0.10, 0.26)[i]
+            add(song.dry, bar_start, voice, pan, gain=pad_gain)
         if section == 2:
-            for step in (0, 4):
-                midi = arp_tones[4] + 12
-                add(song.dry, song.sample(bar, step), bell(midi, 2.4), 0.45 if step else -0.45,
-                    gain=0.04 * rng.uniform(0.85, 1.1))
+            # One soft upper octave voice for subtle A' warmth without mud.
+            voice = warm_pad(core_pad[-1] + 12, bar_len + 0.55, seed=bar * 23 + 90, bright=1.15)
+            add(song.dry, bar_start, voice, 0.0, gain=0.015)
 
+        bass = bass_voice(root, 2.0 * song.beat + 0.12)
+        bass_gain = 0.145 if section != 1 else 0.130
+        add(song.dry, bar_start, bass, 0.0, gain=bass_gain)
+        add(song.dry, song.sample(bar, 2.0), bass_voice(root, 1.8 * song.beat), 0.0, gain=bass_gain * 0.62)
+
+        # Gentle quarter-note broken chords across all sections, leaving room for the bell lead.
+        pattern = (0, 1, 2, 3) if section == 0 else (0, 2, 1, 3)
+        beats = (0.0, 1.0, 2.0) if bar == len(LAKE_PROGRESSION) - 1 else (0.0, 1.0, 2.0, 3.0)
+        chord_gain = 0.054 if section == 0 else 0.050 if section == 1 else 0.058
+        for idx, beat in enumerate(beats):
+            midi = arp_tones[pattern[idx]]
+            acc = 1.0 if idx == 0 else 0.78 if idx == 2 else 0.68
+            pan = -0.22 if idx % 2 == 0 else 0.22
+            add(song.dry, song.sample(bar, beat), pluck(midi, 1.65, 0.72),
+                pan, gain=chord_gain * acc)
+
+    # Clear single lead per section: A bells -> B bells with slightly fuller arpeggio -> A' reprise.
     for bar, beat, midi in LAKE_BELL_A:
-        pan = 0.25 * np.sin(midi * 0.31)
-        add(song.dry, song.sample(bar, beat), bell(midi, 3.0), pan, gain=0.145)
+        pan = 0.16 * np.sin(midi * 0.31)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.6), pan, gain=0.165)
+    for bar, beat, midi in LAKE_BELL_B:
+        pan = 0.16 * np.sin(midi * 0.31)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.4), pan, gain=0.120)
     for bar, beat, midi in LAKE_BELL_A2:
-        pan = 0.25 * np.sin(midi * 0.31)
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.125)
+        pan = 0.16 * np.sin(midi * 0.31)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.5), pan, gain=0.150)
     for bar, beat, midi in LAKE_BELL_LOOP:
-        pan = 0.25 * np.sin(midi * 0.31)
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.108)
+        pan = 0.16 * np.sin(midi * 0.31)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.5), pan, gain=0.140)
 
-    # High spring wind chimes in the second and third sections.
-    for bar, beat, midi in [(9, 2.9, 86), (12, 3.4, 90), (15, 1.7, 85),
-                            (17, 0.2, 86), (19, 0.4, 90), (20, 2.0, 93), (22, 3.2, 86)]:
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.2), rng.uniform(-0.55, 0.55), gain=0.032)
+    # Only two delicate spring chimes in open breathing spaces during A' (no guzheng in Lake).
+    for bar, beat, midi, pan in ((17, 3.5, 86, 0.36), (21, 3.5, 90, -0.36)):
+        add(song.dry, song.sample(bar, beat), bell(midi, 1.8), pan, gain=0.022)
 
     # Soft lakeside air with a slow circular swell.
-    air = filtered_noise(song.n, lambda f: np.exp(-((f - 3000) / 1500) ** 2) + 0.45 * np.exp(-((f - 750) / 420) ** 2), 31)
+    air = filtered_noise(song.n, lambda f: np.exp(-((f - 2800) / 1400) ** 2) + 0.45 * np.exp(-((f - 750) / 420) ** 2), 31)
     t = np.arange(song.n) / SR
-    swell = 0.55 + 0.45 * np.sin(TAU * 3 * t / (song.n / SR) + 0.5)
-    song.dry[:, 0] += air * swell * 0.017
-    song.dry[:, 1] += np.roll(air, 173) * swell * 0.017
-    return apply_reverb(song.dry, 0.27, seed=77, decay=3.0)
+    swell = 0.58 + 0.42 * np.sin(TAU * 3 * t / (song.n / SR) + 0.5)
+    song.dry[:, 0] += air * swell * 0.012
+    song.dry[:, 1] += np.roll(air, 173) * swell * 0.012
+    return apply_reverb(song.dry, 0.21, seed=77, decay=3.4)
 
 
 # ---------------------------------------------------------------------------
@@ -367,8 +456,6 @@ CREEK_PROGRESSION = [
 
 def render_creek() -> np.ndarray:
     song = Song(88.0, 4, len(CREEK_PROGRESSION))
-    rng = np.random.default_rng(20261224)
-    sixteenth = song.beat * 0.25
 
     for bar, name in enumerate(CREEK_PROGRESSION):
         root, pad_tones, arp_tones = CREEK_CHORDS[name]
@@ -376,73 +463,73 @@ def render_creek() -> np.ndarray:
         bar_start = song.sample(bar)
         bar_len = song.bar_seconds
 
-        for i, midi in enumerate(pad_tones):
-            voice = warm_pad(midi, bar_len + 0.9, seed=bar * 13 + i + 200, bright=1.15 + 0.2 * section)
-            pan = (-0.32, 0.28, -0.12, 0.18, 0.34)[i % 5]
-            add(song.dry, bar_start, voice, pan, gain=0.040 + 0.005 * section)
+        # Clean four-voice pad with short overlap so chord changes stay distinct.
+        core_pad = pad_tones[:4]
+        pad_gain = 0.036 if section == 0 else 0.032 if section == 1 else 0.038
+        for i, midi in enumerate(core_pad):
+            voice = warm_pad(midi, bar_len + 0.55, seed=bar * 13 + i + 200, bright=1.0 + 0.12 * section)
+            pan = (-0.26, 0.24, -0.10, 0.22)[i]
+            add(song.dry, bar_start, voice, pan, gain=pad_gain)
         if section == 2:
-            for i, midi in enumerate(pad_tones[1:4]):
-                voice = warm_pad(midi + 12, bar_len + 0.8, seed=bar * 29 + i + 240, bright=1.45)
-                add(song.dry, bar_start, voice, (0.3, -0.26, 0.08)[i], gain=0.021)
+            voice = warm_pad(core_pad[-1] + 12, bar_len + 0.50, seed=bar * 29 + 240, bright=1.2)
+            add(song.dry, bar_start, voice, 0.0, gain=0.014)
 
-        add(song.dry, bar_start, bass_voice(root, 1.35 * song.beat + 0.1), 0.0, gain=0.145)
-        add(song.dry, song.sample(bar, 2.0), bass_voice(root, 0.9 * song.beat + 0.08), 0.0, gain=0.115)
-        if section > 0:
-            add(song.dry, song.sample(bar, 3.55), bass_voice(root + 7, 0.42 * song.beat), 0.0, gain=0.075)
+        add(song.dry, bar_start, bass_voice(root, 1.6 * song.beat), 0.0, gain=0.140)
+        add(song.dry, song.sample(bar, 2.0), bass_voice(root, 1.2 * song.beat), 0.0, gain=0.100)
+        if section == 2 and bar < len(CREEK_PROGRESSION) - 1:
+            add(song.dry, song.sample(bar, 3.5), bass_voice(root + 7, 0.45 * song.beat), 0.0, gain=0.055)
 
-        # Flowing marimba ostinato: sparse in A1, full sixteenths afterwards.
+        # Flowing marimba stream carries the middle sections without guzheng.
         pattern_a = [0, 2, 1, 3, 2, 4, 1, 2, 3, 2, 4, 3, 2, 1, 3, 2]
         pattern_b = [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 3, 1, 2, 5, 4, 2]
         pattern_c = [1, 2, 4, 2, 3, 4, 5, 4, 3, 2, 1, 2, 4, 3, 5, 4]
         pattern = pattern_a if bar < 8 else pattern_b if bar < 16 else pattern_c
         last_bar = bar == len(CREEK_PROGRESSION) - 1
-        steps = [0, 2, 4, 6, 8, 10, 12, 14] if bar < 4 or last_bar else range(16)
+        use_eighths = bar < 8 or last_bar
+        steps = [0, 2, 4, 6, 8, 10, 12, 14] if use_eighths else range(16)
+        m_gain = 0.090 if bar < 4 else 0.080 if bar < 8 else 0.078 if section == 1 else (0.082 if last_bar else 0.092)
+        pan_span = 0.28 if bar < 8 else 0.24 if section == 1 else 0.34
         for step in steps:
-            t_beats = step * 0.25 + rng.uniform(-0.006, 0.006)
             midi = arp_tones[pattern[step]]
-            acc = 1.0 if step in (0, 4, 8, 12) else 0.62 if step % 2 == 0 else 0.48
-            vel = acc * rng.uniform(0.88, 1.08) * (0.85 + 0.08 * section)
-            pan = 0.42 * np.sin(step * 0.9 + bar * 0.8)
-            add(song.dry, song.sample(bar, max(0.0, t_beats)), marimba(midi, 1.05, seed=bar * 100 + step),
-                pan, gain=0.105 * vel)
+            acc = 1.0 if step in (0, 4, 8, 12) else 0.66 if step % 2 == 0 else 0.48
+            pan = pan_span * np.sin(step * 0.8 + bar * 0.6)
+            add(song.dry, song.sample(bar, step * 0.25), marimba(midi, 0.95, seed=bar * 100 + step),
+                pan, gain=m_gain * acc)
 
-        # Plucked chord arpeggio in eighths, entering from bar 4.
+        # Gentle half-bar plucked chord anchor (no busy 8ths fighting the marimba).
         if bar >= 4:
-            for step in range(8):
-                if step in (7,) and bar % 4 == 3:
-                    continue
-                midi = arp_tones[(step * 2 + bar) % len(arp_tones)]
-                t_beats = step * 0.5 + rng.uniform(-0.006, 0.006)
-                pan = -0.35 * np.sin(step * 1.1 + bar * 0.5)
-                add(song.dry, song.sample(bar, max(0.0, t_beats)), pluck(midi, 1.5, 0.9),
-                    pan, gain=0.070 * (0.72 if step % 2 == 0 else 0.55) * (0.85 + 0.08 * section))
+            for idx, beat in enumerate((0.0, 2.0)):
+                midi = arp_tones[(idx * 2 + bar % 2) % len(arp_tones)]
+                add(song.dry, song.sample(bar, beat), pluck(midi, 1.35, 0.72),
+                    -0.20 if idx == 0 else 0.20, gain=0.048 * (1.0 if idx == 0 else 0.78))
 
-        # Soft hand percussion from bar 4 onwards.
-        if bar >= 4:
+        # Light hand percussion: soft shaker on off-beats (bars 4-22), warm drum in B/A'.
+        if 4 <= bar < len(CREEK_PROGRESSION) - 1:
             for step in (2, 6, 10, 14):
                 add(song.dry, song.sample(bar, step * 0.25), shaker(seed=bar * 16 + step),
-                    0.4 if step in (6, 14) else -0.4, gain=0.032 + 0.008 * section)
+                    0.30 if step in (6, 14) else -0.30, gain=0.018)
             if section > 0:
-                for beat, gain in ((0.0, 0.070), (2.5, 0.045)):
+                for beat, gain in ((0.0, 0.048), (2.5, 0.030)):
                     add(song.dry, song.sample(bar, beat), hand_drum(seed=bar * 3 + int(beat * 10), pitch=88.0),
                         0.0, gain=gain)
 
-
-    # Answer bells: B7sus4 dominant pickup resolves into Em7 and continues into bars 0-3.
-    for bar, beat, midi in [(17, 3.1, 83), (19, 3.2, 86), (20, 3.7, 88), (22, 2.9, 88),
-                            (23, 1.2, 86), (23, 2.4, 83), (23, 3.4, 83),
+    # Answer bells carry A' and resolve across the loop into bars 0-3.
+    for bar, beat, midi in [(17, 3.0, 83), (19, 3.0, 86), (20, 3.5, 88), (22, 2.8, 88),
+                            (23, 1.0, 86), (23, 2.2, 83), (23, 3.2, 83),
                             (0, 0.8, 88), (0, 2.3, 83), (1, 1.2, 86), (1, 2.6, 83),
                             (2, 1.0, 86), (2, 2.5, 83), (3, 1.5, 81), (3, 3.0, 86)]:
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.0), rng.uniform(-0.5, 0.5), gain=0.027)
+        pan = 0.24 * np.sin(midi * 0.35 + bar * 0.7)
+        bell_gain = 0.046 if bar >= 16 else 0.038
+        add(song.dry, song.sample(bar, beat), bell(midi, 1.9), pan, gain=bell_gain)
 
-    # Flowing stream: higher-filtered circular noise with two ripple cycles per loop.
+    # Flowing stream: higher-filtered circular noise with gentle ripple cycles.
     water = filtered_noise(song.n, lambda f: np.exp(-((f - 4200) / 1900) ** 2) + 0.35 * np.exp(-((f - 1100) / 500) ** 2), 41)
     t = np.arange(song.n) / SR
     dur = song.n / SR
     ripple = 0.58 + 0.26 * np.sin(TAU * 16 * t / dur + 0.7) + 0.16 * np.sin(TAU * 37 * t / dur + 1.9)
-    song.dry[:, 0] += water * ripple * 0.022
-    song.dry[:, 1] += np.roll(water, 211) * ripple * 0.022
-    return apply_reverb(song.dry, 0.21, seed=91, decay=3.3)
+    song.dry[:, 0] += water * ripple * 0.018
+    song.dry[:, 1] += np.roll(water, 211) * ripple * 0.018
+    return apply_reverb(song.dry, 0.18, seed=91, decay=3.6)
 
 
 # ---------------------------------------------------------------------------
@@ -472,9 +559,39 @@ COAST_BELL_A = [
 ]
 
 
+# Flowing 3/4 guzheng phrases: tide-like sustains, gentle dyads (叠音) and connective notes.
+COAST_GUZHENG_B = [
+    (8, 0.0, (67, 76), 5.8, 0.0, 0.80, 0.10),
+    (8, 2.0, 79, 4.0, 0.0, 0.72, 0.0),
+    (9, 0.8, 71, 2.2, 0.0, 0.50, 0.0),
+    (9, 2.0, 74, 2.2, 0.0, 0.44, 0.0),
+    (10, 0.0, (65, 69, 72), 2.8, 0.0, 0.82, 0.10),
+    (10, 2.0, (67, 79), 4.5, 0.0, 0.88, 0.09),
+    (11, 0.9, 72, 2.0, 0.0, 0.50, 0.0),
+    (11, 2.2, 76, 2.2, 0.0, 0.44, 0.0),
+    (12, 0.5, 65, 2.3, 0.0, 0.70, 0.0),
+    (12, 2.0, (69, 81), 4.2, 0.0, 0.82, 0.09),
+    (13, 0.8, 72, 2.0, 0.0, 0.48, 0.0),
+    (13, 2.1, 76, 2.2, 0.0, 0.42, 0.0),
+    (14, 0.5, (60, 72), 5.0, 0.0, 0.76, 0.09),
+    (14, 2.1, 69, 2.4, 0.0, 0.44, 0.0),
+    (15, 2.0, (67, 74, 79), 4.5, 0.0, 0.62, 0.11),
+]
+COAST_GUZHENG_GLISS = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88]
+# Loop hand-off: closing G phrase (G-C | B-D) rings into the opening Cmaj7 guzheng E5.
+COAST_GUZHENG_OPEN = [
+    (0, 0.0, 76, 5.0, 0.0, 0.60, 0.0),
+]
+COAST_GUZHENG_CLOSE = [
+    (22, 0.4, 67, 2.4, 0.0, 0.56, 0.0),
+    (22, 1.45, 72, 2.6, 0.0, 0.50, 0.0),
+    (23, 0.35, 71, 2.2, 0.0, 0.52, 0.0),
+    (23, 1.35, 74, 3.6, 0.0, 0.55, 0.0),
+]
+
+
 def render_coast() -> np.ndarray:
     song = Song(72.0, 3, len(COAST_PROGRESSION))
-    rng = np.random.default_rng(20261225)
 
     for bar, name in enumerate(COAST_PROGRESSION):
         root, pad_tones, arp_tones = COAST_CHORDS[name]
@@ -482,59 +599,65 @@ def render_coast() -> np.ndarray:
         bar_start = song.sample(bar)
         bar_len = song.bar_seconds
 
-        for i, midi in enumerate(pad_tones):
-            voice = warm_pad(midi, bar_len + 1.5, seed=bar * 13 + i + 400, bright=1.05 + 0.22 * section)
-            pan = (-0.38, 0.26, -0.16, 0.32, 0.0)[i % 5]
-            add(song.dry, bar_start, voice, pan, gain=0.052 + 0.006 * section)
+        # Clean four-voice pad with shorter overlap for lucid 3/4 harmony.
+        core_pad = pad_tones[:4]
+        pad_gain = 0.040 if section == 0 else 0.036 if section == 1 else 0.042
+        for i, midi in enumerate(core_pad):
+            voice = warm_pad(midi, bar_len + 0.70, seed=bar * 13 + i + 400, bright=0.95 + 0.12 * section)
+            pan = (-0.28, 0.22, -0.10, 0.26)[i]
+            add(song.dry, bar_start, voice, pan, gain=pad_gain)
         if section >= 1:
-            for i, midi in enumerate(pad_tones[-2:]):
-                voice = warm_pad(midi + 12, bar_len + 1.25, seed=bar * 19 + i + 450, bright=1.35)
-                add(song.dry, bar_start, voice, (-0.3, 0.3)[i], gain=0.020 + 0.004 * section)
+            voice = warm_pad(core_pad[-1] + 12, bar_len + 0.60, seed=bar * 19 + 450, bright=1.18)
+            add(song.dry, bar_start, voice, 0.0, gain=0.014)
 
-        add(song.dry, bar_start, bass_voice(root, 1.75 * song.beat + 0.15), 0.0, gain=0.15)
-        add(song.dry, song.sample(bar, 1.75), bass_voice(root, 1.1 * song.beat + 0.1), 0.0, gain=0.10)
+        # Clean 3/4 waltz bass: steady downbeat + light beat 2 in B/A'.
+        add(song.dry, bar_start, bass_voice(root, 2.0 * song.beat), 0.0, gain=0.140)
         if section > 0:
-            add(song.dry, song.sample(bar, 2.35), bass_voice(root + 7, 0.55 * song.beat), 0.0, gain=0.065)
+            add(song.dry, song.sample(bar, 2.0), bass_voice(root, 0.9 * song.beat), 0.0, gain=0.062)
 
-        # Rolling 3/4 harp arpeggio, six eighths per bar.
-        pattern = [0, 2, 1, 3, 4, 3] if section == 0 else \
-                  [0, 2, 3, 1, 4, 2] if section == 1 else \
-                  [0, 1, 2, 4, 3, 5]
+        # Graceful 3/4 harp roll; retreats beneath guzheng in B.
+        pattern = (0, 2, 1, 3, 4, 3) if section == 0 else \
+                  (0, 2, 1, 3, 4, 2) if section == 1 else \
+                  (0, 1, 2, 4, 3, 5)
+        harp_gain = 0.090 if section == 0 else 0.062 if section == 1 else 0.096
         for step in range(6):
             if bar < 2 and step == 5:
                 continue
-            t_beats = step * 0.5 + rng.uniform(-0.007, 0.007)
             midi = arp_tones[pattern[step]]
-            acc = 0.95 if step == 0 else 0.62 if step in (2, 4) else 0.52
-            vel = acc * rng.uniform(0.9, 1.06) * (0.88 + 0.07 * section)
-            pan = 0.36 * np.sin(step * 1.1 + bar * 0.6)
-            add(song.dry, song.sample(bar, max(0.0, t_beats)), harp(midi, 2.8),
-                pan, gain=0.105 * vel)
-        if section == 2:
-            add(song.dry, song.sample(bar, 2.5), bell(arp_tones[5] + 12, 2.6), 0.42 if bar % 2 else -0.42,
-                gain=0.030)
+            acc = 0.96 if step == 0 else 0.64 if step in (2, 4) else 0.50
+            pan = 0.28 * np.sin(step * 1.0 + bar * 0.5)
+            add(song.dry, song.sample(bar, step * 0.5), harp(midi, 2.2),
+                pan, gain=harp_gain * acc)
 
+    # Section A: lighthouse bell lead.
     for bar, beat, midi in COAST_BELL_A:
-        pan = 0.24 * np.sin(midi * 0.3)
-        add(song.dry, song.sample(bar, beat), bell(midi, 3.6), pan, gain=0.13)
+        pan = 0.16 * np.sin(midi * 0.3)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.8), pan, gain=0.155)
 
-    # Lighthouse sparkle answers: final G cadence descends to D5, resolving into opening E5.
-    for bar, beat, midi in [(17, 2.6, 84), (18, 2.7, 88), (19, 2.6, 86), (20, 2.7, 88),
-                            (21, 1.0, 84), (21, 2.3, 81),
+    # Section A': lighthouse sparkle melody descends B5-G5-D5 into opening E5-G5 on Cmaj7.
+    for bar, beat, midi in [(16, 1.5, 84), (17, 2.0, 88), (18, 1.5, 86), (19, 2.0, 88),
+                            (20, 1.0, 84), (20, 2.3, 81),
+                            (21, 0.8, 84), (21, 2.2, 81),
                             (22, 0.9, 79), (22, 2.0, 81),
                             (23, 0.5, 83), (23, 1.4, 79), (23, 2.3, 74)]:
-        add(song.dry, song.sample(bar, beat), bell(midi, 2.4), rng.uniform(-0.55, 0.55), gain=0.028)
+        pan = 0.26 * np.sin(midi * 0.33 + bar * 0.5)
+        add(song.dry, song.sample(bar, beat), bell(midi, 2.3), pan, gain=0.072)
 
-    # Ocean waves: three broad circular swells with decorrelated stereo noise.
+    add_guzheng_phrase(song, COAST_GUZHENG_OPEN, gain=0.105, pan=0.04, seed=705)
+    add_guzheng_phrase(song, COAST_GUZHENG_B, gain=0.148, pan=-0.06, seed=710)
+    add_guzheng_gliss(song, 8 * song.beats_per_bar, COAST_GUZHENG_GLISS, 0.9, gain=0.016, seed=720)
+    add_guzheng_phrase(song, COAST_GUZHENG_CLOSE, gain=0.115, pan=-0.02, seed=740)
+
+    # Ocean waves: gentle broad circular swells with decorrelated stereo noise.
     wave_l = filtered_noise(song.n, lambda f: np.exp(-((f - 600) / 480) ** 2) + 0.55 * np.exp(-((f - 1800) / 1100) ** 2), 51)
     wave_r = filtered_noise(song.n, lambda f: np.exp(-((f - 680) / 520) ** 2) + 0.55 * np.exp(-((f - 1900) / 1200) ** 2), 52)
     t = np.arange(song.n) / SR
     dur = song.n / SR
-    wave_env = 0.38 + 0.42 * (0.5 + 0.5 * np.sin(TAU * 4 * t / dur - 1.1)) ** 2 + \
+    wave_env = 0.40 + 0.40 * (0.5 + 0.5 * np.sin(TAU * 4 * t / dur - 1.1)) ** 2 + \
                0.20 * (0.5 + 0.5 * np.sin(TAU * 7 * t / dur + 0.6)) ** 2
-    song.dry[:, 0] += wave_l * wave_env * (0.030 + 0.006 * (t / dur))
-    song.dry[:, 1] += wave_r * wave_env * (0.030 + 0.006 * (t / dur))
-    return apply_reverb(song.dry, 0.30, seed=113, decay=2.8)
+    song.dry[:, 0] += wave_l * wave_env * (0.023 + 0.004 * (t / dur))
+    song.dry[:, 1] += wave_r * wave_env * (0.023 + 0.004 * (t / dur))
+    return apply_reverb(song.dry, 0.23, seed=113, decay=3.2)
 
 
 def main():
