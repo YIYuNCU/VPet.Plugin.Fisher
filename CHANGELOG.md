@@ -1,5 +1,14 @@
 # Fisher 开发记录
 
+## 1.0.1 · 正式归档与 Steam VPet 部署：分场景背景音乐（无长笛）+ 后日谈（2026-12-23，本地实现、自动化验证、打包并部署 Steam VPet PID 38024；未打标签、未推送）
+
+- 版本与存档：工程版本 `1.0.1`、清单 `ver#010010`、DLL `1.0.1.0`（`1.0.1+ba67f4721fd26a75304eb971e41732844a4d3e2f`）；存档维持 `Version=2, Revision=4`，无新增字段、无迁移。
+- 内容：纳入 1.0.0 正式归档之后的终章后日谈 `vol1.afterword`「灯塔之外的风」与按钓场切换的三首原创循环背景音乐 `Art/Audio/fishing_bgm_{lake,creek,coast}.mp3`（80.00/65.45/60.00 s，192 kbps，A/B/A' 三段渐变编配，长笛轨已完全移除）；背景音乐设置页独立开关/音量/试听与约 0.65 s 切场交叉淡化；四语 `.lps` 各 **680 键**对齐。
+- 与首版单曲的差异：`tools/package.py` 白名单改为三首场景音乐，共 **126 文件**（原 123→126）；版本校验 `ver#010010` / `1.0.1.0`。
+- 验证：Release Rebuild 0 警告 0 错误；Smoke 全部 PASS；`docs/0.3.2/check.py` PASS；`Simulation`/`Scan`/`Check` 编译 0/0；四语 680 键对齐；`tools/package.py` 打包并扫描 1/1 DLL 通过。归档 `artifacts/releases/Fisher-1.0.1-ba67f47-WPF.zip`：126 文件，90,722,090 字节，SHA-256 `0327691469c881ff3f4fda9b1186de0e2b20b024418241aa174a44419ba740e2`；DLL SHA-256 `dfafa84ce2915859a72b0312daf33b77cffcd9a7c8ce9bfc8e94880600ab46b9`。
+- 部署：备份原 1.0.0 模组 123 文件至 `artifacts/backup/Fisher-1.0.0-steam-mod-before-1.0.1-20261223-125113`（逐文件 SHA-256 一致），停止 VPet PID 32772，清空 `mod/1350_桌宠钓鱼日记` 并从归档 ZIP 完整解压（126/126 文件 SHA-256 一致、0 差异，`ver#010010`，音频目录含三首场景音乐）；`ModData/Fisher` 288 文件前后一致未触碰；重启 VPet PID **38024**、`Responding=True` 且进程已加载插件 DLL，启动后部署目录仍 126/126 与 ZIP 一致。
+- 未验证项/待办：真实 WPF `Check.exe` 未运行（需负责人确认后实跑设置页/试听/切场/窗口回收断言）；真实宿主试听与后日谈人工验收待确认；未打 `v1.0.1` 标签、未推送、未上架。详见 [1.0.1 验收与部署记录](docs/1.0.1/RESULTS.md)。
+
 ## 1.0.0 · 正式发布：规则与 v2 存档结构冻结 / 正式归档（2026-12-23，本地实现、自动化验证、正式归档 ZIP 与 0.9.0 回退包已生成并部署 Steam VPet PID 47212；未打 `v1.0.0` 标签、未推送）
 
 - 版本与存档：工程版本 `1.0.0`、清单 `ver#10000`（按负责人要求使用五位清单号对应 1.00.00，初稿 `ver#1000` 已修正）、DLL `1.0.0.0`；存档冻结 `Version=2, Revision=4`，根字段固定为 `Version/Revision/SaveId/Sequence/UpdatedAt/Inventory/Codex/Coins/Experience/UnlockedSites/Rods/AutoDeviceDurability/BaitUses/Pity/ActiveRound/Transactions/Story/Orders`，不新增字段、不递增修订号。
