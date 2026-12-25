@@ -182,7 +182,8 @@ class Program
             ("vol1.ch3.intro","ch3-intro",1),
             ("vol1.ch3.complete","ch3-complete",1),
             ("vol1.epilogue","epilogue",2),
-            ("vol1.afterword","afterword",0),
+            ("vol1.afterword","afterword",1),
+            ("vol1.multiplayer.intro","multiplayer-intro",1),
             ("keepsake:lake_bottle","keepsake-lake",1),
             ("keepsake:creek_diary","keepsake-creek",1),
             ("keepsake:coast_key","keepsake-coast",1)
@@ -202,7 +203,7 @@ class Program
             await Shot("story-gallery-"+item.Shot,1050);
             window.Close();
         }
-        Console.WriteLine("PASS story gallery 12 events / 13 frames");
+        Console.WriteLine("PASS story gallery 13 events / 15 frames");
     }
 
     static async Task Performance()
@@ -594,6 +595,7 @@ class Program
                 await Task.Delay(200);
                 Assert(window.Lake.LoadedScene,"Scene");
                 if (args.Contains("--audio-lifecycle")) await AudioLifecycle();
+                else if (args.Contains("--multiplayer")) await MultiplayerUiCheck.Run(store, set);
                 else if (args.Contains("--story-only")) await StoryCheck();
                 else if (args.Contains("--story-gallery")) await StoryGallery();
                 else

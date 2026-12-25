@@ -6,10 +6,10 @@ using Mono.Cecil;
 var mod = new DirectoryInfo(args.Single());
 var dll = Path.Combine(mod.FullName,"plugin","VPet.Plugin.Fisher.dll");
 using var module = ModuleDefinition.ReadModule(dll);
-if (module.Assembly.Name.Version.ToString() != "1.0.1.0" ||
+if (module.Assembly.Name.Version.ToString() != "1.1.0.0" ||
     !File.Exists(Path.Combine(mod.FullName,"plugin","pack.schema.json")) ||
     !File.Exists(Path.Combine(mod.FullName,"plugin","pack.schema.v1_2.json")))
-    throw new InvalidDataException("Expected Fisher 1.0.1 with API 1.2 schemas");
+    throw new InvalidDataException("Expected Fisher 1.1.0 with API 1.2 schemas");
 foreach (var resource in module.Resources) Console.WriteLine("Resource: " + resource.Name);
 var host = Assembly.Load("VPet-Simulator.Windows");
 var scanner = host.GetType("VPet_Simulator.Windows.WorkshopProbablyCheck", true);

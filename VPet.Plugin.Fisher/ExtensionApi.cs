@@ -247,7 +247,7 @@ internal sealed class FisherExtensionApi : IFisherExtensionApi
             var sites = data.SiteDefs.Select((s, i) => new ExtensionSiteStateView(
                 s.Id, Text(s.Name), i, s.LeftYellow, s.PullFactor, s.UnlockLevel, session.SiteUnlocked(s.Id), s.Builtin)).ToArray();
             return new ExtensionPlayerState(j.SaveId, j.Sequence, session.ReadOnly, session.JournalIssue,
-                j.Coins, j.Experience, JournalRules.Level(j.Experience), inventory, codex, rods, baits, sites,
+                j.Coins, j.Experience, JournalRules.Level(j.Experience, data), inventory, codex, rods, baits, sites,
                 j.UnlockedSites.ToArray(), j.AutoDeviceDurability, session.Running,
                 session.Running && session.Pause != PauseReason.None, data.SiteIndex(session.SiteId));
         });

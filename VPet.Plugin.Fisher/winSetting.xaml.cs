@@ -331,6 +331,50 @@ namespace VPet.Plugin.Fisher
 
         private void Refresh_Click(object sender, RoutedEventArgs e) => plugin.Refresh();
 
+        private void ImportPack_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择数据包 ZIP 文件".Translate(),
+                Filter = "Fisher 数据包 ZIP (*.zip)|*.zip",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                var (doc, assets) = PackTool.PackIO.ReadZip(dialog.FileName);
+                var data = PackTool.PackData.FromDoc(doc, assets);
+                var check = data.Validate();
+                if (!check.Ok)
+                {
+                    string detail = string.Join("\n", check.Errors.Take(6).Select(x => x.Path + "：" + x.Message + (string.IsNullOrEmpty(x.Detail) ? "" : "（" + x.Detail + "）")));
+                    MessageBox.Show(this, "数据包导入失败：".Translate() + "\n" + detail, "导入数据包".Translate(),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                string id = PackTool.J.GetStr(doc, "id");
+                bool installed = PackTool.PackIO.InstallToPacks(FisherPlugin.PacksRoot, doc, assets, existing =>
+                    MessageBox.Show(this, "数据包已存在，是否覆盖？".Translate() + "\n" + existing, "导入数据包".Translate(),
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+                if (!installed) return;
+                plugin.Refresh();
+                MessageBox.Show(this, "数据包导入成功，请在下方确认启用状态。".Translate() + "\n" + id, "导入数据包".Translate(),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "数据包导入失败：".Translate() + "\n" + ex.Message, "导入数据包".Translate(),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void OpenPackTool_Click(object sender, RoutedEventArgs e)
+        {
+            var tool = new PackTool.PackToolWindow(plugin.Refresh, FisherPlugin.PacksRoot);
+            tool.Show();
+        }
+
         internal void Render()
         {
             var data = plugin.Store.Current;
@@ -347,6 +391,7 @@ namespace VPet.Plugin.Fisher
                     Recovery.Children.Add(button);
                 }
                 if (session.HasRollingBackup) Option("bak", "从滚动备份恢复");
+                if (session.HasRev4Backup) Option("rev4", "从 1.0.13 备份恢复");
                 if (session.HasRev3Backup) Option("rev3", "从 0.7.4 备份恢复");
                 if (session.HasRev2Backup) Option("rev2", "从 0.7.0 备份恢复");
                 if (session.HasRevisionBackup) Option("rev", "从 0.6.0 备份恢复");

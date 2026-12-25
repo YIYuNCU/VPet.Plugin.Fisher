@@ -532,9 +532,9 @@ public partial class FishingWindow
     void Shop(bool refresh)
     {
         BeginPanel("Shop",Tr("商店"),690,refresh);
-        var level=JournalRules.Level(Journal.Experience);
+        var level=JournalRules.Level(Journal.Experience, Data);
         Body.Children.Add(Label(Join(Format("当前余额 {0} 渔币",Journal.Coins),$"{Tr("等级")} {level}",
-            $"{Tr("经验")} {JournalRules.IntoLevel(Journal.Experience)}/{JournalRules.Need(level)}"),16,true));
+            $"{Tr("经验")} {JournalRules.IntoLevel(Journal.Experience, Data)}/{JournalRules.Need(level)}"),16,true));
         if (uiNotice.Length>0) Body.Children.Add(Label(uiNotice));
         void Item(string name,string icon,string detail,string action,long price,Action click,RodDef rod=null)
         {
@@ -679,7 +679,7 @@ public partial class FishingWindow
     string RodRequirement(RodDef rod)
     {
         var parts = new List<string>();
-        if (JournalRules.Level(Journal.Experience) < rod.UnlockLevel)
+        if (JournalRules.Level(Journal.Experience, Data) < rod.UnlockLevel)
             parts.Add(string.Format(Tr("需要 Lv.{0}"), rod.UnlockLevel));
         if (!string.IsNullOrEmpty(rod.RequiresChapter) &&
             !(Journal.Story?.CompletedChapters?.Contains(rod.RequiresChapter) ?? false))
@@ -693,7 +693,7 @@ public partial class FishingWindow
     string[] BuildSiteLockReasons(Journal journal)
     {
         var completed = journal.Story?.CompletedChapters ?? [];
-        int level = JournalRules.Level(journal.Experience);
+        int level = JournalRules.Level(journal.Experience, Data);
         return Data.SiteDefs.Select(s =>
         {
             if (session.SiteUnlocked(s.Id)) return "";

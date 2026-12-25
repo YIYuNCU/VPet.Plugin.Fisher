@@ -78,19 +78,19 @@ internal readonly record struct FishingModeProfile(
                 AllowsAutoFishing: true, BarSpeed: 1.00, Weather: WeatherOdds.Default),
             FishingMode.Hard => new(
                 FishingMode.Hard,
-                WaitMin: 18, WaitMax: 52,
+                WaitMin: 10, WaitMax: 24,
                 UnhookBase: 36, RecoverRate: 4,
                 MaxNibbles: 12, DirectBiteChance: 0.10, NibbleLambda: 0.18,
                 ShallowPenalty: 36,
-                CoinMultiplier: 1.10m, XpMultiplier: 1.15,
+                CoinMultiplier: 1.15m, XpMultiplier: 1.40,
                 AllowsAutoFishing: false, BarSpeed: 1.28, Weather: WeatherOdds.Default),
             FishingMode.Nightmare => new(
                 FishingMode.Nightmare,
-                WaitMin: 20, WaitMax: 60,
+                WaitMin: 10, WaitMax: 26,
                 UnhookBase: 60, RecoverRate: 1,
                 MaxNibbles: int.MaxValue, DirectBiteChance: 0.08, NibbleLambda: 0.20,
                 ShallowPenalty: 40,
-                CoinMultiplier: 1.25m, XpMultiplier: 1.30,
+                CoinMultiplier: 1.40m, XpMultiplier: 1.75,
                 AllowsAutoFishing: false, BarSpeed: 1.35, Weather: WeatherOdds.Default),
             FishingMode.Custom => BuildCustom(cfg),
             _ => For(FishingMode.Story)
@@ -110,6 +110,60 @@ internal readonly record struct FishingModeProfile(
             ShallowPenalty: shallow,
             CoinMultiplier: 1.00m, XpMultiplier: 1.00,
             AllowsAutoFishing: true, BarSpeed: 0.90 + 0.0125 * u, Weather: cfg.Weather.Normalized());
+    }
+
+    static readonly double[] HardQuality = [1.0, 1.2, 2.3, 2.6, 2.9, 1.5];
+    static readonly double[] NightmareQuality = [1.0, 1.3, 3.0, 3.5, 4.0, 1.5];
+    static readonly double[] RelaxedQuality = [1.0, 1.0, 0.70, 0.58, 0.48, 0.50];
+
+    // storyCleared=true 表示当前地图剧情已完成（剧情通关后 / 简单模式使用低品质低鱼重）。
+    public double RankWeightFactor(int rank, bool storyCleared = false)
+    {
+        int r = Math.Clamp(rank, 0, 5);
+        return Mode switch
+        {
+            FishingMode.Hard => HardQuality[r],
+            FishingMode.Nightmare => NightmareQuality[r],
+            FishingMode.Story or FishingMode.Easy when storyCleared => RelaxedQuality[r],
+            _ => 1.0
+        };
+    }
+
+    public double WeightBeta(bool storyCleared = false) => Mode switch
+    {
+        FishingMode.Hard => 0.50,
+        FishingMode.Nightmare => 0.40,
+        FishingMode.Story or FishingMode.Easy when storyCleared => 1.18,
+        _ => 1.0
+    };
+}
+
+internal static class AutoFishingRules
+{
+    public const decimal SaleShare = 0.50m;
+    public const double XpShare = 0.25;
+    public const double WaitMultiplier = 2.5;
+}
+
+internal static class EconomyBalanceRules
+{
+    public const decimal StoryClearedMultiplier = 0.80m;
+    public const double CatchUpXpMultiplier = 1.25;
+    public const double EndgameCoinDecayPerLevel = 0.05;
+    public const int MaxLevelOffset = 5;
+
+    public static decimal ManualCoinMultiplier(FishingModeProfile profile, FishingMode mode, bool storyCleared)
+    {
+        decimal value = profile.CoinMultiplier;
+        if (mode == FishingMode.Story && storyCleared) value *= StoryClearedMultiplier;
+        return value;
+    }
+
+    public static double ManualXpMultiplier(FishingModeProfile profile, FishingMode mode, bool storyCleared)
+    {
+        double value = profile.XpMultiplier;
+        if (mode == FishingMode.Story && storyCleared) value *= (double)StoryClearedMultiplier;
+        return value;
     }
 }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,8 +43,8 @@ internal static class EconomyTests
         R(Economy.SizeMultiplier(rare, rare.Min) == .7m && Economy.SizeMultiplier(rare, large) == 1.4m &&
             Economy.SizeMultiplier(rare, rare.Max) == 3m, "Size tiers");
         R(Economy.Price(rare, large, false, FishOrigin.Manual) == 50 &&
-            Economy.Price(rare, large, false, FishOrigin.Automatic) == 32 &&
-            Economy.Price(rare, large, true, FishOrigin.Automatic) == 163 &&
+            Economy.Price(rare, large, false, FishOrigin.Automatic) == 25 &&
+            Economy.Price(rare, large, true, FishOrigin.Automatic) == 126 &&
             Economy.Price(rare, large, true, FishOrigin.Manual) == 252 &&
             Economy.Price(rare, large, false, FishOrigin.Legacy) == 0, "Sell price formula");
         R(BuiltinRules.PriceBase.SequenceEqual(new[] { 8, 16, 36, 60, 80, 320 }), "Recalculated fish price table");
@@ -214,11 +214,11 @@ internal static class EconomyTests
         R(af != null && af.Origin == FishOrigin.Automatic && af.Id == ra &&
             af.PriceAtCatch == Economy.Price(target, af.Grams, af.Shiny, FishOrigin.Automatic) &&
             s.Journal.BaitUses[ContentSnapshot.Bread] == 4 && s.Journal.Rods[0].Durability == 58 &&
-            s.Journal.AutoDeviceDurability == 1 && s.Journal.Experience == target.XpBase &&
+            s.Journal.AutoDeviceDurability == 1 && s.Journal.Experience == 3 &&
             s.Journal.Pity == new PityState() && s.Journal.Transactions.Last().Kind == "auto_catch", "Auto success cost/progress");
         seq = s.Journal.Sequence;
         R(s.CompleteAuto(ra, target, ContentSnapshot.Bamboo, ContentSnapshot.Bread, new FixedRandom(), true, out var af2) &&
-            af2.Id == ra && s.Journal.Sequence == seq && s.Journal.Experience == target.XpBase &&
+            af2.Id == ra && s.Journal.Sequence == seq && s.Journal.Experience == 3 &&
             s.Journal.BaitUses[ContentSnapshot.Bread] == 4 && s.Journal.Rods[0].Durability == 58 &&
             s.Journal.AutoDeviceDurability == 1 && s.Journal.Inventory.Count == 1, "Duplicate auto attempt idempotent");
         var rb = Guid.NewGuid();
@@ -359,9 +359,16 @@ internal static class EconomyTests
             BaitUses = new()
         });
         var bareSvc = new SettlementService(() => content, () => false);
+        var bareRejectedRound = Guid.NewGuid();
+        R(!bareSvc.BeginManualRound(bareRejectedRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+            bareSvc.Journal.Rods[0].Durability == 360 && !bareSvc.Journal.BaitUses.ContainsKey(ContentSnapshot.BareHook) &&
+            !bareSvc.Journal.Transactions.Any(), "Bare hook cast is rejected outside Nightmare without side effects");
+        R(!bareSvc.CompleteAuto(Guid.NewGuid(), content.Fish.First(f => f.SaveId == "10"), ContentSnapshot.SeaRod,
+            ContentSnapshot.BareHook, new FixedRandom(), false, out _, siteId: "creek", mode: FishingMode.Story),
+            "Bare hook auto catch is rejected outside Nightmare");
         var bareNormalRound = Guid.NewGuid();
         var bareNormal = content.Fish.First(f => f.SaveId == "10");
-        R(bareSvc.BeginManualRound(bareNormalRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+        R(bareSvc.BeginManualRound(bareNormalRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false, FishingMode.Nightmare) &&
             !bareSvc.Journal.BaitUses.ContainsKey(ContentSnapshot.BareHook),
             "Bare hook cast consumes no bait stock");
         R(bareSvc.OnManualBite(bareNormalRound, bareNormal, "creek", FishingMode.Nightmare, bareNormal.Max) &&
@@ -373,7 +380,7 @@ internal static class EconomyTests
             "Bare hook ordinary fish reward");
         var bareBossRound = Guid.NewGuid();
         var bareBoss = content.Fish.First(f => f.SaveId == "09");
-        R(bareSvc.BeginManualRound(bareBossRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+        R(bareSvc.BeginManualRound(bareBossRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false, FishingMode.Nightmare) &&
             bareSvc.OnManualBite(bareBossRound, bareBoss, "lake", FishingMode.Nightmare, bareBoss.Max) &&
             bareSvc.Commit(bareBossRound, bareBoss, new FixedRandom(), FishOrigin.Manual, bareBoss.Max,
                 "lake", null, false, FishingMode.Nightmare) is { } bareBossCatch &&
@@ -381,7 +388,7 @@ internal static class EconomyTests
             bareSvc.Journal.Story.Collectibles.Contains(StoryEngine.BareHookBossCollectible),
             "Bare hook boss reward");
         var bareRepeatRound = Guid.NewGuid();
-        R(bareSvc.BeginManualRound(bareRepeatRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false) &&
+        R(bareSvc.BeginManualRound(bareRepeatRound, ContentSnapshot.SeaRod, ContentSnapshot.BareHook, false, FishingMode.Nightmare) &&
             bareSvc.OnManualBite(bareRepeatRound, bareNormal, "creek", FishingMode.Nightmare, bareNormal.Max) &&
             bareSvc.Commit(bareRepeatRound, bareNormal, new FixedRandom(), FishOrigin.Manual, bareNormal.Max,
                 "creek", null, false, FishingMode.Nightmare) != null &&
@@ -526,7 +533,7 @@ internal static class EconomyTests
             new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } });
         File.WriteAllBytes(file, originalBytes);
         var opened = ModStorage.Open(content);
-        R(!opened.ReadOnly && opened.Journal.Revision == Journal.CurrentRevision && Journal.CurrentRevision == 4 &&
+        R(!opened.ReadOnly && opened.Journal.Revision == Journal.CurrentRevision && Journal.CurrentRevision == 5 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 7 &&
             opened.Journal.Inventory.Count == 3 && opened.Journal.Codex.Count == 3 &&
             opened.Journal.Coins == 0 && opened.Journal.Experience == 0 &&
@@ -537,7 +544,7 @@ internal static class EconomyTests
             opened.Journal.Pity == new PityState() && opened.Journal.Transactions.Count == 0 &&
             opened.Journal.Story is { CompletedChapters.Count: 0, SeenEvents.Count: 0, ClaimedRewards.Count: 0,
                 Collectibles.Count: 0, SiteProgress.Count: 0, PendingNotices.Count: 0 },
-            "Rev1 -> Rev3 migration");
+            "Rev1 -> Rev5 migration");
         R(File.ReadAllBytes(Path.Combine(folder, "journal.v2r1.backup.json")).SequenceEqual(originalBytes),
             "Exact rev1 backup");
         R(!opened.HasRev2Backup, "No rev2 backup for rev1 migration");
@@ -843,9 +850,9 @@ internal static class EconomyTests
         File.WriteAllBytes(file, originalBytes);
         var opened = ModStorage.Open(content);
         R(!opened.ReadOnly && opened.Report == null && opened.Journal.Version == 2 &&
-            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 4 &&
+            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 5 &&
             opened.Journal.Orders is { Orders.Count: 0, Stamps.Count: 0, Day: "" },
-            "Rev2 -> Rev4 migration");
+            "Rev2 -> Rev5 migration");
         R(opened.Journal.SaveId == saveId && opened.Journal.Sequence == 11 && opened.Journal.UpdatedAt == stamp &&
             opened.Journal.Coins == 123 && opened.Journal.Experience == 410 &&
             opened.Journal.UnlockedSites.SequenceEqual(["lake", "creek"]) &&
@@ -878,9 +885,10 @@ internal static class EconomyTests
         using (var doc = JsonDocument.Parse(migratedBytes))
         {
             var rootEl = doc.RootElement;
-            R(rootEl.GetProperty("Revision").GetInt32() == 4 && rootEl.TryGetProperty("Story", out var story) &&
+            R(rootEl.GetProperty("Revision").GetInt32() == 5 && rootEl.TryGetProperty("Story", out var story) &&
                 story.ValueKind == JsonValueKind.Object && rootEl.TryGetProperty("Orders", out var orders) &&
-                orders.ValueKind == JsonValueKind.Object, "Migrated rev4 root has Story and Orders");
+                orders.ValueKind == JsonValueKind.Object && rootEl.TryGetProperty("Multiplayer", out var multiplayer) &&
+                multiplayer.ValueKind == JsonValueKind.Object, "Migrated rev5 root has Story, Orders and Multiplayer");
             R(rootEl.GetProperty("Inventory")[1].GetProperty("CaughtSiteId").GetString() == "" &&
                 !rootEl.GetProperty("Inventory")[1].TryGetProperty("Encountered", out _),
                 "Migrated fish has caught site");

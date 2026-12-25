@@ -8,7 +8,7 @@ namespace VPet.Plugin.Fisher;
 
 internal sealed record TradeResult(bool Ok, long Amount = 0, string Error = "");
 
-internal sealed class SettlementService
+internal sealed partial class SettlementService
 {
     readonly Func<ContentSnapshot> content;
     readonly Func<bool> fixture;
@@ -26,9 +26,10 @@ internal sealed class SettlementService
     public bool HasRevisionBackup { get; private set; }
     public bool HasRev2Backup { get; private set; }
     public bool HasRev3Backup { get; private set; }
+    public bool HasRev4Backup { get; private set; }
     public bool LastRecord { get; private set; }
     public int LastXp { get; private set; }
-    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup || HasRev3Backup;
+    public bool RecoveryAvailable => HasRollingBackup || HasV1Backup || HasRevisionBackup || HasRev2Backup || HasRev3Backup || HasRev4Backup;
     public bool Full => Journal.Full;
     public bool Fixture => fixture?.Invoke() ?? false;
     public bool HostLinkBlocked => Journal?.Orders?.HostLinkBlocked == true ||
@@ -49,6 +50,7 @@ internal sealed class SettlementService
         var progress = CurrentHostProgress();
         return OrderEngine.HostExchangeHostCentsPerCoin(progress.Level, progress.LevelMax);
     }
+    public bool SiteStoryCompleted(string siteId) => JournalRules.SiteStoryCompleted(Journal, siteId);
 
     public SettlementService(Func<ContentSnapshot> content = null, Func<bool> fixture = null,
         Func<string> hostSaveKey = null, Func<double> hostMoney = null, Action<double> addHostMoney = null,
@@ -73,6 +75,7 @@ internal sealed class SettlementService
         HasRevisionBackup = opened.HasRevisionBackup;
         HasRev2Backup = opened.HasRev2Backup;
         HasRev3Backup = opened.HasRev3Backup;
+        HasRev4Backup = opened.HasRev4Backup;
         if (opened.ReadOnly)
         {
             ReadOnly = true;
@@ -247,9 +250,11 @@ internal sealed class SettlementService
         bool record = false;
         var profile = FishingModeProfile.For(mode);
         bool sandbox = mode == FishingMode.Custom;
-        int xpEarned = origin == FishOrigin.Manual
-            ? (int)Math.Round(target.XpBase * profile.XpMultiplier, MidpointRounding.AwayFromZero)
-            : target.XpBase;
+        bool siteStoryComplete = !sandbox && SiteStoryCompleted(siteId);
+        bool storyCleared = !sandbox && mode == FishingMode.Story && siteStoryComplete;
+        decimal coinModeMultiplier = EconomyBalanceRules.ManualCoinMultiplier(profile, mode, storyCleared);
+        double xpModeMultiplier = EconomyBalanceRules.ManualXpMultiplier(profile, mode, storyCleared);
+        int xpEarned = 0;
         Change(j =>
         {
             var existing = j.Inventory.FirstOrDefault(c => c.Id == round);
@@ -257,13 +262,17 @@ internal sealed class SettlementService
             var prior = j.Entry(target.SaveId);
             int caughtGrams = grams.HasValue
                 ? Math.Clamp(grams.Value, target.Min, target.Max)
-                : FishDifficulty.RollGrams(target, rng);
+                : FishDifficulty.RollGrams(target, rng, profile.WeightBeta(siteStoryComplete));
             bool shiny = rng.Next(200) == 0;
             bool first = !sandbox && (prior == null || prior.Count == 0);
             record = !sandbox && (first || caughtGrams > prior.MaxGrams);
             var caughtAt = DateTimeOffset.Now;
             var storedOrigin = sandbox ? FishOrigin.Custom : origin;
-            long price = Economy.Price(target, caughtGrams, shiny, storedOrigin, profile.CoinMultiplier);
+            var data = content?.Invoke();
+            bool catchUp = !sandbox && mode != FishingMode.Custom && JournalRules.NeedsCatchUpXp(j, siteId, data);
+            double catchUpMultiplier = catchUp ? EconomyBalanceRules.CatchUpXpMultiplier : 1.0;
+            decimal endgameMultiplier = JournalRules.EndgameCoinMultiplier(j, data);
+            long price = Economy.Price(target, caughtGrams, shiny, storedOrigin, coinModeMultiplier, endgameMultiplier);
             var fish = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, storedOrigin,
                 FishLocation.FishBag, false, price, siteId ?? "");
             fish = fish with { Locked = JournalRules.DefaultLocked(target.Rank, fish, first, record) };
@@ -276,7 +285,6 @@ internal sealed class SettlementService
                 if (origin == FishOrigin.Manual && !string.IsNullOrWhiteSpace(siteId) &&
                     target.Rank < 5 && !forcedPity)
                     StoryEngine.TryClaimKeepsake(j, siteId, rng, caughtAt);
-                var data = content?.Invoke();
                 StoryEngine.Evaluate(j, data, caughtAt);
                 JournalRules.SyncUnlocks(j, Fixture, data);
                 if (mode == FishingMode.Nightmare && j.ActiveRound?.BaitId == ContentSnapshot.BareHook)
@@ -285,7 +293,12 @@ internal sealed class SettlementService
                     if (bareHookBonus > 0) AddTransaction(j, "barehook_reward", round.ToString(), bareHookBonus, 0, target.SaveId);
                 }
             }
-            j.Experience += xpEarned;
+            int desiredXp = origin == FishOrigin.Manual
+                ? (int)Math.Round(target.XpBase * xpModeMultiplier * catchUpMultiplier, MidpointRounding.AwayFromZero)
+                : origin == FishOrigin.Automatic
+                    ? (int)Math.Round(target.XpBase * AutoFishingRules.XpShare * catchUpMultiplier, MidpointRounding.AwayFromZero)
+                    : target.XpBase;
+            xpEarned = JournalRules.GrantExperience(j, desiredXp, data);
             if (j.ActiveRound?.RoundId == round) j.ActiveRound = null;
             AddTransaction(j, sandbox ? "catch_custom" : "catch", round.ToString(), 0, xpEarned, target.SaveId);
             committed = fish;
@@ -297,7 +310,7 @@ internal sealed class SettlementService
         return Journal.Inventory.FirstOrDefault(c => c.Id == round) ?? committed;
     }
 
-    public bool BeginManualRound(Guid roundId, string rodId, string baitId, bool bossEligible)
+    public bool BeginManualRound(Guid roundId, string rodId, string baitId, bool bossEligible, FishingMode mode = FishingMode.Story)
     {
         string roundKey = roundId.ToString();
         if (Journal?.ActiveRound?.RoundId == roundId ||
@@ -308,6 +321,8 @@ internal sealed class SettlementService
             if (j.ActiveRound?.RoundId == roundId) return true;
             string roundKey = roundId.ToString();
             if (j.Transactions.Any(t => t.Kind == "cast" && t.RoundId == roundKey)) return true;
+            if (baitId == ContentSnapshot.BareHook && mode != FishingMode.Nightmare)
+                throw new TradeRejectedException("当前模式不可使用空竿直钩");
             var data = content?.Invoke();
             int rod = EnsureRod(j, data, rodId);
             if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
@@ -402,6 +417,8 @@ internal sealed class SettlementService
                 caught = j.Inventory.FirstOrDefault(c => c.Id == round);
                 return true;
             }
+            if (baitId == ContentSnapshot.BareHook && mode != FishingMode.Nightmare)
+                throw new TradeRejectedException("当前模式不可使用空竿直钩");
             var data = content?.Invoke();
             int rod = EnsureRod(j, data, rodId);
             if (rod < 0 || j.Rods[rod].Durability <= 0) throw new TradeRejectedException("钓竿耐久不足");
@@ -430,7 +447,10 @@ internal sealed class SettlementService
                 bool record = !sandbox && (first || caughtGrams > prior.MaxGrams);
                 var caughtAt = DateTimeOffset.Now;
                 var origin = sandbox ? FishOrigin.Custom : FishOrigin.Automatic;
-                long price = Economy.Price(target, caughtGrams, shiny, origin);
+                bool catchUp = !sandbox && mode != FishingMode.Custom && JournalRules.NeedsCatchUpXp(j, siteId, data);
+                double catchUpMultiplier = catchUp ? EconomyBalanceRules.CatchUpXpMultiplier : 1.0;
+                decimal endgameMultiplier = JournalRules.EndgameCoinMultiplier(j, data);
+                long price = Economy.Price(target, caughtGrams, shiny, origin, 1m, endgameMultiplier);
                 var item = new FishInstance(round, target.SaveId, caughtGrams, caughtAt, shiny, origin,
                     FishLocation.FishBag, false, price, siteId ?? "");
                 item = item with { Locked = JournalRules.DefaultLocked(target.Rank, item, first, record) };
@@ -445,8 +465,11 @@ internal sealed class SettlementService
                     StoryEngine.Evaluate(j, data, caughtAt);
                     JournalRules.SyncUnlocks(j, Fixture, data);
                 }
-                j.Experience += target.XpBase;
-                AddTransaction(j, "auto_catch", roundKey, 0, target.XpBase, target.SaveId);
+                int desiredXp = sandbox
+                    ? target.XpBase
+                    : (int)Math.Round(target.XpBase * AutoFishingRules.XpShare * catchUpMultiplier, MidpointRounding.AwayFromZero);
+                int grantedXp = JournalRules.GrantExperience(j, desiredXp, data);
+                AddTransaction(j, "auto_catch", roundKey, 0, grantedXp, target.SaveId);
                 caught = item;
             }
             else AddTransaction(j, "auto_miss", roundKey, 0, 0, target.SaveId);
@@ -619,16 +642,21 @@ internal sealed class SettlementService
             string orderSite = order.SiteId ?? "";
             state.CompletedBySite.TryGetValue(orderSite, out int siteCompleted);
             state.CompletedBySite[orderSite] = Math.Min(1_000_000_000, siteCompleted + 1);
-            if (order.RewardCoins > 0)
+            decimal endgameMultiplier = JournalRules.EndgameCoinMultiplier(j, data);
+            long grantedCoins = order.RewardCoins > 0
+                ? (long)Math.Floor(order.RewardCoins * endgameMultiplier)
+                : 0;
+            if (grantedCoins > 0)
             {
-                if (j.Coins > long.MaxValue - order.RewardCoins) j.Coins = long.MaxValue;
-                else j.Coins += order.RewardCoins;
+                if (j.Coins > long.MaxValue - grantedCoins) j.Coins = long.MaxValue;
+                else j.Coins += grantedCoins;
             }
-            if (order.RewardXp > 0)
-            {
-                if (j.Experience > long.MaxValue - order.RewardXp) j.Experience = long.MaxValue;
-                else j.Experience += order.RewardXp;
-            }
+            bool catchUp = JournalRules.NeedsCatchUpXp(j, order.SiteId, data);
+            int desiredOrderXp = order.RewardXp > 0
+                ? (int)Math.Round(order.RewardXp * (catchUp ? EconomyBalanceRules.CatchUpXpMultiplier : 1.0),
+                    MidpointRounding.AwayFromZero)
+                : 0;
+            int grantedXp = JournalRules.GrantExperience(j, desiredOrderXp, data);
             if (order.RewardBaitUses > 0 && !string.IsNullOrWhiteSpace(order.RewardBaitId))
             {
                 long uses = EnsureBait(j, data, order.RewardBaitId);
@@ -636,8 +664,8 @@ internal sealed class SettlementService
             }
             var stamps = OrderEngine.GrantStamps(state, order);
             JournalRules.SyncUnlocks(j, Fixture, data);
-            AddTransaction(j, "order_submit", order.Id, order.RewardCoins, order.RewardXp, order.SpeciesId ?? "");
-            result = new OrderSubmitResult(true, "", order.RewardCoins, order.RewardXp, order.RewardBaitId,
+            AddTransaction(j, "order_submit", order.Id, grantedCoins, grantedXp, order.SpeciesId ?? "");
+            result = new OrderSubmitResult(true, "", grantedCoins, grantedXp, order.RewardBaitId,
                 order.RewardBaitUses, stamps);
             return true;
         }, false, code => error = code);

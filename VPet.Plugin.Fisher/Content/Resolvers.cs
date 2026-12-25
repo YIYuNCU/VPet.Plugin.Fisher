@@ -38,9 +38,11 @@ internal record Match(FishDef Fish, double Rate)
 internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Landing = Landing.Any, bool BareHook = false)
 {
     public bool CanStart => Fit is Fit.Available or Fit.Partial;
-    public Match Choose(Random rng, PityState pity = null, bool manual = false)
+    public Match Choose(Random rng, PityState pity = null, bool manual = false,
+        FishingModeProfile? profile = null, bool storyCleared = false)
     {
         if (!CanStart) throw new InvalidOperationException();
+        double RankFactor(int rank) => profile is { } p ? p.RankWeightFactor(rank, storyCleared) : 1.0;
         double Weight(Match m)
         {
             double w = m.Fish.Weight;
@@ -62,20 +64,23 @@ internal record Pool(Fit Fit, Match[] Matches, Waters? Water = null, Landing Lan
             if (pity.Legendary >= 100)
             {
                 var high = Matches.Where(m => m.Fish.Rank >= 4).ToArray();
-                if (high.Length > 0) return PickByTier(high, Weight, rng, false);
+                if (high.Length > 0) return PickByTier(high, Weight, rng, false, RankFactor);
             }
             if (pity.Epic >= 30)
             {
                 var epic = Matches.Where(m => m.Fish.Rank >= 3).ToArray();
-                if (epic.Length > 0) return PickByTier(epic, Weight, rng, false);
+                if (epic.Length > 0) return PickByTier(epic, Weight, rng, false, RankFactor);
             }
         }
-        return PickByTier(pool, Weight, rng, manual && pity != null && pity.Rare >= 10);
+        return PickByTier(pool, Weight, rng, manual && pity != null && pity.Rare >= 10, RankFactor);
     }
-    Match PickByTier(Match[] items, Func<Match,double> weight, Random rng, bool doubleRare)
+    Match PickByTier(Match[] items, Func<Match,double> weight, Random rng, bool doubleRare,
+        Func<int,double> rankFactor = null)
     {
         var groups = items.GroupBy(m => m.Fish.Rank).ToArray();
-        double TierWeight(IGrouping<int,Match> g) => BuiltinRules.TierWeights[g.Key] * (doubleRare && g.Key >= 2 ? 2.0 : 1);
+        double TierWeight(IGrouping<int,Match> g) =>
+            BuiltinRules.TierWeights[g.Key] * (rankFactor?.Invoke(g.Key) ?? 1.0) *
+            (doubleRare && g.Key >= 2 ? 2.0 : 1);
         var tier = Pick(groups, TierWeight, rng);
         return PickWeighted(tier.ToArray(), weight, rng);
     }

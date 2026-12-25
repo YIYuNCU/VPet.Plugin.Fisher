@@ -326,10 +326,17 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Button Grid.Row="0" Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6"
-                        HorizontalAlignment="Left" Margin="0,0,0,8"
-                        Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
-                        BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="{ll:Str 刷新内容包}" Click="Refresh_Click" Padding="12,6" Margin="0,0,8,0"
+                            Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                    <Button Content="{ll:Str 导入数据包}" Click="ImportPack_Click" Padding="12,6" Margin="0,0,8,0"
+                            Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                    <Button Content="{ll:Str 数据包制作工具}" Click="OpenPackTool_Click" Padding="12,6"
+                            Background="{DynamicResource SecondaryLight}" BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="2" pu:ButtonHelper.CornerRadius="4" />
+                </StackPanel>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="Sources" />
                 </ScrollViewer>

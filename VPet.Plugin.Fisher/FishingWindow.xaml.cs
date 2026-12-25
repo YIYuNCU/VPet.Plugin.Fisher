@@ -407,7 +407,7 @@ public partial class FishingWindow : Window
         if (!round.Active) return true;
         var before=round.State;
         int nibbleIdx=round.ActiveNibbleIndex;
-        round.Tick(dt,held);
+        round.Tick(dt,held,DateTime.Now.Hour);
         if (before==Phase.Waiting && round.State==Phase.Bite)
         {
             Play(ref splash,"fish_surface.mp3");
@@ -436,7 +436,9 @@ public partial class FishingWindow : Window
             FailureReason.Unhooked => "鱼儿挣脱脱钩了，注意控线。".Translate(),
             _ => ""
         };
-        if (round.State==Phase.Retrieved) reason=(round.BareHook ? "空钩没有引来任何鱼。" : "此处没有鱼会吃这种鱼饵。").Translate();
+        if (round.State==Phase.Retrieved) reason=(round.BareHook
+            ? (round.RetrievedEarly ? "已提前收竿，空钩未引来任何鱼。" : "空钩没有引来任何鱼。")
+            : "此处没有鱼会吃这种鱼饵。").Translate();
 
         if (round.State == Phase.Caught)
         {
@@ -724,7 +726,8 @@ public partial class FishingWindow : Window
         SiteMeta.Text = Join(now.ToString("HH:mm"),Tr(Weather[w.Weather]),Site.ShowTide ? Tr(w.HighTide ? "涨潮" : "退潮") : "");
         var mode = session.ModeConfig.Profile;
         ModeName.Text = Tr(ModeNames[(int)mode.Mode]);
-        ModeMeta.Text = $"{mode.WaitMin}–{mode.WaitMax}s";
+        bool bareHookSelected = round.Active ? round.BareHook : settings.Bait == ContentSnapshot.BareHook;
+        ModeMeta.Text = bareHookSelected ? Tr("不限") : $"{mode.WaitMin}–{mode.WaitMax}s";
         ModeButton.ToolTip = Join(Tr("钓鱼模式")+" · "+Tr(ModeNames[(int)mode.Mode]+"模式"),
             session.SiteModesUnlocked ? "" : Tr("完成本场景全部剧情后解锁"));
         BagCount.Text = $"{Journal.BagCount}/{Journal.Capacity}";
@@ -734,7 +737,7 @@ public partial class FishingWindow : Window
         var ordersToday = Journal.Orders?.Day == OrderEngine.Today(now) ? Journal.Orders.Orders : null;
         OrderCount.Text = $"{ordersToday?.Count(o => o.Submitted) ?? 0}/{OrderEngine.DailyCount}";
         ShopCount.Text = Journal.Coins.ToString();
-        LevelCount.Text = JournalRules.Level(Journal.Experience).ToString();
+        LevelCount.Text = JournalRules.Level(Journal.Experience, Data).ToString();
         var rod = Rod;
         var bait = Bait;
         bool infiniteBait = bait?.Infinite == true;

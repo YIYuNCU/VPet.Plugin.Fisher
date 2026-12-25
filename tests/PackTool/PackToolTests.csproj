@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../VPet.Plugin.Fisher/PackTool/*.cs" Link="PackTool/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/0.3.2/pack.schema.json" LogicalName="schemas/pack.schema.json" />
+    <EmbeddedResource Include="../../docs/0.3.2/pack.schema.v1_1.json" LogicalName="schemas/pack.schema.v1_1.json" />
+    <EmbeddedResource Include="../../docs/0.3.2/pack.schema.v1_2.json" LogicalName="schemas/pack.schema.v1_2.json" />
+    <None Include="../../VPet.Plugin.Fisher/Art/Fish/00.png" Link="sample.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

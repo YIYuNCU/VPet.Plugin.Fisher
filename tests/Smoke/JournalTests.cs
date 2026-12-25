@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -79,7 +79,7 @@ internal static class JournalTests
                 NoForbiddenFields(doc.RootElement,
                     ["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex",
                      "Coins", "Experience", "UnlockedSites", "Rods", "AutoDeviceDurability", "BaitUses",
-                     "Pity", "ActiveRound", "Transactions", "Story", "Orders"], "v2 root fields");
+                     "Pity", "ActiveRound", "Transactions", "Story", "Orders", "Multiplayer"], "v2 root fields");
             }
             var again = ModStorage.Open(content);
             Require(!again.ReadOnly && again.Report == null && again.Journal.SaveId == opened.Journal.SaveId &&
@@ -586,9 +586,9 @@ internal static class JournalTests
             });
             File.WriteAllBytes(file, rev3Bytes);
             opened = ModStorage.Open(content);
-            Require(!opened.ReadOnly && opened.Journal.Revision == 4 && opened.Journal.Version == 2 &&
+            Require(!opened.ReadOnly && opened.Journal.Revision == 5 && opened.Journal.Version == 2 &&
                 opened.HasRev3Backup && File.ReadAllBytes(Path.Combine(folder, "journal.rev3.backup.json")).SequenceEqual(rev3Bytes),
-                "Rev3 -> Rev4 migration with exact rev3 backup");
+                "Rev3 -> Rev5 migration with exact rev3 backup");
             var rev4Fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
             Require(rev4Fish[rev3Legacy] == new FishInstance(rev3Legacy, "00", 120, rev3Stamp, false, FishOrigin.Legacy,
                     FishLocation.FishBag, true, 0, "lake") &&
@@ -608,14 +608,14 @@ internal static class JournalTests
                 opened.Journal.Orders is { Day: "", Orders.Count: 0, Stamps.Count: 0 },
                 "Rev3 migration preserves progress and initializes empty orders");
             var rev4Again = ModStorage.Open(content);
-            Require(!rev4Again.ReadOnly && rev4Again.Journal.Revision == 4 && rev4Again.HasRev3Backup &&
+            Require(!rev4Again.ReadOnly && rev4Again.Journal.Revision == 5 && rev4Again.HasRev3Backup &&
                 rev4Again.Journal.Inventory.Count == 4, "Rev4 reload does not re-migrate");
             var rev4Damaged = "{\"Version\":2,\"Revision\":4,\"Broken\":true}"u8.ToArray();
             File.WriteAllBytes(file, rev4Damaged);
             opened = ModStorage.Open(content);
             Require(opened.ReadOnly && opened.HasRev3Backup, "Rev4 damage exposes rev3 backup");
             opened = ModStorage.Recover("rev3", content);
-            Require(!opened.ReadOnly && opened.Journal.Revision == 4 &&
+            Require(!opened.ReadOnly && opened.Journal.Revision == 5 &&
                 opened.Journal.Inventory.Select(f => f.Id).ToHashSet().SetEquals([rev3Legacy, rev3Manual, rev3Auto, rev3Custom]) &&
                 opened.Journal.Inventory.Single(f => f.Id == rev3Custom).Origin == FishOrigin.Custom &&
                 opened.Journal.Coins == 777, "Recovery from rev3 backup re-migrates to Rev4");

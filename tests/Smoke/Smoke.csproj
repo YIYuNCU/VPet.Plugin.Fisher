@@ -16,6 +16,13 @@
     <Compile Include="../../VPet.Plugin.Fisher/ModStorage.cs" Link="ModStorage.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/FishingSession.cs" Link="FishingSession.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/SettlementService.cs" Link="SettlementService.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/SettlementService.Multiplayer.cs" Link="SettlementService.Multiplayer.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchItems.cs" Link="Multiplayer/MatchItems.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchItemTexts.cs" Link="Multiplayer/MatchItemTexts.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchRules.cs" Link="Multiplayer/MatchRules.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchProtocol.cs" Link="Multiplayer/MatchProtocol.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchSession.cs" Link="Multiplayer/MatchSession.cs"/>
+    <Compile Include="../../VPet.Plugin.Fisher/Multiplayer/MatchRoom.cs" Link="Multiplayer/MatchRoom.cs"/>
     <Compile Include="../../VPet.Plugin.Fisher/ExtensionApi.cs" Link="ExtensionApi.cs"/>
     <None Include="../../VPet.Plugin.Fisher/Fish.psv" Link="Fish.psv" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>

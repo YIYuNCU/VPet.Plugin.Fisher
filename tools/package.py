@@ -6,8 +6,8 @@ from shutil import copyfileobj
 import subprocess,hashlib
 root=Path(__file__).resolve().parents[1]
 mod=root/'VPet.Plugin.Fisher/1350_桌宠钓鱼日记'
-if 'ver#010011:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
-    raise RuntimeError('Expected Fisher 1.0.1 manifest')
+if 'ver#010100:|' not in (mod/'info.lps').read_text(encoding='utf-8-sig'):
+    raise RuntimeError('Expected Fisher 1.1.0 manifest')
 files=['info.lps','icon.png']+['lang/'+name+'.lps' for name in ('en','zh-Hans','zh-Hant','ja')]
 files+=['plugin/VPet.Plugin.Fisher.dll']
 files+=['plugin/Art/'+name for name in ['Lake.png','Creek.png','CoastPainted.png']]
@@ -20,6 +20,7 @@ files+=['plugin/Art/Story/'+name for name in [
  'ch2/ch2_intro.png','ch2/ch2_complete.png',
  'ch3/ch3_intro.png','ch3/ch3_complete.png',
  'epilogue/epilogue_0.png','epilogue/epilogue_1.png',
+ 'afterword/afterword_0.png','multiplayer/multiplayer_intro.png',
  'keepsake/keepsake_lake.png','keepsake/keepsake_creek.png','keepsake/keepsake_coast.png']]
 files+=['plugin/Art/Endgame/'+name for name in [
  'king_09.png','king_19.png','king_29.png']]

@@ -40,12 +40,16 @@ internal static class StoryCatalog
     public const string PrologueEvent = "vol1.prologue";
     public const string EpilogueEvent = "vol1.epilogue";
     public const string AfterwordEvent = "vol1.afterword";
+    public const string MultiplayerIntroEvent = "vol1.multiplayer.intro";
     public const string PrologueTitle = "旧渡口的失物箱";
     public const string EpilogueTitle = "旧船票的背面";
     public const string AfterwordTitle = "灯塔之外的风";
+    public static string MultiplayerIntroTitle => MatchStoryTexts.Title;
+    public static string[] MultiplayerIntroLines => MatchStoryTexts.Lines;
 
     public const string Ch1Id = "vol1.ch1";
     public const string Ch2Id = "vol1.ch2";
+    public const string Ch2CompleteEvent = "vol1.ch2.complete";
     public const string Ch3Id = "vol1.ch3";
     public const string LakeSiteId = "lake";
     public const string CreekSiteId = "creek";
@@ -220,7 +224,7 @@ internal static class StoryCatalog
         new(TitleMessenger, "title", "渡口传书人", "走完首卷三章并拓印三王图鉴，替历任记录员再传一程。"),
         new(TitleVolumeComplete, "title", "远游执笔人", "集齐首卷全部 30 种原生鱼并完成隐藏尾声「旧船票的背面」，在琥珀灯光下为这一卷留住水声与墨痕。"),
         new("collectible:barehook_ordinary", "collectible", "空钩余韵",
-            "在噩梦难度用空竿直钩钓获普通鱼，获得 600 渔币与 5 份花蜜团。"),
+            "在噩梦难度用空竿直钩钓获任意非鱼王鱼，获得 600 渔币与 5 份花蜜团。"),
         new("collectible:barehook_boss", "collectible", "无饵之证",
             "在噩梦难度用空竿直钩钓获鱼王，获得 3000 渔币与 15 份花蜜团。")
     ];

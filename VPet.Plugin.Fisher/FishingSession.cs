@@ -57,6 +57,7 @@ internal sealed class FishingSession
     public bool HasRevisionBackup => settlement.HasRevisionBackup;
     public bool HasRev2Backup => settlement.HasRev2Backup;
     public bool HasRev3Backup => settlement.HasRev3Backup;
+    public bool HasRev4Backup => settlement.HasRev4Backup;
     public bool RecoveryAvailable => settlement.RecoveryAvailable;
     public OrderState Orders => Journal.Orders;
     public bool HostLinkBlocked => settlement.HostLinkBlocked;
@@ -203,13 +204,15 @@ internal sealed class FishingSession
     public void Cast(Waters water, RodDef rodDef, Pool pool, bool confirmed, Landing landing = Landing.Any, double castPower = double.NaN)
     {
         if (Running || Manual.State != Phase.Ready || settlement.ReadOnly || settlement.Full) return;
+        if (pool.BareHook && Mode != FishingMode.Nightmare) return;
         if (!SiteUnlocked(water.SiteId) || !RodUsable(rodDef.Id) || !RodAllowedAtSite(rodDef.Id, water.SiteId) ||
             BaitUses(water.Bait) <= 0) return;
         owner = status?.Invoke();
         var useLanding = landing == Landing.Any ? Landing.Mid : landing;
-        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower, ModeConfig);
+        Manual.Cast(store.Current, water, rodDef, pool, rng, confirmed, useLanding, settlement.Journal.Pity, true, castPower, ModeConfig,
+            JournalRules.SiteStoryCompleted(settlement.Journal, SiteId));
         if (Manual.State == Phase.Waiting &&
-            !settlement.BeginManualRound(Manual.Id, rodDef.Id, water.Bait, Manual.BossEligible))
+            !settlement.BeginManualRound(Manual.Id, rodDef.Id, water.Bait, Manual.BossEligible, Manual.Mode))
         {
             Manual = new FishingRound();
             owner = null;
@@ -510,7 +513,7 @@ internal sealed class FishingSession
             pendingGrams = FishDifficulty.RollGrams(pending.Fish, rng);
             pendingSiteId = SiteId;
             pendingHighTide = water.HighTide;
-            fullWait = pending.Wait(rng);
+            fullWait = pending.Wait(rng) * AutoFishingRules.WaitMultiplier;
         }
         wait = fullWait;
         Pause = PauseReason.None;

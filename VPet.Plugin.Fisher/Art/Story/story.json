@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-20",
+  "generated": "2026-12-25",
   "frames": [
     {
       "event": "vol1.prologue",
@@ -144,6 +144,28 @@
       ],
       "bytes": 1578489,
       "sha256": "4637ce2e3f3ea6382c24b707954a34c06a1e7840bc55e9f3df94364a6e1ee25d"
+    },
+    {
+      "event": "vol1.afterword",
+      "file": "afterword/afterword_0.png",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1430208,
+      "sha256": "9a266015e83a44f72b5b23fdfaf89d5387eab322b298ca02adf8a88afdb7e55b"
+    },
+    {
+      "event": "vol1.multiplayer.intro",
+      "file": "multiplayer/multiplayer_intro.png",
+      "requestedSize": "1536x1024",
+      "savedSize": [
+        1248,
+        832
+      ],
+      "bytes": 1994848,
+      "sha256": "a4d5db27c0aec2c4727e3bfa5ffe6fb7c8e984d702a7cfc116b3396fffa128f2"
     }
   ]
 }

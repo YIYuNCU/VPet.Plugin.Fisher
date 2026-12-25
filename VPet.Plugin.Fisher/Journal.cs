@@ -41,11 +41,11 @@ internal sealed record MigrationReport(int Input, int Kept, int DuplicateEntries
 
 internal sealed record JournalOpen(Journal Journal, bool ReadOnly, string Reason, MigrationReport Report,
     bool HasRollingBackup, bool HasV1Backup, bool HasRevisionBackup = false, bool HasRev2Backup = false,
-    bool HasRev3Backup = false)
+    bool HasRev3Backup = false, bool HasRev4Backup = false)
 {
     public static JournalOpen Failed(string reason, bool rolling, bool v1, bool rev = false, bool rev2 = false,
-        bool rev3 = false) =>
-        new(new Journal(), true, reason, null, rolling, v1, rev, rev2, rev3);
+        bool rev3 = false, bool rev4 = false) =>
+        new(new Journal(), true, reason, null, rolling, v1, rev, rev2, rev3, rev4);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -73,13 +73,38 @@ internal sealed class SiteProgress
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record StoryNotice(string Id, string Kind, DateTimeOffset At);
 
+// 1.1.0 multiplayer persistence. Only the local player's item inventory, stats and history are stored;
+// other players' Steam IDs and names are never written to the journal.
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class MultiplayerStats
+{
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public long TotalScore { get; set; }
+    public long BestScore { get; set; }
+    public int BestCatchGrams { get; set; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record MatchHistoryEntry(string MatchId, DateTimeOffset At, string SiteId, int DurationMinutes,
+    int OpponentCount, int Rank, long Score, long Fee, long Prize);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class MultiplayerState
+{
+    public Dictionary<string, int> Items { get; set; } = new(StringComparer.Ordinal);
+    public MultiplayerStats Stats { get; set; } = new();
+    public List<MatchHistoryEntry> History { get; set; } = [];
+    public List<string> SettledMatchIds { get; set; } = [];
+}
+
 // v2 is the minimal persistence base: header, live inventory, codex history and uninstalled species IDs.
 // Do not add later-version currency, shop, equipment or order placeholders here.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class Journal
 {
     public const int CurrentVersion = 2;
-    public const int CurrentRevision = 4;
+    public const int CurrentRevision = 5;
 
     public int Version { get; init; } = CurrentVersion;
     public int Revision { get; init; } = CurrentRevision;
@@ -99,6 +124,7 @@ internal sealed class Journal
     public List<TransactionRecord> Transactions { get; init; } = [];
     public StoryState Story { get; set; } = new();
     public OrderState Orders { get; set; } = new();
+    public MultiplayerState Multiplayer { get; set; } = new();
 
     [JsonIgnore] public int Capacity => JournalRules.Capacity(this);
     [JsonIgnore] public int BagCount => Inventory?.Count(f => f != null && f.Location == FishLocation.FishBag && f.Origin != FishOrigin.Legacy) ?? 0;
@@ -138,21 +164,72 @@ internal static class JournalRules
         fish.Shiny || rank >= 3 || first || record;
 
     public static long Need(int level) => 50 + 15L * level + 2L * level * level;
-    public static int Level(long totalExperience)
+    public static int HighestMapLevel(ContentSnapshot data = null)
     {
-        int level = 1;
+        if (data?.SiteDefs == null || data.SiteDefs.Length == 0) return 10;
+        int highest = 1;
+        foreach (var site in data.SiteDefs)
+            if (site != null && site.UnlockLevel > highest) highest = site.UnlockLevel;
+        return highest;
+    }
+    public static int MaxLevel(ContentSnapshot data = null) =>
+        HighestMapLevel(data) + EconomyBalanceRules.MaxLevelOffset;
+    public static long TotalExperienceForLevel(int level)
+    {
+        long total = 0;
+        for (int lv = 1; lv < level; lv++) total += Need(lv);
+        return total;
+    }
+    public static long MaxExperience(ContentSnapshot data = null) =>
+        TotalExperienceForLevel(MaxLevel(data));
+    public static int Level(long totalExperience, ContentSnapshot data = null)
+    {
+        int level = 1, max = MaxLevel(data);
         long left = Math.Max(0, totalExperience);
-        while (left >= Need(level)) { left -= Need(level); level++; }
+        while (level < max && left >= Need(level)) { left -= Need(level); level++; }
         return level;
     }
-    public static long IntoLevel(long totalExperience)
+    public static long IntoLevel(long totalExperience, ContentSnapshot data = null)
     {
-        int level = 1; long left = Math.Max(0, totalExperience);
-        while (left >= Need(level)) { left -= Need(level); level++; }
+        int level = 1, max = MaxLevel(data);
+        long left = Math.Min(Math.Max(0, totalExperience), MaxExperience(data));
+        while (level < max && left >= Need(level)) { left -= Need(level); level++; }
         return left;
+    }
+    public static int GrantExperience(Journal journal, int requested, ContentSnapshot data = null)
+    {
+        if (journal == null || requested <= 0) return 0;
+        long cap = MaxExperience(data);
+        long before = Math.Clamp(journal.Experience, 0, cap);
+        long next = Math.Min(cap, before + requested);
+        journal.Experience = next;
+        return (int)Math.Max(0, next - before);
     }
     public static int SiteLevelRequirement(string siteId, ContentSnapshot data = null) =>
         data?.SiteAt(siteId)?.UnlockLevel ?? (siteId switch { "lake" => 1, "creek" => 5, "coast" => 10, _ => 99 });
+    public static bool SiteStoryCompleted(Journal journal, string siteId)
+    {
+        if (journal == null || string.IsNullOrWhiteSpace(siteId)) return false;
+        var chapter = StoryCatalog.ChapterForSite(siteId);
+        return chapter != null && StoryEngine.ChapterCompleted(journal, chapter.Id);
+    }
+    public static bool NeedsCatchUpXp(Journal journal, string siteId, ContentSnapshot data = null)
+    {
+        if (!SiteStoryCompleted(journal, siteId)) return false;
+        string next = siteId switch { "lake" => "creek", "creek" => "coast", _ => null };
+        if (next == null) return false;
+        int required = data?.SiteAt(next)?.UnlockLevel ?? SiteLevelRequirement(next, data);
+        return Level(journal.Experience, data) < required;
+    }
+    public static decimal EndgameCoinMultiplier(Journal journal, ContentSnapshot data = null)
+    {
+        int level = Level(journal?.Experience ?? 0, data);
+        int highest = HighestMapLevel(data);
+        if (level <= highest) return 1m;
+        int max = MaxLevel(data);
+        double decay = EconomyBalanceRules.EndgameCoinDecayPerLevel * (Math.Min(level, max) - highest);
+        return (decimal)Math.Max(0.0, 1.0 - decay);
+    }
     public static bool ValidSiteId(string id)
     {
         if (id is "lake" or "creek" or "coast") return true;
@@ -162,7 +239,7 @@ internal static class JournalRules
     public static bool SyncUnlocks(Journal journal, bool chapterFixture, ContentSnapshot data = null)
     {
         bool changed = false;
-        int level = Level(journal.Experience);
+        int level = Level(journal.Experience, data);
         bool ChapterDone(string id) =>
             chapterFixture || (journal.Story?.CompletedChapters?.Contains(id) ?? false);
         if (data != null && data.SiteDefs.Length > 0)
@@ -186,7 +263,7 @@ internal static class JournalRules
         var def = data?.SiteAt(siteId);
         if (def != null)
         {
-            bool levelOk = Level(journal.Experience) >= def.UnlockLevel;
+            bool levelOk = Level(journal.Experience, data) >= def.UnlockLevel;
             if (string.IsNullOrEmpty(def.RequiresChapter))
                 return levelOk || journal.UnlockedSites.Contains(def.Id);
             bool chapterOk = chapterFixture ||
@@ -194,13 +271,13 @@ internal static class JournalRules
             return levelOk && chapterOk;
         }
         if (data != null) return false; // Active snapshot does not contain this site (missing pack or removed map).
-        if (siteId == "lake") return Level(journal.Experience) >= 1 || journal.UnlockedSites.Contains(siteId);
+        if (siteId == "lake") return Level(journal.Experience, data) >= 1 || journal.UnlockedSites.Contains(siteId);
         if (siteId is "creek" or "coast")
         {
             string chapter = siteId == "creek" ? StoryCatalog.Ch1Id : StoryCatalog.Ch2Id;
             bool chapterDone = chapterFixture ||
                 (journal.Story?.CompletedChapters?.Contains(chapter) ?? false);
-            return chapterDone && Level(journal.Experience) >= SiteLevelRequirement(siteId);
+            return chapterDone && Level(journal.Experience, data) >= SiteLevelRequirement(siteId, data);
         }
         return journal.UnlockedSites.Contains(siteId);
     }
@@ -214,14 +291,16 @@ internal static class Economy
         double q = Math.Clamp((grams - def.Min) / (double)(def.Max - def.Min), 0, 1);
         return q < .15 ? .7m : q < .70 ? 1m : q < .93 ? 1.4m : q < .99 ? 2m : 3m;
     }
-    public static long Price(FishDef def, int grams, bool shiny, FishOrigin origin, decimal modeMultiplier = 1m)
+    public static long Price(FishDef def, int grams, bool shiny, FishOrigin origin,
+        decimal modeMultiplier = 1m, decimal endgameMultiplier = 1m)
     {
         if (origin == FishOrigin.Legacy || def == null) return 0;
         decimal basePrice = def.PriceBase;
-        decimal source = origin == FishOrigin.Automatic ? .65m : 1m;
+        decimal source = origin == FishOrigin.Automatic ? AutoFishingRules.SaleShare : 1m;
         decimal shinyMult = shiny ? 5m : 1m;
-        decimal modeMult = origin == FishOrigin.Manual ? Math.Max(1m, modeMultiplier) : 1m;
-        return (long)Math.Floor(basePrice * SizeMultiplier(def, grams) * shinyMult * source * modeMult);
+        decimal modeMult = origin is FishOrigin.Manual or FishOrigin.Custom ? Math.Max(0m, modeMultiplier) : 1m;
+        decimal endgameMult = origin is FishOrigin.Manual or FishOrigin.Automatic ? Math.Max(0m, endgameMultiplier) : 1m;
+        return (long)Math.Floor(basePrice * SizeMultiplier(def, grams) * shinyMult * source * modeMult * endgameMult);
     }
 }
 

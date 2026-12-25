@@ -1,0 +1,1385 @@
+{
+  "story": {
+    "title": {
+      "zh-Hans": "水尺来笺",
+      "zh-Hant": "水尺來箋",
+      "en": "Note from the Water Gauge",
+      "ja": "水尺からの便り"
+    },
+    "unlock_hint": {
+      "zh-Hans": "完成第二章「逆流寻枫」结语后开启",
+      "zh-Hant": "完成第二章「逆流尋楓」結語後開啟",
+      "en": "Unlocks after completing the epilogue of Chapter 2, Seeking Maples Upstream",
+      "ja": "第二章「逆流の紅葉探し」の結びを終えると解放"
+    },
+    "lines": [
+      {
+        "zh-Hans": "第二章「逆流寻枫」的结语刚刚落笔不久，一封夹着干枫叶、钤有水尺印记的信笺便悄悄送到了手边，字里行间仍带着溪谷的微凉水气。",
+        "zh-Hant": "第二章「逆流尋楓」的結語剛剛落筆不久，一封夾著乾楓葉、鈐有水尺印記的信箋便悄悄送到了手邊，字裡行間仍帶著溪谷的微涼水氣。",
+        "en": "Shortly after the epilogue of Chapter 2, Seeking Maples Upstream, was penned, a letter bearing a pressed maple leaf and a water gauge seal arrived at your desk, still faint with the cool mist of the valley stream.",
+        "ja": "第二章「逆流の紅葉探し」の結びを書き終えてほどなく、乾いた楓の葉を挟み水尺の印を押した便りが手元に届きました。行間にはなお、渓谷のひんやりとした水気が宿っています。"
+      },
+      {
+        "zh-Hans": "小岚：「记录员近来可好？《钓鱼日记》里新辟了一处『溪畔同钓』，我顺手替大家搭好了水尺擂台。得空时来访客表坐坐，咱们与好友同岸切磋几竿吧。」",
+        "zh-Hant": "小嵐：「記錄員近來可好？《釣魚日記》裡新闢了一處『溪畔同釣』，我順手替大家搭好了水尺擂台。得空時來訪客表坐坐，咱們與好友同岸切磋幾竿吧。」",
+        "en": "Xiao Lan: \"How have you been, chronicler? A new corner called Streamside Match has opened in your Fishing Journal, and I have readied a water gauge arena for us. Drop by the Visitor List when you can and cast a few lines beside friends.\"",
+        "ja": "小嵐：「記録員さん、お元気ですか。『釣り日記』に新しく『渓畔つり会』を設けて、皆さん向けに水尺の勝負の場を整えました。お時間のある時に来訪者リストへ立ち寄って、ご友人と並んで竿を振ってみませんか。」"
+      },
+      {
+        "zh-Hans": "小岚：「擂台限二至四人同场，计时分胜负。场内统一鱼况与赛事竿饵，不拼旧日家当，只看抛竿手艺与赛事道具的出手时机；每枚道具都要算好次数与冷却。」",
+        "zh-Hant": "小嵐：「擂台限二至四人同場，計時分勝負。場內統一魚況與賽事竿餌，不拚舊日家當，只看拋竿手藝與賽事道具的出手時機；每枚道具都要算好次數與冷卻。」",
+        "en": "Xiao Lan: \"Matches seat two to four anglers on the clock with shared fish conditions and tournament tackle. Past gear plays no part here—only casting skill and the timing of match items, each bound by use limits and cooldowns.\"",
+        "ja": "小嵐：「対戦は二〜四人の時間制です。魚況と大会用の竿・餌は全員共通なので、普段の装備ではなく、投竿の腕と対戦道具の間合いが勝負を分けます。使用回数と冷却時間を見極めて使ってくださいね。」"
+      },
+      {
+        "zh-Hans": "小岚：「入场费50渔币，奖池按人数由冠军独得90%/85%/80%，余额回收。赛获不入鱼篓、图鉴、剧情与订单，不发经验，经济道具只折积分。」",
+        "zh-Hant": "小嵐：「入場費50漁幣，獎池按人數由冠軍獨得90%/85%/80%，餘額回收。賽獲不入魚簍、圖鑑、劇情與訂單，不發經驗，經濟道具只折積分。」",
+        "en": "Xiao Lan: \"Entry is 50 Fish Coins, and the winner takes 90%, 85%, or 80% of the pool for 2, 3, or 4 players while the rest is reclaimed. Match catches never enter your creel, almanac, story, or orders, grant no XP, and economy items convert solely into score.\"",
+        "ja": "小嵐：「参加費は漁貨50、賞金プールは人数に応じ90%/85%/80%を優勝者が総取り、残りは回収されます。釣果はびく・図鑑・物語・注文に入らず経験値もなし、経済系の道具は得点に換算するだけです。」"
+      },
+      {
+        "zh-Hans": "小岚：「先到《钓鱼日记》菜单『溪畔同钓』逛商店、理背包：每局带5用3，共享冷却15秒，INF-4限1次；再由主界面互动菜单开访客表『钓鱼对局』。」",
+        "zh-Hant": "小嵐：「先到《釣魚日記》菜單『溪畔同釣』逛商店、理背包：每局帶5用3，共享冷卻15秒，INF-4限1次；再由主界面互動菜單開訪客表『釣魚對局』。」",
+        "en": "Xiao Lan: \"Start in the Fishing Journal menu under Streamside Match to visit the Shop and pack your Backpack: carry up to 5 items, use up to 3, 15s shared cooldown, INF-4 once per match. Then open the Visitor List from the main screen and choose Fishing Match.\"",
+        "ja": "小嵐：「まずは『釣り日記』メニューの『渓畔つり会』で商店やバッグを整えてください。携行5個・使用3個まで、共通冷却15秒、INF-4は1試合1回です。準備ができたらメイン画面の操作メニューから来訪者リストの『釣り対戦』へどうぞ。」"
+      },
+      {
+        "zh-Hans": "小岚：「房主选好钓场与3/5/7/10分钟时长，全员就绪即可开赛。水岸切磋贵在投契，请与可信好友对局。愿各位静听溪声，尽兴而归。」",
+        "zh-Hant": "小嵐：「房主選好釣場與3/5/7/10分鐘時長，全員就緒即可開賽。水岸切磋貴在投契，請與可信好友對局。願各位靜聽溪聲，盡興而歸。」",
+        "en": "Xiao Lan: \"The host picks a spot and a 3, 5, 7, or 10-minute timer; once everyone is ready, the match begins. Friendly waters are best shared with those you trust—may you listen to the stream and return in high spirits.\"",
+        "ja": "小嵐：「ホストが釣り場と3/5/7/10分の時間を選び、全員の準備が整えば開始です。岸辺の勝負は気心知れた間柄こそ楽しいもの、信頼できるご友人とどうぞ。せせらぎに耳を傾けながら、存分に楽しんでくださいね。」"
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": "DEF-1",
+      "name": {
+        "zh-Hans": "清流净手巾",
+        "zh-Hant": "清流淨手巾",
+        "en": "Clearstream Cloth",
+        "ja": "清流の手ぬぐい"
+      },
+      "description": {
+        "zh-Hans": "瞬发清除全部干扰；INF-4预警期间可抵消待生效干扰。不清加速与经济代价。",
+        "zh-Hant": "瞬發清除全部干擾；INF-4預警期間可抵消待生效干擾。不清加速與經濟代價。",
+        "en": "Instantly purges all opponent interference; cancels a pending hit during an INF-4 warning. Does not clear Accelerate or Economy drawbacks.",
+        "ja": "受けた妨害を即座に全解除。INF-4の予告中に使えば発動待ちの妨害を打ち消す。加速・経済の代償は消せない。"
+      }
+    },
+    {
+      "id": "DEF-2a",
+      "name": {
+        "zh-Hans": "轻苇护漂",
+        "zh-Hant": "輕葦護漂",
+        "en": "Reedguard Float",
+        "ja": "葦護りの浮き"
+      },
+      "description": {
+        "zh-Hans": "10秒内抵挡下一次干扰，到期未触发失效；不挡加速与经济代价，同族刷新不叠加。",
+        "zh-Hant": "10秒內抵擋下一次干擾，到期未觸發失效；不擋加速與經濟代價，同族刷新不疊加。",
+        "en": "Blocks the next interference within 10s, expiring if unused. Does not block Accelerate or Economy drawbacks; refreshes instead of stacking.",
+        "ja": "10秒間、次の妨害を1回防ぐ（未発動なら失効）。加速・経済の代償は防げず、同系統は上書き更新。"
+      }
+    },
+    {
+      "id": "DEF-2b",
+      "name": {
+        "zh-Hans": "青竹护漂",
+        "zh-Hant": "青竹護漂",
+        "en": "Bambooguard Float",
+        "ja": "青竹護りの浮き"
+      },
+      "description": {
+        "zh-Hans": "30秒内抵挡下一次干扰，到期未触发失效；不挡加速与经济代价，同族刷新不叠加。",
+        "zh-Hant": "30秒內抵擋下一次干擾，到期未觸發失效；不擋加速與經濟代價，同族刷新不疊加。",
+        "en": "Blocks the next interference within 30s, expiring if unused. Does not block Accelerate or Economy drawbacks; refreshes instead of stacking.",
+        "ja": "30秒間、次の妨害を1回防ぐ（未発動なら失効）。加速・経済の代償は防げず、同系統は上書き更新。"
+      }
+    },
+    {
+      "id": "DEF-2c",
+      "name": {
+        "zh-Hans": "磐石护漂",
+        "zh-Hant": "磐石護漂",
+        "en": "Stoneguard Float",
+        "ja": "磐石護りの浮き"
+      },
+      "description": {
+        "zh-Hans": "60秒内抵挡下一次干扰，到期未触发失效；不挡加速与经济代价，同族刷新不叠加。",
+        "zh-Hant": "60秒內抵擋下一次干擾，到期未觸發失效；不擋加速與經濟代價，同族刷新不疊加。",
+        "en": "Blocks the next interference within 60s, expiring if unused. Does not block Accelerate or Economy drawbacks; refreshes instead of stacking.",
+        "ja": "60秒間、次の妨害を1回防ぐ（未発動なら失効）。加速・経済の代償は防げず、同系統は上書き更新。"
+      }
+    },
+    {
+      "id": "DEF-3a",
+      "name": {
+        "zh-Hans": "稳线松香",
+        "zh-Hant": "穩線松香",
+        "en": "Steadyline Rosin",
+        "ja": "糸整えの松脂"
+      },
+      "description": {
+        "zh-Hans": "10秒内断线容忍0.5→0.8秒，脱钩累积−35%、张力变化−15%，无代价；同族刷新。",
+        "zh-Hant": "10秒內斷線容忍0.5→0.8秒，脫鉤累積−35%、張力變化−15%，無代價；同族刷新。",
+        "en": "For 10s: snap grace 0.5→0.8s, slip buildup −35%, tension swing −15%. No drawback; refreshes within family.",
+        "ja": "10秒間、糸切れ猶予0.5→0.8秒、バラシ蓄積−35%、張力変化−15%。代償なし、同系統は更新。"
+      }
+    },
+    {
+      "id": "DEF-3b",
+      "name": {
+        "zh-Hans": "沉坠铅豆",
+        "zh-Hant": "沉墜鉛豆",
+        "en": "Heavyweight Sinker",
+        "ja": "重し鉛玉"
+      },
+      "description": {
+        "zh-Hans": "10秒内断线容忍0.5→0.8秒，脱钩−35%、张力−15%，代价候鱼速度−15%；同族刷新。",
+        "zh-Hant": "10秒內斷線容忍0.5→0.8秒，脫鉤−35%、張力−15%，代價候魚速度−15%；同族刷新。",
+        "en": "For 10s: snap grace 0.5→0.8s, slip −35%, tension −15%, at −15% wait speed. Refreshes within family.",
+        "ja": "10秒間、糸切れ猶予0.5→0.8秒、バラシ−35%、張力−15%。代償として待ち速度−15%、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-1a",
+      "name": {
+        "zh-Hans": "碎涟石子",
+        "zh-Hant": "碎漣石子",
+        "en": "Ripple Pebble",
+        "ja": "さざ波の小石"
+      },
+      "description": {
+        "zh-Hans": "12秒内令对手候鱼速度−10%（仅候鱼生效）；可被防御挡或清，同族刷新不叠加。",
+        "zh-Hant": "12秒內令對手候魚速度−10%（僅候魚生效）；可被防禦擋或清，同族刷新不疊加。",
+        "en": "Slows target's wait speed by −10% for 12s (waiting phase only). Can be blocked or purged; refreshes within family.",
+        "ja": "12秒間、相手の待ち速度−10%（待ち時間のみ）。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-1b",
+      "name": {
+        "zh-Hans": "搅波浮木",
+        "zh-Hant": "攪波浮木",
+        "en": "Wake Driftwood",
+        "ja": "波立ての流木"
+      },
+      "description": {
+        "zh-Hans": "12秒内令对手候鱼速度−15%（仅候鱼生效）；可被防御挡或清，同族刷新不叠加。",
+        "zh-Hant": "12秒內令對手候魚速度−15%（僅候魚生效）；可被防禦擋或清，同族刷新不疊加。",
+        "en": "Slows target's wait speed by −15% for 12s (waiting phase only). Can be blocked or purged; refreshes within family.",
+        "ja": "12秒間、相手の待ち速度−15%（待ち時間のみ）。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-1c",
+      "name": {
+        "zh-Hans": "急流竹筏",
+        "zh-Hant": "急流竹筏",
+        "en": "Rapids Raft",
+        "ja": "急流の竹筏"
+      },
+      "description": {
+        "zh-Hans": "12秒内令对手候鱼速度−20%（封顶，仅候鱼生效）；可被防御挡或清，同族刷新。",
+        "zh-Hant": "12秒內令對手候魚速度−20%（封頂，僅候魚生效）；可被防禦擋或清，同族刷新。",
+        "en": "Slows target's wait speed by −20% (cap) for 12s (waiting phase only). Can be blocked or purged; refreshes within family.",
+        "ja": "12秒間、相手の待ち速度−20%（上限・待ち時間のみ）。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-2a",
+      "name": {
+        "zh-Hans": "绊线浮萍",
+        "zh-Hant": "絆線浮萍",
+        "en": "Snagweed Duckweed",
+        "ja": "絡み浮草"
+      },
+      "description": {
+        "zh-Hans": "10秒内令对手张力变化+10%、脱钩累积+10%；可被防御挡或清，同族刷新不叠加。",
+        "zh-Hant": "10秒內令對手張力變化+10%、脫鉤累積+10%；可被防禦擋或清，同族刷新不疊加。",
+        "en": "For 10s: target's tension swing +10% and slip buildup +10%. Can be blocked or purged; refreshes within family.",
+        "ja": "10秒間、相手の張力変化+10%・バラシ蓄積+10%。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-2b",
+      "name": {
+        "zh-Hans": "绕涡水草",
+        "zh-Hant": "繞渦水草",
+        "en": "Eddy Pondweed",
+        "ja": "渦巻き藻"
+      },
+      "description": {
+        "zh-Hans": "10秒内令对手张力变化+15%、脱钩累积+15%；可被防御挡或清，同族刷新不叠加。",
+        "zh-Hant": "10秒內令對手張力變化+15%、脫鉤累積+15%；可被防禦擋或清，同族刷新不疊加。",
+        "en": "For 10s: target's tension swing +15% and slip buildup +15%. Can be blocked or purged; refreshes within family.",
+        "ja": "10秒間、相手の張力変化+15%・バラシ蓄積+15%。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-2c",
+      "name": {
+        "zh-Hans": "激流漩泥",
+        "zh-Hant": "激流漩泥",
+        "en": "Torrent Silt",
+        "ja": "激流の渦泥"
+      },
+      "description": {
+        "zh-Hans": "10秒内令对手张力变化+20%、脱钩累积+20%；可被防御挡或清，同族刷新不叠加。",
+        "zh-Hant": "10秒內令對手張力變化+20%、脫鉤累積+20%；可被防禦擋或清，同族刷新不疊加。",
+        "en": "For 10s: target's tension swing +20% and slip buildup +20%. Can be blocked or purged; refreshes within family.",
+        "ja": "10秒間、相手の張力変化+20%・バラシ蓄積+20%。防御で防止・解除可、同系統は更新。"
+      }
+    },
+    {
+      "id": "INT-3",
+      "name": {
+        "zh-Hans": "溪雾纸灯",
+        "zh-Hant": "溪霧紙燈",
+        "en": "Creekmist Lantern",
+        "ja": "渓霧の紙灯籠"
+      },
+      "description": {
+        "zh-Hans": "8秒内隐藏对手行为与脱钩预警及咬钩环，浮漂仍可见；可被防御挡或清。",
+        "zh-Hant": "8秒內隱藏對手行為與脫鉤預警及咬鉤環，浮漂仍可見；可被防禦擋或清。",
+        "en": "For 8s, hides target's fish warnings, tension/slip alerts, and bite countdown ring (bobber remains visible). Can be blocked or purged.",
+        "ja": "8秒間、相手の魚の挙動・バラシ警告とアタリ輪を隠す（浮きの動きは表示）。防御で防止・解除可。"
+      }
+    },
+    {
+      "id": "ACC-1",
+      "name": {
+        "zh-Hans": "顺流羽漂",
+        "zh-Hant": "順流羽漂",
+        "en": "Tailcurrent Feather",
+        "ja": "追い潮の羽浮き"
+      },
+      "description": {
+        "zh-Hans": "12秒内候鱼速度+35%；代价：反应窗口−20%、受干扰时长+25%；加速类互斥。",
+        "zh-Hant": "12秒內候魚速度+35%；代價：反應視窗−20%、受干擾時長+25%；加速類互斥。",
+        "en": "For 12s: wait speed +35%, but bite window −20% and interference duration +25%. Only one Accelerate active at a time.",
+        "ja": "12秒間、待ち速度+35%。代償として反応時間−20%・妨害時間+25%。加速同士は同時発動不可。"
+      }
+    },
+    {
+      "id": "ACC-2",
+      "name": {
+        "zh-Hans": "急旋摇柄",
+        "zh-Hant": "急旋搖柄",
+        "en": "Swiftturn Crank",
+        "ja": "早巻きハンドル"
+      },
+      "description": {
+        "zh-Hans": "10秒内收线鱼体力消耗+30%；代价：张力变化+20%、脱钩累积+15%；加速类互斥。",
+        "zh-Hant": "10秒內收線魚體力消耗+30%；代價：張力變化+20%、脫鉤累積+15%；加速類互斥。",
+        "en": "For 10s: drains fish stamina +30% faster while reeling, but tension swing +20% and slip buildup +15%. Accelerate items replace each other.",
+        "ja": "10秒間、巻取り時の魚体力消費+30%。代償として張力変化+20%・バラシ蓄積+15%。加速同士は排他。"
+      }
+    },
+    {
+      "id": "ACC-3",
+      "name": {
+        "zh-Hans": "枫焰强弦",
+        "zh-Hant": "楓焰強弦",
+        "en": "Mapleflame Line",
+        "ja": "紅葉焔の剛糸"
+      },
+      "description": {
+        "zh-Hans": "8秒内体力消耗+50%、积分+10%；张力+35%、脱钩+30%、窗口−10%；加速互斥。",
+        "zh-Hant": "8秒內體力消耗+50%、積分+10%；張力+35%、脫鉤+30%、視窗−10%；加速互斥。",
+        "en": "For 8s: fish stamina drain +50% and score +10%, but tension +35%, slip +30%, bite window −10%. Accelerate items replace each other.",
+        "ja": "8秒間、魚の体力消費+50%・得点+10%。代償として張力+35%・バラシ+30%・反応時間−10%。加速は排他。"
+      }
+    },
+    {
+      "id": "INF-1",
+      "name": {
+        "zh-Hans": "望水竹筒",
+        "zh-Hant": "望水竹筒",
+        "en": "Creekview Tube",
+        "ja": "水見の竹筒"
+      },
+      "description": {
+        "zh-Hans": "查看对手已用与生效中的信息/经济/加速及剩余次数；不显示携带与未用项，不公开提示。",
+        "zh-Hant": "查看對手已用與生效中的資訊/經濟/加速及剩餘次數；不顯示攜帶與未用項，不公開提示。",
+        "en": "Reveals target's used/active INF, ECO, and ACC items plus remaining uses. Hides loadout and unused items; silent.",
+        "ja": "相手が使用済み・発動中の情報/経済/加速道具と残り回数を表示。編成と未使用品は非表示、通知なし。"
+      }
+    },
+    {
+      "id": "INF-2",
+      "name": {
+        "zh-Hans": "水尺速写",
+        "zh-Hant": "水尺速寫",
+        "en": "Gauge Sketch",
+        "ja": "水尺の写し絵"
+      },
+      "description": {
+        "zh-Hans": "准备阶段开启，开局显示对手携带构成快照；占1携带位与1次使用，不公开提示。",
+        "zh-Hant": "準備階段開啟，開局顯示對手攜帶構成快照；佔1攜帶位與1次使用，不公開提示。",
+        "en": "Enable while preparing to snapshot all opponents' 5-item loadouts at match start. Uses 1 slot and 1 charge; silent.",
+        "ja": "準備中に有効化すると開始時に全相手の持ち込み編成を確認可。装備枠1と使用1回を消費、通知なし。"
+      }
+    },
+    {
+      "id": "INF-3",
+      "name": {
+        "zh-Hans": "擂台明镜",
+        "zh-Hant": "擂台明鏡",
+        "en": "Arena Mirror",
+        "ja": "舞台の明鏡"
+      },
+      "description": {
+        "zh-Hans": "准备阶段开启，全程显示对手携带及已用剩余；占1携带位与1次使用，开启时全房广播。",
+        "zh-Hant": "準備階段開啟，全程顯示對手攜帶及已用剩餘；佔1攜帶位與1次使用，開啟時全房廣播。",
+        "en": "Enable while preparing to track opponents' loadouts, used, and remaining items all match. Uses 1 slot and 1 charge; broadcasts to room.",
+        "ja": "準備中に有効化すると試合中ずっと相手の編成と使用・残数を表示。装備枠1と使用1回を消費、全員に通知。"
+      }
+    },
+    {
+      "id": "INF-4a",
+      "name": {
+        "zh-Hans": "听风铜铃",
+        "zh-Hant": "聽風銅鈴",
+        "en": "Windlisten Bell",
+        "ja": "風聴きの銅鈴"
+      },
+      "description": {
+        "zh-Hans": "10秒内延迟下一次干扰3秒并红圈预警，可用任意防御抵消；每局限1次，触发即止。",
+        "zh-Hant": "10秒內延遲下一次干擾3秒並紅圈預警，可用任意防禦抵消；每局限1次，觸發即止。",
+        "en": "For 10s, delays the next interference by 3s with a red warning so any DEF can cancel it. Once per match; ends after triggering.",
+        "ja": "10秒間、次の妨害を3秒遅らせて赤枠予告し、任意の防御で相殺可。1試合1回限定、発動で即終了。"
+      }
+    },
+    {
+      "id": "INF-4b",
+      "name": {
+        "zh-Hans": "候潮风铃",
+        "zh-Hant": "候潮風鈴",
+        "en": "Tidewatch Chime",
+        "ja": "潮待ちの風鈴"
+      },
+      "description": {
+        "zh-Hans": "30秒内延迟下一次干扰3秒并红圈预警，可用任意防御抵消；每局限1次，触发即止。",
+        "zh-Hant": "30秒內延遲下一次干擾3秒並紅圈預警，可用任意防禦抵消；每局限1次，觸發即止。",
+        "en": "For 30s, delays the next interference by 3s with a red warning so any DEF can cancel it. Once per match; ends after triggering.",
+        "ja": "30秒間、次の妨害を3秒遅らせて赤枠予告し、任意の防御で相殺可。1試合1回限定、発動で即終了。"
+      }
+    },
+    {
+      "id": "INF-4c",
+      "name": {
+        "zh-Hans": "守溪警钟",
+        "zh-Hant": "守溪警鐘",
+        "en": "Creekward Alarm",
+        "ja": "渓守りの警鐘"
+      },
+      "description": {
+        "zh-Hans": "60秒内延迟下一次干扰3秒并红圈预警，可用任意防御抵消；每局限1次，触发即止。",
+        "zh-Hant": "60秒內延遲下一次干擾3秒並紅圈預警，可用任意防禦抵消；每局限1次，觸發即止。",
+        "en": "For 60s, delays the next interference by 3s with a red warning so any DEF can cancel it. Once per match; ends after triggering.",
+        "ja": "60秒間、次の妨害を3秒遅らせて赤枠予告し、任意の防御で相殺可。1試合1回限定、発動で即終了。"
+      }
+    },
+    {
+      "id": "ECO-1",
+      "name": {
+        "zh-Hans": "鎏金鱼秤",
+        "zh-Hant": "鎏金魚秤",
+        "en": "Gilded Scale",
+        "ja": "金塗りの魚秤"
+      },
+      "description": {
+        "zh-Hans": "本竿或下一竿收线积分+20%；代价：鱼体力+15%、脱钩+15%；失败仍耗，经济互斥。",
+        "zh-Hant": "本竿或下一竿收線積分+20%；代價：魚體力+15%、脫鉤+15%；失敗仍耗，經濟互斥。",
+        "en": "Next/current cast scores +20%, but fish stamina +15% and slip +15%. Consumed even if lost; Economy items replace each other.",
+        "ja": "今か次の一投の得点+20%。代償として魚体力+15%・バラシ+15%。失敗しても消費、経済は排他。"
+      }
+    },
+    {
+      "id": "ECO-2",
+      "name": {
+        "zh-Hans": "溪谷赏签",
+        "zh-Hant": "溪谷賞籤",
+        "en": "Gorge Tally",
+        "ja": "渓谷の賞札"
+      },
+      "description": {
+        "zh-Hans": "25秒内收线积分+30%；代价：候鱼−15%、体力+15%、脱钩+15%；经济类互斥。",
+        "zh-Hant": "25秒內收線積分+30%；代價：候魚−15%、體力+15%、脫鉤+15%；經濟類互斥。",
+        "en": "For 25s: catch score +30%, but wait speed −15%, fish stamina +15%, and slip +15%. Economy items replace each other.",
+        "ja": "25秒間、釣果の得点+30%。代償として待ち速度−15%・魚体力+15%・バラシ+15%。経済は排他。"
+      }
+    },
+    {
+      "id": "ECO-3",
+      "name": {
+        "zh-Hans": "擂台锦帖",
+        "zh-Hant": "擂台錦帖",
+        "en": "Arena Writ",
+        "ja": "舞台の錦帖"
+      },
+      "description": {
+        "zh-Hans": "15秒内收线积分+50%；代价：张力+25%、脱钩+25%、反应窗口−15%；经济互斥。",
+        "zh-Hant": "15秒內收線積分+50%；代價：張力+25%、脫鉤+25%、反應視窗−15%；經濟互斥。",
+        "en": "For 15s: catch score +50%, but tension +25%, slip +25%, and bite window −15%. Economy items replace each other.",
+        "ja": "15秒間、釣果の得点+50%。代償として張力+25%・バラシ+25%・反応時間−15%。経済は排他。"
+      }
+    }
+  ],
+  "ui": {
+    "钓鱼对局": {
+      "zh-Hant": "釣魚對局",
+      "en": "Fishing Match",
+      "ja": "釣り対局"
+    },
+    "多人联机钓鱼": {
+      "zh-Hant": "多人連線釣魚",
+      "en": "Multiplayer Fishing",
+      "ja": "マルチ釣り対戦"
+    },
+    "等待厅": {
+      "zh-Hant": "等待廳",
+      "en": "Lobby",
+      "ja": "ロビー"
+    },
+    "房主设置": {
+      "zh-Hant": "房主設定",
+      "en": "Host Settings",
+      "ja": "ホスト設定"
+    },
+    "钓场": {
+      "zh-Hant": "釣場",
+      "en": "Location",
+      "ja": "釣り場"
+    },
+    "时长": {
+      "zh-Hant": "時長",
+      "en": "Duration",
+      "ja": "制限時間"
+    },
+    "分钟": {
+      "zh-Hant": "分鐘",
+      "en": "min",
+      "ja": "分"
+    },
+    "开始对局": {
+      "zh-Hant": "開始對局",
+      "en": "Start Match",
+      "ja": "対局開始"
+    },
+    "准备": {
+      "zh-Hant": "準備",
+      "en": "Ready",
+      "ja": "準備"
+    },
+    "取消准备": {
+      "zh-Hant": "取消準備",
+      "en": "Cancel Ready",
+      "ja": "準備解除"
+    },
+    "等待房主开始": {
+      "zh-Hant": "等待房主開始",
+      "en": "Waiting for host to start",
+      "ja": "ホストの開始を待機中"
+    },
+    "人数不足，至少需要 2 人": {
+      "zh-Hant": "人數不足，至少需要 2 人",
+      "en": "Not enough players (at least 2 required)",
+      "ja": "人数不足です（最低2人必要）"
+    },
+    "等待所有玩家准备": {
+      "zh-Hant": "等待所有玩家準備",
+      "en": "Waiting for all players to ready up",
+      "ja": "全員の準備完了を待機中"
+    },
+    "对局进行中": {
+      "zh-Hant": "對局進行中",
+      "en": "Match in progress",
+      "ja": "対局進行中"
+    },
+    "房间人数已满": {
+      "zh-Hant": "房間人數已滿",
+      "en": "Room is full",
+      "ja": "部屋が満員です"
+    },
+    "鱼币不足": {
+      "zh-Hant": "漁幣不足",
+      "en": "Not enough coins",
+      "ja": "漁コインが足りません"
+    },
+    "存档只读，无法参与对局": {
+      "zh-Hant": "存檔唯讀，無法參與對局",
+      "en": "Save data is read-only; cannot join match",
+      "ja": "セーブが読み取り専用のため参加できません"
+    },
+    "请与可信好友进行对局": {
+      "zh-Hant": "請與可信好友進行對局",
+      "en": "Please only play with trusted friends",
+      "ja": "信頼できるフレンドと遊んでください"
+    },
+    "入场费": {
+      "zh-Hant": "入場費",
+      "en": "Entry Fee",
+      "ja": "参加費"
+    },
+    "奖池": {
+      "zh-Hant": "獎池",
+      "en": "Prize Pool",
+      "ja": "賞金プール"
+    },
+    "冠军可得": {
+      "zh-Hant": "冠軍可得",
+      "en": "Winner Takes",
+      "ja": "優勝賞金"
+    },
+    "道具商店": {
+      "zh-Hant": "道具商店",
+      "en": "Item Shop",
+      "ja": "道具ショップ"
+    },
+    "携带栏": {
+      "zh-Hant": "攜帶欄",
+      "en": "Loadout",
+      "ja": "持ち込み枠"
+    },
+    "携带 {0}/5": {
+      "zh-Hant": "攜帶 {0}/5",
+      "en": "Loadout {0}/5",
+      "ja": "持ち込み {0}/5"
+    },
+    "每局最多使用 3 枚道具": {
+      "zh-Hant": "每局最多使用 3 枚道具",
+      "en": "Max 3 item uses per match",
+      "ja": "1試合につき最大3個まで使用可"
+    },
+    "共享冷却 15 秒": {
+      "zh-Hant": "共享冷卻 15 秒",
+      "en": "15s shared cooldown",
+      "ja": "共通クールダウン15秒"
+    },
+    "INF-4 每局限 1 次": {
+      "zh-Hant": "INF-4 每局限 1 次",
+      "en": "INF-4: once per match",
+      "ja": "INF-4は1試合1回限定"
+    },
+    "购买": {
+      "zh-Hant": "購買",
+      "en": "Buy",
+      "ja": "購入"
+    },
+    "清空": {
+      "zh-Hant": "清空",
+      "en": "Clear",
+      "ja": "クリア"
+    },
+    "局外信息": {
+      "zh-Hant": "局外資訊",
+      "en": "Pre-Match Intel",
+      "ja": "事前情報"
+    },
+    "准备阶段开启，占 1 个携带位与 1 次使用": {
+      "zh-Hant": "準備階段開啟，佔 1 個攜帶位與 1 次使用",
+      "en": "Enable during prep; uses 1 loadout slot and 1 charge",
+      "ja": "準備中に有効化（持ち込み枠1・使用1回を消費）"
+    },
+    "已准备，等待其他玩家": {
+      "zh-Hant": "已準備，等待其他玩家",
+      "en": "Ready; waiting for others",
+      "ja": "準備完了、他のプレイヤーを待機中"
+    },
+    "房主": {
+      "zh-Hant": "房主",
+      "en": "Host",
+      "ja": "ホスト"
+    },
+    "已准备": {
+      "zh-Hant": "已準備",
+      "en": "Ready",
+      "ja": "準備完了"
+    },
+    "未准备": {
+      "zh-Hant": "未準備",
+      "en": "Not Ready",
+      "ja": "未準備"
+    },
+    "离线": {
+      "zh-Hant": "離線",
+      "en": "Offline",
+      "ja": "オフライン"
+    },
+    "候鱼": {
+      "zh-Hant": "候魚",
+      "en": "Waiting",
+      "ja": "待ち"
+    },
+    "咬钩": {
+      "zh-Hant": "咬鉤",
+      "en": "Bite",
+      "ja": "アタリ"
+    },
+    "收线": {
+      "zh-Hant": "收線",
+      "en": "Reeling",
+      "ja": "巻取り中"
+    },
+    "逃脱": {
+      "zh-Hant": "逃脫",
+      "en": "Escaped",
+      "ja": "逃げた"
+    },
+    "已放弃": {
+      "zh-Hant": "已放棄",
+      "en": "Forfeited",
+      "ja": "棄権済み"
+    },
+    "总分": {
+      "zh-Hant": "總分",
+      "en": "Score",
+      "ja": "合計点"
+    },
+    "渔获": {
+      "zh-Hant": "漁獲",
+      "en": "Catches",
+      "ja": "釣果"
+    },
+    "剩余时间": {
+      "zh-Hant": "剩餘時間",
+      "en": "Time Left",
+      "ja": "残り時間"
+    },
+    "排名": {
+      "zh-Hant": "排名",
+      "en": "Rank",
+      "ja": "順位"
+    },
+    "玩家": {
+      "zh-Hant": "玩家",
+      "en": "Player",
+      "ja": "プレイヤー"
+    },
+    "状态": {
+      "zh-Hant": "狀態",
+      "en": "Status",
+      "ja": "状態"
+    },
+    "最近渔获": {
+      "zh-Hant": "最近漁獲",
+      "en": "Latest Catch",
+      "ja": "直近の釣果"
+    },
+    "道具": {
+      "zh-Hant": "道具",
+      "en": "Items",
+      "ja": "道具"
+    },
+    "使用道具": {
+      "zh-Hant": "使用道具",
+      "en": "Use Item",
+      "ja": "道具を使う"
+    },
+    "选择目标": {
+      "zh-Hant": "選擇目標",
+      "en": "Select Target",
+      "ja": "対象を選択"
+    },
+    "取消": {
+      "zh-Hant": "取消",
+      "en": "Cancel",
+      "ja": "キャンセル"
+    },
+    "冷却中": {
+      "zh-Hant": "冷卻中",
+      "en": "Cooldown",
+      "ja": "クールダウン中"
+    },
+    "次数不足": {
+      "zh-Hant": "次數不足",
+      "en": "No uses left",
+      "ja": "回数不足"
+    },
+    "道具不足": {
+      "zh-Hant": "道具不足",
+      "en": "Out of item",
+      "ja": "道具不足"
+    },
+    "目标已离线": {
+      "zh-Hant": "目標已離線",
+      "en": "Target is offline",
+      "ja": "対象がオフラインです"
+    },
+    "使用次数 {0}/3": {
+      "zh-Hant": "使用次數 {0}/3",
+      "en": "Uses {0}/3",
+      "ja": "使用回数 {0}/3"
+    },
+    "对局开始": {
+      "zh-Hant": "對局開始",
+      "en": "Match Started",
+      "ja": "対局開始"
+    },
+    "对局结束": {
+      "zh-Hant": "對局結束",
+      "en": "Match Ended",
+      "ja": "対局終了"
+    },
+    "冠军": {
+      "zh-Hant": "冠軍",
+      "en": "Champion",
+      "ja": "優勝"
+    },
+    "最高单尾": {
+      "zh-Hant": "最高單尾",
+      "en": "Best Catch",
+      "ja": "最大釣果"
+    },
+    "入场费 {0}": {
+      "zh-Hant": "入場費 {0}",
+      "en": "Entry Fee: {0}",
+      "ja": "参加費 {0}"
+    },
+    "冠军实得 {0}": {
+      "zh-Hant": "冠軍實得 {0}",
+      "en": "Winner Payout: {0}",
+      "ja": "優勝受取 {0}"
+    },
+    "回收 {0}": {
+      "zh-Hant": "回收 {0}",
+      "en": "Recycled: {0}",
+      "ja": "回収 {0}"
+    },
+    "再来一局（回等待厅）": {
+      "zh-Hant": "再來一局（回等待廳）",
+      "en": "Play Again (Lobby)",
+      "ja": "もう一戦（ロビーへ）"
+    },
+    "离开": {
+      "zh-Hant": "離開",
+      "en": "Leave",
+      "ja": "退出"
+    },
+    "弃权，入场费不退": {
+      "zh-Hant": "棄權，入場費不退",
+      "en": "Forfeit (entry fee non-refundable)",
+      "ja": "棄権（参加費は返金されません）"
+    },
+    "结束对局（作废并退还仍在场玩家入场费）": {
+      "zh-Hant": "結束對局（作廢並退還仍在場玩家入場費）",
+      "en": "End Match (void & refund remaining players)",
+      "ja": "対局を終了（無効化し残留者の参加費を返金）"
+    },
+    "对局已作废，入场费已退还": {
+      "zh-Hant": "對局已作廢，入場費已退還",
+      "en": "Match voided; entry fee refunded",
+      "ja": "対局は無効となり、参加費が返金されました"
+    },
+    "已弃权，入场费不退": {
+      "zh-Hant": "已棄權，入場費不退",
+      "en": "Forfeited; entry fee not refunded",
+      "ja": "棄権しました（参加費の返金なし）"
+    },
+    "房主已离开，对局作废": {
+      "zh-Hant": "房主已離開，對局作廢",
+      "en": "Host left; match voided",
+      "ja": "ホストが退出したため対局は無効です"
+    },
+    "{c0} 使用了 {c1}": {
+      "zh-Hant": "{c0} 使用了 {c1}",
+      "en": "{c0} used {c1}",
+      "ja": "{c0} が {c1} を使用しました"
+    },
+    "{c0} 上鱼了：{c1}，{c2} 克，+{c3} 分": {
+      "zh-Hant": "{c0} 上魚了：{c1}，{c2} 克，+{c3} 分",
+      "en": "{c0} landed {c1} ({c2} g), +{c3} pts",
+      "ja": "{c0} が {c1}（{c2}g）を釣り上げ、+{c3} 点"
+    },
+    "{c0} 脱钩了": {
+      "zh-Hant": "{c0} 脫鉤了",
+      "en": "{c0} lost the fish",
+      "ja": "{c0} はバラしてしまった"
+    },
+    "{c0} 断线了": {
+      "zh-Hant": "{c0} 斷線了",
+      "en": "{c0} snapped the line",
+      "ja": "{c0} は糸が切れてしまった"
+    },
+    "{c0} 离开了房间": {
+      "zh-Hant": "{c0} 離開了房間",
+      "en": "{c0} left the room",
+      "ja": "{c0} が部屋から退出しました"
+    },
+    "{c0} 加入了房间": {
+      "zh-Hant": "{c0} 加入了房間",
+      "en": "{c0} joined the room",
+      "ja": "{c0} が部屋に参加しました"
+    },
+    "{c0} 开启了全图信息": {
+      "zh-Hant": "{c0} 開啟了全圖資訊",
+      "en": "{c0} enabled full intel",
+      "ja": "{c0} が全情報開示を有効化しました"
+    },
+    "{c0} 正在预警：3 秒后受到干扰": {
+      "zh-Hant": "{c0} 正在預警：3 秒後受到干擾",
+      "en": "{c0} triggered an alert: interference hits in 3s",
+      "ja": "{c0} が警告中：3秒後に妨害が発動"
+    },
+    "{c0} 抵消了待生效的干扰": {
+      "zh-Hant": "{c0} 抵消了待生效的干擾",
+      "en": "{c0} canceled the incoming interference",
+      "ja": "{c0} が発動待ちの妨害を相殺しました"
+    },
+    "干扰已生效": {
+      "zh-Hant": "干擾已生效",
+      "en": "Interference took effect",
+      "ja": "妨害が発動しました"
+    },
+    "已使用 {c0}，目标：{c1}": {
+      "zh-Hant": "已使用 {c0}，目標：{c1}",
+      "en": "Used {c0} on {c1}",
+      "ja": "{c1} に {c0} を使用しました"
+    },
+    "已揭示对手道具信息": {
+      "zh-Hant": "已揭示對手道具資訊",
+      "en": "Opponent item info revealed",
+      "ja": "相手の道具情報を開示しました"
+    },
+    "房间配置已更新": {
+      "zh-Hant": "房間配置已更新",
+      "en": "Room settings updated",
+      "ja": "部屋設定が更新されました"
+    },
+    "本局已锁定携带道具": {
+      "zh-Hant": "本局已鎖定攜帶道具",
+      "en": "Loadout locked for this match",
+      "ja": "この対局の持ち込み道具を確定しました"
+    },
+    "钓鱼对决": {
+      "zh-Hant": "釣魚對決",
+      "en": "Fishing Duel",
+      "ja": "釣り対決"
+    },
+    "道具无效": {
+      "zh-Hant": "道具無效",
+      "en": "Invalid item",
+      "ja": "無効な道具です"
+    },
+    "该道具本局不可用": {
+      "zh-Hant": "該道具本局不可用",
+      "en": "Item unavailable in this match",
+      "ja": "この道具はこの対局で使用できません"
+    },
+    "已达每局使用上限": {
+      "zh-Hant": "已達每局使用上限",
+      "en": "Per-match item limit reached",
+      "ja": "1試合の使用上限に達しました"
+    },
+    "共享冷却中": {
+      "zh-Hant": "共享冷卻中",
+      "en": "On shared cooldown",
+      "ja": "共通クールダウン中です"
+    },
+    "冷却中，还差 {c0} 秒": {
+      "zh-Hant": "冷卻中，還差 {c0} 秒",
+      "en": "Cooldown: {c0}s left",
+      "ja": "クールダウン中（あと {c0} 秒）"
+    },
+    "目标无效": {
+      "zh-Hant": "目標無效",
+      "en": "Invalid target",
+      "ja": "無効な対象です"
+    },
+    "该道具不能用于自己": {
+      "zh-Hant": "該道具不能用於自己",
+      "en": "Cannot use this item on yourself",
+      "ja": "この道具は自分には使えません"
+    },
+    "状态不符": {
+      "zh-Hant": "狀態不符",
+      "en": "Invalid state",
+      "ja": "状態が一致しません"
+    },
+    "携带栏已满": {
+      "zh-Hant": "攜帶欄已滿",
+      "en": "Loadout is full",
+      "ja": "持ち込み枠がいっぱいです"
+    },
+    "该道具持有不足": {
+      "zh-Hant": "該道具持有不足",
+      "en": "Not enough copies owned",
+      "ja": "この道具の所持数が不足しています"
+    },
+    "准备阶段已结束": {
+      "zh-Hant": "準備階段已結束",
+      "en": "Preparation phase has ended",
+      "ja": "準備フェーズは終了しました"
+    },
+    "对局数据异常": {
+      "zh-Hant": "對局資料異常",
+      "en": "Invalid match data",
+      "ja": "対局データに異常があります"
+    },
+    "协议版本不一致": {
+      "zh-Hant": "協定版本不一致",
+      "en": "Protocol version mismatch",
+      "ja": "プロトコルバージョンが一致しません"
+    },
+    "未解锁多人对战": {
+      "zh-Hant": "未解鎖多人對戰",
+      "en": "Multiplayer not unlocked",
+      "ja": "マルチ対戦が未解放です"
+    },
+    "存档未就绪": {
+      "zh-Hant": "存檔未就緒",
+      "en": "Save data not ready",
+      "ja": "セーブデータの準備ができていません"
+    },
+    "最多携带 5 枚道具": {
+      "zh-Hant": "最多攜帶 5 枚道具",
+      "en": "You can bring up to 5 items",
+      "ja": "持ち込める道具は最大5個です"
+    },
+    "该道具本局已不可用": {
+      "zh-Hant": "該道具本局已不可用",
+      "en": "Item can no longer be used this match",
+      "ja": "この道具はこの対局でこれ以上使えません"
+    },
+    "联机战绩": {
+      "zh-Hant": "連線戰績",
+      "en": "Match Record",
+      "ja": "対戦戦績"
+    },
+    "总场次": {
+      "zh-Hant": "總場次",
+      "en": "Matches",
+      "ja": "総試合数"
+    },
+    "胜场": {
+      "zh-Hant": "勝場",
+      "en": "Wins",
+      "ja": "勝利数"
+    },
+    "累计积分": {
+      "zh-Hant": "累計積分",
+      "en": "Total Score",
+      "ja": "累計得点"
+    },
+    "最高单场积分": {
+      "zh-Hant": "最高單場積分",
+      "en": "Best Match Score",
+      "ja": "最高試合得点"
+    },
+    "最重单尾": {
+      "zh-Hant": "最重單尾",
+      "en": "Heaviest Catch",
+      "ja": "最重量記録"
+    },
+    "最近对局": {
+      "zh-Hant": "最近對局",
+      "en": "Recent Matches",
+      "ja": "最近の対局"
+    },
+    "第 {c0} 名": {
+      "zh-Hant": "第 {c0} 名",
+      "en": "#{c0}",
+      "ja": "{c0} 位"
+    },
+    "暂无记录": {
+      "zh-Hant": "暫無記錄",
+      "en": "No records yet",
+      "ja": "記録なし"
+    },
+    "道具生效中": {
+      "zh-Hant": "道具生效中",
+      "en": "Item Active",
+      "ja": "道具発動中"
+    },
+    "已阻止下一次干扰": {
+      "zh-Hant": "已阻止下一次干擾",
+      "en": "Next interference blocked",
+      "ja": "次の妨害を防御中"
+    },
+    "待生效干扰": {
+      "zh-Hant": "待生效干擾",
+      "en": "Incoming Interference",
+      "ja": "発動待ちの妨害"
+    },
+    "剧情预告": {
+      "zh-Hant": "劇情預告",
+      "en": "Story Preview",
+      "ja": "ストーリー予告"
+    },
+    "开启多人联机": {
+      "zh-Hant": "開啟多人連線",
+      "en": "Unlock Multiplayer",
+      "ja": "マルチ対戦を解放"
+    },
+    "道具说明": {
+      "zh-Hant": "道具說明",
+      "en": "Item Info",
+      "ja": "道具説明"
+    },
+    "已满": {
+      "zh-Hant": "已滿",
+      "en": "Full",
+      "ja": "満員"
+    },
+    "选择一个对手": {
+      "zh-Hant": "選擇一個對手",
+      "en": "Choose an opponent",
+      "ja": "相手を選択"
+    },
+    "等待对手上钩": {
+      "zh-Hant": "等待對手上鉤",
+      "en": "Waiting for opponent bite",
+      "ja": "相手のヒット待ち"
+    },
+    "倒计时 {c0}": {
+      "zh-Hant": "倒數計時 {c0}",
+      "en": "Countdown: {c0}",
+      "ja": "カウントダウン {c0}"
+    },
+    "积分": {
+      "zh-Hant": "積分",
+      "en": "Points",
+      "ja": "得点"
+    },
+    "最高分": {
+      "zh-Hant": "最高分",
+      "en": "Best Score",
+      "ja": "最高点"
+    },
+    "单尾最高分": {
+      "zh-Hant": "單尾最高分",
+      "en": "Top Single Catch",
+      "ja": "単体最高点"
+    },
+    "重": {
+      "zh-Hant": "重",
+      "en": "Weight",
+      "ja": "重さ"
+    },
+    "克": {
+      "zh-Hant": "克",
+      "en": "g",
+      "ja": "g"
+    },
+    "未准备不能开始": {
+      "zh-Hant": "未準備不能開始",
+      "en": "Cannot start while unready",
+      "ja": "未準備のまま開始できません"
+    },
+    "已取消准备": {
+      "zh-Hant": "已取消準備",
+      "en": "Ready canceled",
+      "ja": "準備を解除しました"
+    },
+    "准备成功": {
+      "zh-Hant": "準備成功",
+      "en": "Ready confirmed",
+      "ja": "準備完了しました"
+    },
+    "已购买 {c0}": {
+      "zh-Hant": "已購買 {c0}",
+      "en": "Purchased {c0}",
+      "ja": "{c0} を購入しました"
+    },
+    "购买失败": {
+      "zh-Hant": "購買失敗",
+      "en": "Purchase failed",
+      "ja": "購入に失敗しました"
+    },
+    "道具已放入携带栏": {
+      "zh-Hant": "道具已放入攜帶欄",
+      "en": "Item added to loadout",
+      "ja": "道具を持ち込み枠に追加しました"
+    },
+    "已从携带栏移除": {
+      "zh-Hant": "已從攜帶欄移除",
+      "en": "Item removed from loadout",
+      "ja": "道具を持ち込み枠から外しました"
+    },
+    "携带道具不足，无法开赛": {
+      "zh-Hant": "攜帶道具不足，無法開賽",
+      "en": "Not enough loadout items to start",
+      "ja": "持ち込み道具が不足しているため開始できません"
+    },
+    "对局即将开始，请确认": {
+      "zh-Hant": "對局即將開始，請確認",
+      "en": "Match about to start—please confirm",
+      "ja": "対局が始まります。確認してください"
+    },
+    "确认入场并开赛": {
+      "zh-Hant": "確認入場並開賽",
+      "en": "Confirm Entry & Start",
+      "ja": "参加確定して開始"
+    },
+    "入场费与道具已扣除": {
+      "zh-Hant": "入場費與道具已扣除",
+      "en": "Entry fee and items deducted",
+      "ja": "参加費と道具が消費されました"
+    },
+    "有人未确认入场，已取消开局并退款": {
+      "zh-Hant": "有人未確認入場，已取消開局並退款",
+      "en": "A player did not confirm; match canceled and refunded",
+      "ja": "未確認のプレイヤーがいたため中止・返金されました"
+    },
+    "房主取消了开局": {
+      "zh-Hant": "房主取消了開局",
+      "en": "Host canceled the start",
+      "ja": "ホストが開始をキャンセルしました"
+    },
+    "已超时未确认，开局取消": {
+      "zh-Hant": "已超時未確認，開局取消",
+      "en": "Confirmation timed out; start canceled",
+      "ja": "確認がタイムアウトし、開始は中止されました"
+    },
+    "从 1.0.13 备份恢复": {
+      "zh-Hant": "從 1.0.13 備份還原",
+      "en": "Restore from 1.0.13 Backup",
+      "ja": "1.0.13 のバックアップから復元"
+    },
+    "联机对局进行中，单人钓鱼暂不可用": {
+      "zh-Hant": "連線對局進行中，單人釣魚暫不可用",
+      "en": "Multiplayer match in progress; solo fishing is unavailable",
+      "ja": "マルチ対局進行中のため、ソロ釣りは利用できません"
+    },
+    "旁观": {
+      "zh-Hant": "旁觀",
+      "en": "Spectating",
+      "ja": "観戦"
+    },
+    "我": {
+      "zh-Hant": "我",
+      "en": "Me",
+      "ja": "自分"
+    },
+    "本地模式": {
+      "zh-Hant": "本地模式",
+      "en": "Local Mode",
+      "ja": "ローカルモード"
+    },
+    "在线模式": {
+      "zh-Hant": "在線模式",
+      "en": "Online Mode",
+      "ja": "オンラインモード"
+    },
+    "背包": {
+      "zh-Hant": "背包",
+      "en": "Backpack",
+      "ja": "バッグ"
+    },
+    "前往溪畔同钓主页": {
+      "zh-Hant": "前往溪畔同釣主頁",
+      "en": "Open Streamside Match",
+      "ja": "渓畔つり会を開く"
+    },
+    "商店与背包已移至「溪畔同钓」主页，此处仅需确认设置、准备并开赛。": {
+      "zh-Hant": "商店與背包已移至「溪畔同釣」主頁，此處僅需確認設置、準備並開賽。",
+      "en": "Shop and Backpack have moved to the Streamside Match home. Here you only need to confirm settings, ready up, and start.",
+      "ja": "商店とバッグは「渓畔つり会」ホームへ移動しました。ここでは設定確認・準備・開始のみ行えます。"
+    },
+    "2–4 人同岸限时垂钓，统一鱼况与竿饵，以积分与道具时机见高下。": {
+      "zh-Hant": "2–4 人同岸限時垂釣，統一魚況與竿餌，以積分與道具時機見高下。",
+      "en": "2–4 players in a timed streamside match with shared conditions, scored by catches and item timing.",
+      "ja": "2〜4人で挑む時間制限つきの岸辺対戦。魚況と竿餌は共通、釣果と道具の間合いで競います。"
+    },
+    "先在商店置办道具、去背包整理携带栏，再前往主界面访客表开启对局。": {
+      "zh-Hant": "先在商店置辦道具、去背包整理攜帶欄，再前往主界面訪客表開啟對局。",
+      "en": "Stock up in the Shop and arrange your loadout in Backpack, then open the Visitor List from the main screen to start a match.",
+      "ja": "商店で道具を揃え、バッグで持ち込みを整えてから、メイン画面の来訪者リストで対戦を始めましょう。"
+    },
+    "以渔币选购 25 件水尺赛事道具；赛前带齐，方能从容应对风云变幻的鱼情。": {
+      "zh-Hant": "以漁幣選購 25 件水尺賽事道具；賽前帶齊，方能從容應對風雲變幻的魚情。",
+      "en": "Spend Fish Coins on 25 match items so you can read the currents and adapt during play.",
+      "ja": "漁貨を使って 25 種の対戦道具を購入できます。事前に揃えて、移ろう魚況に備えましょう。"
+    },
+    "整理本局携带栏：每场最多携带 5 枚、最多使用 3 枚，共享冷却 15 秒；局外信息道具亦在此查看与调配。": {
+      "zh-Hant": "整理本局攜帶欄：每場最多攜帶 5 枚、最多使用 3 枚，共享冷卻 15 秒；局外資訊道具亦在此查看與調配。",
+      "en": "Arrange your loadout: carry up to 5 items and use up to 3 per match with a 15s shared cooldown. Out-of-match intel items are managed here too.",
+      "ja": "持ち込み枠を整理できます。1試合につき携行は最大5個、使用は最大3個、共通クールタイム15秒。試合外の情報道具もここで管理します。"
+    },
+    "如何前往访客表开赛": {
+      "zh-Hant": "如何前往訪客表開賽",
+      "en": "Starting a Match in the Visitor List",
+      "ja": "来訪者リストでの対戦開始手順"
+    },
+    "在 VPet 主界面的互动菜单中打开访客表，创建或加入好友房间。": {
+      "zh-Hant": "在 VPet 主界面的互動菜單中打開訪客表，創建或加入好友房間。",
+      "en": "Open the Visitor List from the VPet interaction menu, then create or join a friend's room.",
+      "ja": "VPet メイン画面の操作メニューから来訪者リストを開き、部屋を作成するか友達の部屋に参加します。"
+    },
+    "切换至访客表的「钓鱼对局」页签，确认房主选择的钓场与 3/5/7/10 分钟时长。": {
+      "zh-Hant": "切換至訪客表的「釣魚對局」頁籤，確認房主選擇的釣場與 3/5/7/10 分鐘時長。",
+      "en": "Switch to the Fishing Match tab and confirm the host's chosen fishing spot and 3/5/7/10-minute duration.",
+      "ja": "来訪者リストの「釣り対戦」タブへ切り替え、ホストが選んだ釣り場と 3/5/7/10 分の制限時間を確認します。"
+    },
+    "先在背包整理好携带道具，确认全员就绪后，由房主点击开始对局。": {
+      "zh-Hant": "先在背包整理好攜帶道具，確認全員就緒後，由房主點擊開始對局。",
+      "en": "Prepare your loadout in Backpack, have everyone ready up, and let the host start the match.",
+      "ja": "あらかじめバッグで持ち込み道具を整え、全員の準備が整ったらホストが対戦を開始します。"
+    },
+    "水岸切磋贵在投契，请仅与可信好友对局。比赛渔获不计入鱼篓、图鉴、剧情与订单，也不发放经验，不影响单人存档。": {
+      "zh-Hant": "水岸切磋貴在投契，請僅與可信好友對局。比賽漁獲不計入魚簍、圖鑑、劇情與訂單，也不發放經驗，不影響單人存檔。",
+      "en": "Please play only with trusted friends. Match catches do not enter your creel, almanac, story, or orders, grant no XP, and never alter your solo save.",
+      "ja": "信頼できるご友人とのみ対戦してください。対戦の釣果はびく・図鑑・物語・注文には入らず、経験値も付与されず、ソロ進行には影響しません。"
+    },
+    "携带 ×{0}": {
+      "zh-Hant": "攜帶 ×{0}",
+      "en": "Carried ×{0}",
+      "ja": "携行 ×{0}"
+    },
+    "已持有 {0}": {
+      "zh-Hant": "已持有 {0}",
+      "en": "Owned {0}",
+      "ja": "所持 {0}"
+    }
+  },
+  "online_name": {
+    "zh-Hans": "溪畔同钓",
+    "zh-Hant": "溪畔同釣",
+    "en": "Streamside Match",
+    "ja": "渓畔つり会"
+  },
+  "retired": [
+    "【旁白】信封夹层里还附着一张手写便签：「水岸切磋贵在投契。对局只在好友之间连线，请与可信好友进行对局。」",
+    "【旁白】第二章「逆流寻枫」落笔后不久，一只夹着干枫叶的牛皮信封顺着水驿送到了你的手边——封口盖着小岚那枚旧水尺印章。",
+    "【行动引导】若你想试试身手，就在访客表的「钓鱼对局」里挑好钓场与道具，邀上三两好友，听着溪声开赛吧。",
+    "二至四人临溪同钓，限时计分与道具对局",
+    "以渔币选购25件水尺赛事道具，赛中巧择时机，为垂钓添一分变数。",
+    "先在《钓鱼日记》「清溪同钓」主页逛商店、理背包，最多带5枚用3枚，共享冷却15秒，INF-4限1次；再从VPet主界面互动菜单进访客表「钓鱼对局」。",
+    "前往访客表开启对局",
+    "可先逛商店置办道具、在背包整理携带栏，再前往 VPet 主界面访客表开启对局。",
+    "商店、背包、规则与战绩已移至「清溪同钓」主页，此处仅用于设置钓场时长、确认准备并开赛。",
+    "在 VPet 主界面的互动菜单打开访客表，创建房间或加入好友的房间。",
+    "在此整理携带栏与局外信息道具。每局最多携带5枚、使用3枚，共享冷却15秒，INF-4限用1次。",
+    "完成第二章「逆流寻枫」后开启",
+    "小岚：「入场费50渔币，2/3/4人局冠军独得奖池90%/85%/80%，余额回收。渔获不进鱼篓、图鉴、剧情与订单，不发经验，经济道具只折算积分。」",
+    "小岚：「入场费每人 50 渔币，汇进擂台奖池里，由冠军按比例独享，其余当作维护水尺的损耗。放心，比试的渔获不进鱼篓和图鉴，也不会惊动你的日记进度。」",
+    "小岚：「哟，记录员！我在溪谷上游搭了个临时水尺擂台，正好给沿途的朋友们办一场切磋小赛——顺便邀你来打个头阵！」",
+    "小岚：「房主选好钓场与3/5/7/10分钟，全员准备即可开赛。水岸切磋贵在投契，请与可信好友对局，愿你们听见清亮溪声，尽兴而归。」",
+    "小岚：「每局二至四人同场限时垂钓，鱼况与临时赛事竿饵都由水尺统一配好，只凭钓技与道具时机分高下；道具也有使用次数与冷却之约。」",
+    "小岚：「规矩很简单：2 到 4 人同场限时，统一鱼况与赛事竿饵，凭钓技和手里几枚道具的时机一决高下。记得带上脑子，可别只顾着死拉硬拽哦！」",
+    "小岚：「记录员，我把溪边那方旧水尺擦亮了。如今《钓鱼日记》里新开了『清溪同钓』，邀你叫上几位熟人，到访客表的水尺擂台同听落漂。」",
+    "打开清溪同钓主页",
+    "水岸切磋贵在投契，请仅与可信好友对局；赛中渔获不计入单人鱼篓、图鉴、剧情与订单，也不发放经验。",
+    "清溪同钓",
+    "清溪水尺之约",
+    "溪谷水尺邀请赛",
+    "确认携带栏已备妥（如需调整可返回背包整理），全员准备就绪后，由房主开启对局。",
+    "第二章「逆流寻枫」的结语才刚落笔，一封缀着干枫叶与溪谷水尺印记的信便悄然送到案头，信纸间仿佛还沾着微凉的水汽。",
+    "进入访客表的「钓鱼对局」页签，确认本次钓场与 3/5/7/10 分钟时长。"
+  ],
+  "online_ui": {
+    "local_mode": {
+      "zh-Hans": "本地模式",
+      "zh-Hant": "本地模式",
+      "en": "Local Mode",
+      "ja": "ローカルモード"
+    },
+    "online_mode": {
+      "zh-Hans": "在线模式",
+      "zh-Hant": "在線模式",
+      "en": "Online Mode",
+      "ja": "オンラインモード"
+    },
+    "backpack": {
+      "zh-Hans": "背包",
+      "zh-Hant": "背包",
+      "en": "Backpack",
+      "ja": "バッグ"
+    },
+    "open_home": {
+      "zh-Hans": "前往溪畔同钓主页",
+      "zh-Hant": "前往溪畔同釣主頁",
+      "en": "Open Streamside Match",
+      "ja": "渓畔つり会を開く"
+    },
+    "visitor_hint": {
+      "zh-Hans": "商店与背包已移至「溪畔同钓」主页，此处仅需确认设置、准备并开赛。",
+      "zh-Hant": "商店與背包已移至「溪畔同釣」主頁，此處僅需確認設置、準備並開賽。",
+      "en": "Shop and Backpack have moved to the Streamside Match home. Here you only need to confirm settings, ready up, and start.",
+      "ja": "商店とバッグは「渓畔つり会」ホームへ移動しました。ここでは設定確認・準備・開始のみ行えます。"
+    },
+    "main_tagline": {
+      "zh-Hans": "2–4 人同岸限时垂钓，统一鱼况与竿饵，以积分与道具时机见高下。",
+      "zh-Hant": "2–4 人同岸限時垂釣，統一魚況與竿餌，以積分與道具時機見高下。",
+      "en": "2–4 players in a timed streamside match with shared conditions, scored by catches and item timing.",
+      "ja": "2〜4人で挑む時間制限つきの岸辺対戦。魚況と竿餌は共通、釣果と道具の間合いで競います。"
+    },
+    "main_hint": {
+      "zh-Hans": "先在商店置办道具、去背包整理携带栏，再前往主界面访客表开启对局。",
+      "zh-Hant": "先在商店置辦道具、去背包整理攜帶欄，再前往主界面訪客表開啟對局。",
+      "en": "Stock up in the Shop and arrange your loadout in Backpack, then open the Visitor List from the main screen to start a match.",
+      "ja": "商店で道具を揃え、バッグで持ち込みを整えてから、メイン画面の来訪者リストで対戦を始めましょう。"
+    },
+    "shop_intro": {
+      "zh-Hans": "以渔币选购 25 件水尺赛事道具；赛前带齐，方能从容应对风云变幻的鱼情。",
+      "zh-Hant": "以漁幣選購 25 件水尺賽事道具；賽前帶齊，方能從容應對風雲變幻的魚情。",
+      "en": "Spend Fish Coins on 25 match items so you can read the currents and adapt during play.",
+      "ja": "漁貨を使って 25 種の対戦道具を購入できます。事前に揃えて、移ろう魚況に備えましょう。"
+    },
+    "backpack_intro": {
+      "zh-Hans": "整理本局携带栏：每场最多携带 5 枚、最多使用 3 枚，共享冷却 15 秒；局外信息道具亦在此查看与调配。",
+      "zh-Hant": "整理本局攜帶欄：每場最多攜帶 5 枚、最多使用 3 枚，共享冷卻 15 秒；局外資訊道具亦在此查看與調配。",
+      "en": "Arrange your loadout: carry up to 5 items and use up to 3 per match with a 15s shared cooldown. Out-of-match intel items are managed here too.",
+      "ja": "持ち込み枠を整理できます。1試合につき携行は最大5個、使用は最大3個、共通クールタイム15秒。試合外の情報道具もここで管理します。"
+    },
+    "guide_title": {
+      "zh-Hans": "如何前往访客表开赛",
+      "zh-Hant": "如何前往訪客表開賽",
+      "en": "Starting a Match in the Visitor List",
+      "ja": "来訪者リストでの対戦開始手順"
+    },
+    "guide_steps": [
+      {
+        "zh-Hans": "在 VPet 主界面的互动菜单中打开访客表，创建或加入好友房间。",
+        "zh-Hant": "在 VPet 主界面的互動菜單中打開訪客表，創建或加入好友房間。",
+        "en": "Open the Visitor List from the VPet interaction menu, then create or join a friend's room.",
+        "ja": "VPet メイン画面の操作メニューから来訪者リストを開き、部屋を作成するか友達の部屋に参加します。"
+      },
+      {
+        "zh-Hans": "切换至访客表的「钓鱼对局」页签，确认房主选择的钓场与 3/5/7/10 分钟时长。",
+        "zh-Hant": "切換至訪客表的「釣魚對局」頁籤，確認房主選擇的釣場與 3/5/7/10 分鐘時長。",
+        "en": "Switch to the Fishing Match tab and confirm the host's chosen fishing spot and 3/5/7/10-minute duration.",
+        "ja": "来訪者リストの「釣り対戦」タブへ切り替え、ホストが選んだ釣り場と 3/5/7/10 分の制限時間を確認します。"
+      },
+      {
+        "zh-Hans": "先在背包整理好携带道具，确认全员就绪后，由房主点击开始对局。",
+        "zh-Hant": "先在背包整理好攜帶道具，確認全員就緒後，由房主點擊開始對局。",
+        "en": "Prepare your loadout in Backpack, have everyone ready up, and let the host start the match.",
+        "ja": "あらかじめバッグで持ち込み道具を整え、全員の準備が整ったらホストが対戦を開始します。"
+      }
+    ],
+    "guide_note": {
+      "zh-Hans": "水岸切磋贵在投契，请仅与可信好友对局。比赛渔获不计入鱼篓、图鉴、剧情与订单，也不发放经验，不影响单人存档。",
+      "zh-Hant": "水岸切磋貴在投契，請僅與可信好友對局。比賽漁獲不計入魚簍、圖鑑、劇情與訂單，也不發放經驗，不影響單人存檔。",
+      "en": "Please play only with trusted friends. Match catches do not enter your creel, almanac, story, or orders, grant no XP, and never alter your solo save.",
+      "ja": "信頼できるご友人とのみ対戦してください。対戦の釣果はびく・図鑑・物語・注文には入らず、経験値も付与されず、ソロ進行には影響しません。"
+    },
+    "carry_count_item": {
+      "zh-Hans": "携带 ×{0}",
+      "zh-Hant": "攜帶 ×{0}",
+      "en": "Carried ×{0}",
+      "ja": "携行 ×{0}"
+    },
+    "owned_count": {
+      "zh-Hans": "已持有 {0}",
+      "zh-Hant": "已持有 {0}",
+      "en": "Owned {0}",
+      "ja": "所持 {0}"
+    },
+    "open_visitor": {
+      "zh-Hans": "前往访客表",
+      "zh-Hant": "前往訪客表",
+      "en": "Open Visitor List",
+      "ja": "来訪者リストを開く"
+    },
+    "visitor_unavailable": {
+      "zh-Hans": "请从主界面互动菜单打开访客表",
+      "zh-Hant": "請從主界面互動菜單打開訪客表",
+      "en": "Please open the Visitor List from the main screen interaction menu",
+      "ja": "メイン画面の操作メニューから来訪者リストを開いてください"
+    }
+  }
+}

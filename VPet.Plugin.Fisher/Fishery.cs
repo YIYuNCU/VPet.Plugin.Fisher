@@ -143,8 +143,15 @@ internal static class FishDifficulty
         double t = span <= 0 ? .5 : Math.Clamp((grams - fish.Min) / (double)span, 0, 1);
         return fish.WeightMin + (fish.WeightMax - fish.WeightMin) * t;
     }
-    public static int RollGrams(FishDef fish, Random rng) =>
-        Math.Clamp(rng.Next(fish.Min, fish.Max + 1), fish.Min, fish.Max);
+    public static int RollGrams(FishDef fish, Random rng, double beta = 1.0)
+    {
+        if (double.IsNaN(beta) || Math.Abs(beta - 1.0) < 1e-9)
+            return Math.Clamp(rng.Next(fish.Min, fish.Max + 1), fish.Min, fish.Max);
+        double u = Math.Clamp(rng.NextDouble(), 0.0, Math.BitDecrement(1.0));
+        double q = Math.Pow(u, beta);
+        int span = fish.Max - fish.Min + 1;
+        return Math.Clamp(fish.Min + (int)Math.Floor(q * span), fish.Min, fish.Max);
+    }
     public static double Pull(FishDef fish, int grams) => fish.PullSpeed * SizeFactor(fish, grams);
     public static double Energy(FishDef fish, int grams) => fish.Energy * SizeFactor(fish, grams);
     public static double BandFactor(FishDef fish, int grams) =>

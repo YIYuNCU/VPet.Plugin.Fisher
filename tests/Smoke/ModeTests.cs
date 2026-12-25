@@ -36,11 +36,16 @@ internal static class ModeTests
 
         R(storyP.WaitMin == 5 && storyP.WaitMax == 13 && storyP.UnhookBase == 0 && storyP.MaxNibbles == 1 && storyP.AllowsAutoFishing && storyP.BarSpeed == 0.90, "Story profile");
         R(easyP.WaitMin == 6 && easyP.WaitMax == 18 && easyP.UnhookBase == 8 && easyP.MaxNibbles == 5 && easyP.AllowsAutoFishing && easyP.BarSpeed == 1.00, "Easy profile");
-        R(hardP.WaitMin == 18 && hardP.WaitMax == 52 && hardP.UnhookBase == 36 && hardP.MaxNibbles == 12 && !hardP.AllowsAutoFishing && hardP.BarSpeed == 1.28, "Hard profile");
-        R(nightP.WaitMin == 20 && nightP.WaitMax == 60 && nightP.UnhookBase == 60 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing && nightP.BarSpeed == 1.35, "Nightmare profile");
+        R(hardP.WaitMin == 10 && hardP.WaitMax == 24 && hardP.UnhookBase == 36 && hardP.MaxNibbles == 12 && !hardP.AllowsAutoFishing && hardP.BarSpeed == 1.28, "Hard profile");
+        R(nightP.WaitMin == 10 && nightP.WaitMax == 26 && nightP.UnhookBase == 60 && nightP.MaxNibbles == int.MaxValue && !nightP.AllowsAutoFishing && nightP.BarSpeed == 1.35, "Nightmare profile");
         R(hardP.RecoverRate == 4 && hardP.ShallowPenalty == 36 && hardP.DirectBiteChance == 0.10 && hardP.NibbleLambda == 0.18, "Hard 0.7.4 tuning");
         R(nightP.RecoverRate == 1 && nightP.ShallowPenalty == 40 && nightP.DirectBiteChance == 0.08 && nightP.NibbleLambda == 0.20, "Nightmare 0.7.4 tuning");
-        R(hardP.CoinMultiplier == 1.10m && hardP.XpMultiplier == 1.15 && nightP.CoinMultiplier == 1.25m && nightP.XpMultiplier == 1.30, "Difficulty reward multipliers");
+        R(hardP.CoinMultiplier == 1.15m && hardP.XpMultiplier == 1.40 && nightP.CoinMultiplier == 1.40m && nightP.XpMultiplier == 1.75, "Difficulty reward multipliers");
+        R(hardP.RankWeightFactor(2) == 2.3 && hardP.RankWeightFactor(5) == 1.5 && hardP.WeightBeta() == .50 &&
+          nightP.RankWeightFactor(4) == 4.0 && nightP.RankWeightFactor(5) == 1.5 && nightP.WeightBeta() == .40 &&
+          storyP.RankWeightFactor(2) == 1.0 && storyP.WeightBeta() == 1.0 &&
+          storyP.RankWeightFactor(2, true) == .70 && storyP.WeightBeta(true) == 1.18 &&
+          easyP.RankWeightFactor(4, true) == .48 && easyP.WeightBeta(true) == 1.18, "Quality and weight factors");
         R(new WeatherOdds(100, 0, 0, 0, 0, 0).Roll(99) == 0 &&
           new WeatherOdds(0, 0, 0, 0, 0, 100).Roll(0) == 5 &&
           Enumerable.Range(0, 50).All(r => new WeatherOdds(50, 50, 0, 0, 0, 0).Roll(r) == 0) &&
@@ -299,11 +304,45 @@ internal static class ModeTests
         int xpHard = session.Settlement.LastXp;
         var fNight = session.Settlement.Commit(Guid.NewGuid(), baseFish, new Random(1), FishOrigin.Manual, midG, "lake", false, false, FishingMode.Nightmare);
         int xpNight = session.Settlement.LastXp;
-        R(xpStory == 25 && xpHard == 29 && xpNight == 33, $"Mode XP mismatch: {xpStory}/{xpHard}/{xpNight}");
+        R(xpStory == 20 && xpHard == 35 && xpNight == 44, $"Mode XP mismatch: {xpStory}/{xpHard}/{xpNight}");
         R(fHard.PriceAtCatch > fStory.PriceAtCatch && fNight.PriceAtCatch > fHard.PriceAtCatch,
             $"Mode price mismatch: {fStory.PriceAtCatch}/{fHard.PriceAtCatch}/{fNight.PriceAtCatch}");
 
+        // 1.0.13 economy rules: level cap Lv15 / 4305 XP, catch-up XP x1.25, endgame coin decay 5%/level.
+        VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot.CreateSubdirectory("economy_rules");
+        R(JournalRules.MaxLevel(content) == 15 && JournalRules.MaxExperience(content) == 4305 &&
+          JournalRules.Level(4305, content) == 15 && JournalRules.Level(999999, content) == 15 &&
+          JournalRules.IntoLevel(999999, content) == 0, "Level cap 15 and XP cap 4305");
+        ModStorage.Save(new Journal
+        {
+            Experience = 155,
+            Story = new StoryState { CompletedChapters = { StoryCatalog.Ch1Id } },
+            Rods = [new(ContentSnapshot.Bamboo, 100)],
+            AutoDeviceDurability = 100,
+            BaitUses = new() { [ContentSnapshot.Bread] = 100 }
+        });
+        var ruleSvc = new SettlementService(() => new ContentStore().Current, () => false);
+        var ruleFish = content.Fish[5];
+        int ruleGrams = ruleFish.Min;
+        var ruleCatch = ruleSvc.Commit(Guid.NewGuid(), ruleFish, new Random(1), FishOrigin.Manual, ruleGrams, "lake");
+        R(ruleSvc.LastXp == 25 && ruleSvc.Journal.Experience == 180 &&
+          ruleCatch.PriceAtCatch == Economy.Price(ruleFish, ruleGrams, ruleCatch.Shiny, FishOrigin.Manual, 0.80m, 1m),
+            "Story cleared reward + lake catch-up XP x1.25 restores x1.0 XP and applies 0.80 coin");
+        ModStorage.Save(new Journal
+        {
+            Experience = 4305,
+            Story = new StoryState { CompletedChapters = { StoryCatalog.Ch1Id } },
+            Rods = [new(ContentSnapshot.Bamboo, 100)],
+            AutoDeviceDurability = 100,
+            BaitUses = new() { [ContentSnapshot.Bread] = 100 }
+        });
+        var capSvc = new SettlementService(() => new ContentStore().Current, () => false);
+        var capCatch = capSvc.Commit(Guid.NewGuid(), ruleFish, new Random(1), FishOrigin.Manual, ruleGrams, "lake");
+        R(capSvc.LastXp == 0 && capSvc.Journal.Experience == 4305 &&
+          capCatch.PriceAtCatch == Economy.Price(ruleFish, ruleGrams, capCatch.Shiny, FishOrigin.Manual, 0.80m, 0.75m),
+            "Max level XP is discarded and Lv15 coin multiplier is 0.75x");
+
         VPet_Simulator.Windows.Interface.ExtensionValue.Current = testRoot;
-        Console.WriteLine("PASS 0.7.3 modes, site-scoped mode unlock, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, sprint/release force, reward multipliers and auto-mode gating");
+        Console.WriteLine("PASS 0.7.3 modes, site-scoped mode unlock, wait ranges, decoupled nibbles, unhook math, hook linkage, bar speed, sprint/release force, reward multipliers, level cap, catch-up XP and endgame coin decay");
     }
 }

@@ -14,7 +14,7 @@ public partial class FishingWindow
     void Diary(bool refresh)
     {
         BeginPanel("Diary",Tr("远游渔记"),740,refresh);
-        int level = JournalRules.Level(Journal.Experience);
+        int level = JournalRules.Level(Journal.Experience, Data);
         Body.Children.Add(Label(Join(Tr(StoryCatalog.VolumeTitle),$"{Tr("等级")} {level}",Tr("章节进度")+" "+DiaryCount.Text),17,true));
         foreach (var chapter in StoryCatalog.Chapters)
         {
@@ -70,6 +70,8 @@ public partial class FishingWindow
             replay.Add((StoryCatalog.EpilogueEvent, Tr(StoryCatalog.EpilogueTitle)));
         if (seen.Contains(StoryCatalog.AfterwordEvent))
             replay.Add((StoryCatalog.AfterwordEvent, Tr(StoryCatalog.AfterwordTitle)));
+        if (seen.Contains(StoryCatalog.MultiplayerIntroEvent))
+            replay.Add((StoryCatalog.MultiplayerIntroEvent, Tr(StoryCatalog.MultiplayerIntroTitle)));
         foreach (var item in StoryCatalog.Collectibles)
         {
             if (!seen.Contains(item.Id)) continue;
@@ -193,6 +195,8 @@ public partial class FishingWindow
         StoryCatalog.Ch3Id + ".intro" => ["Story/ch3/ch3_intro.png"],
         StoryCatalog.Ch3Id + ".complete" => ["Story/ch3/ch3_complete.png"],
         StoryCatalog.EpilogueEvent => ["Story/epilogue/epilogue_0.png", "Story/epilogue/epilogue_1.png"],
+        StoryCatalog.AfterwordEvent => ["Story/afterword/afterword_0.png"],
+        StoryCatalog.MultiplayerIntroEvent => ["Story/multiplayer/multiplayer_intro.png"],
         "keepsake:lake_bottle" => ["Story/keepsake/keepsake_lake.png"],
         "keepsake:creek_diary" => ["Story/keepsake/keepsake_creek.png"],
         "keepsake:coast_key" => ["Story/keepsake/keepsake_coast.png"],
@@ -260,6 +264,13 @@ public partial class FishingWindow
             anim = "afterword";
             lines.AddRange(StoryCatalog.AfterwordLines.Select(Tr));
         }
+        else if (id == StoryCatalog.MultiplayerIntroEvent)
+        {
+            title = Tr(StoryCatalog.MultiplayerIntroTitle);
+            npc = Tr("小岚");
+            anim = "multiplayer";
+            lines.AddRange(StoryCatalog.MultiplayerIntroLines.Select(Tr));
+        }
         else if (id.EndsWith(".intro", StringComparison.Ordinal) || id.EndsWith(".complete", StringComparison.Ordinal))
         {
             bool complete = id.EndsWith(".complete", StringComparison.Ordinal);
@@ -304,6 +315,7 @@ public partial class FishingWindow
             "prologue" => ("#F6ECD8","#E3D3B5"), "ch1" => ("#FFE9F0","#CDEFFF"),
             "ch2" => ("#FFF0DD","#F6CFA6"), "ch3" => ("#D7F2FF","#A7D8EF"),
             "epilogue" => ("#FFF4C9","#E7BD7A"), "afterword" => ("#F3ECFF","#FFD9A8"),
+            "multiplayer" => ("#E8F7F1","#CDE9FF"),
             _ => ("#E9F7FF","#FFF4D9")
         };
         var stage=new Grid { Height=190, ClipToBounds=true };
@@ -315,7 +327,12 @@ public partial class FishingWindow
         {
             // Keep the animated margins behind the illustration and the missing-art card.
             var decoration = new System.Windows.Shapes.Path { Stretch=Stretch.Fill, Opacity=.62, Margin=new Thickness(12,14,12,14) };
-            if (anim is "ch1" or "ch2" or "prologue")
+            if (anim is "multiplayer")
+            {
+                decoration.Fill=Brushes.LightCyan;
+                decoration.Data=Geometry.Parse("M8 34 Q12 22 24 26 Q25 39 8 34 Z M72 116 Q62 104 51 108 Q52 122 72 116 Z M104 4 Q118 4 114 17 Q99 17 104 4 Z M470 136 Q479 125 488 137 Q485 147 470 136 Z");
+            }
+            else if (anim is "ch1" or "ch2" or "prologue")
             {
                 decoration.Fill = anim=="ch2" ? Brushes.Chocolate : Brushes.LightPink;
                 decoration.Data = Geometry.Parse("M10 38 Q11 26 24 28 Q23 40 10 38 Z M70 118 Q60 103 49 108 Q50 122 70 118 Z M98 0 Q113 1 109 14 Q94 14 98 0 Z M463 142 Q472 131 481 143 Q478 153 463 142 Z M510 55 Q502 43 491 48 Q491 63 510 55 Z M546 103 Q532 103 537 91 Q546 89 546 103 Z");

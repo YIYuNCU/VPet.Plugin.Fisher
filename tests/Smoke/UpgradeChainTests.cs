@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VPet.Plugin.Fisher;
 using VPet_Simulator.Windows.Interface;
@@ -43,7 +44,7 @@ internal static class UpgradeChainTests
         File.WriteAllBytes(file, original);
         var opened = ModStorage.Open(content);
         R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == Journal.CurrentRevision &&
-            Journal.CurrentRevision == 4 && opened.Report is { Input: 2, Kept: 2, CodexSpecies: 2 },
+            Journal.CurrentRevision == 5 && opened.Report is { Input: 2, Kept: 2, CodexSpecies: 2 },
             "v1 -> v2 Rev4 header and report");
         R(opened.Journal.Inventory.Count == 2 &&
             opened.Journal.Inventory.All(f => f.Origin == FishOrigin.Legacy && f.PriceAtCatch == 0 &&
@@ -94,10 +95,10 @@ internal static class UpgradeChainTests
         });
         File.WriteAllBytes(file, original);
         var opened = ModStorage.Open(content);
-        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 4 &&
+        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 5 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 7 &&
             opened.Journal.Inventory.Count == 3 && opened.Journal.Codex.Count == 3,
-            "Rev1 -> Rev4 header and inventory");
+            "Rev1 -> Rev5 header and inventory");
         var fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
         R(fish[legacy] is { Origin: FishOrigin.Legacy, PriceAtCatch: 0, CaughtSiteId: "" } &&
             fish[manual] is { Origin: FishOrigin.Manual, Grams: 250, CaughtSiteId: "" } &&
@@ -114,7 +115,7 @@ internal static class UpgradeChainTests
             "Rev1 defaults and story/orders initialization");
         R(File.ReadAllBytes(Path.Combine(folder, "journal.v2r1.backup.json")).SequenceEqual(original),
             "Rev1 exact backup");
-        R(!opened.HasRev2Backup && !opened.HasRev3Backup && ModStorage.Open(content).Journal.Sequence == 7,
+        R(!opened.HasRev2Backup && !opened.HasRev3Backup && !opened.HasRev4Backup && ModStorage.Open(content).Journal.Sequence == 7,
             "Rev1 reload does not re-migrate");
     }
 
@@ -159,7 +160,7 @@ internal static class UpgradeChainTests
         });
         File.WriteAllBytes(file, original);
         var opened = ModStorage.Open(content);
-        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 4 &&
+        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 5 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 11 &&
             opened.Journal.UpdatedAt == stamp && opened.Journal.Coins == 123 &&
             opened.Journal.Experience == 410 &&
@@ -170,7 +171,7 @@ internal static class UpgradeChainTests
             opened.Journal.Pity == new PityState(1, 2, 3, 4) &&
             opened.Journal.Transactions.Single() ==
                 new TransactionRecord(txId, "catch", manual.ToString(), 8, 10, "00", stamp.AddMinutes(1)),
-            "Rev2 -> Rev4 fields preserved");
+            "Rev2 -> Rev5 fields preserved");
         var fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
         R(fish[legacy] is { Origin: FishOrigin.Legacy, PriceAtCatch: 0, CaughtSiteId: "" } &&
             fish[manual] is { Origin: FishOrigin.Manual, Grams: 250, PriceAtCatch: 8, CaughtSiteId: "" } &&
@@ -231,10 +232,10 @@ internal static class UpgradeChainTests
         });
         File.WriteAllBytes(file, original);
         var opened = ModStorage.Open(content);
-        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 4 &&
+        R(!opened.ReadOnly && opened.Journal.Version == 2 && opened.Journal.Revision == 5 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 42 &&
             opened.Journal.Coins == 777 && opened.Journal.Experience == 155,
-            "Rev3 -> Rev4 header and progress");
+            "Rev3 -> Rev5 header and progress");
         var fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
         R(fish[legacy] == new FishInstance(legacy, "00", 120, stamp, false, FishOrigin.Legacy,
                 FishLocation.FishBag, true, 0, "lake") &&
@@ -342,18 +343,25 @@ internal static class UpgradeChainTests
                 ]
             }
         };
-        var original = JsonBytes(journal);
+        // Frozen Rev4 schema predates Multiplayer and must not contain it.
+        var serialized = JsonBytes(journal);
+        var frozen = JsonNode.Parse(serialized)!.AsObject();
+        frozen["Revision"] = 4;
+        frozen.Remove("Multiplayer");
+        var original = JsonSerializer.SerializeToUtf8Bytes(frozen);
         File.WriteAllBytes(file, original);
         var opened = ModStorage.Open(content);
         R(!opened.ReadOnly && opened.Report == null && opened.Journal.Version == 2 &&
-            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 4 &&
+            opened.Journal.Revision == Journal.CurrentRevision && opened.Journal.Revision == 5 &&
             opened.Journal.SaveId == saveId && opened.Journal.Sequence == 77 &&
             opened.Journal.Coins == 888 && opened.Journal.Experience == 155 &&
             opened.Journal.UnlockedSites.SequenceEqual(["lake", "creek", "coast"]) &&
             opened.Journal.Rods.SequenceEqual([new RodState(ContentSnapshot.Bamboo, 50), new RodState(ContentSnapshot.WoodRod, 88)]) &&
             opened.Journal.AutoDeviceDurability == 77 && opened.Journal.Pity == new PityState(4, 5, 6, 7) &&
-            opened.Journal.Transactions.Single().SpeciesId == "01",
-            "Rev4 formal save fields preserved");
+            opened.Journal.Transactions.Single().SpeciesId == "01" &&
+            opened.Journal.Multiplayer is { Items.Count: 0, History.Count: 0, SettledMatchIds.Count: 0 } &&
+            opened.Journal.Multiplayer.Stats is { Matches: 0, Wins: 0, TotalScore: 0, BestScore: 0, BestCatchGrams: 0 },
+            "Rev4 -> Rev5 formal save fields preserved and multiplayer defaults initialized");
         var fish = opened.Journal.Inventory.ToDictionary(f => f.Id);
         R(fish[legacy].Origin == FishOrigin.Legacy && fish[manual].Origin == FishOrigin.Manual &&
             fish[auto].Origin == FishOrigin.Automatic && fish[custom].Origin == FishOrigin.Custom &&
@@ -370,21 +378,32 @@ internal static class UpgradeChainTests
             opened.Journal.Orders.ExchangeState == HostPayoutState.None,
             "Rev4 orders, stamps and exchange state preserved");
         R(!opened.HasV1Backup && !opened.HasRevisionBackup && !opened.HasRev2Backup && !opened.HasRev3Backup &&
-            File.ReadAllBytes(file).SequenceEqual(original),
-            "Rev4 open does not migrate or rewrite");
+            opened.HasRev4Backup &&
+            File.ReadAllBytes(ModStorage.Rev4BackupPath(folder)).SequenceEqual(original),
+            "Rev4 -> Rev5 migration writes exact rev4 backup");
         using (var doc = JsonDocument.Parse(File.ReadAllBytes(file)))
         {
             var keys = doc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet();
             R(keys.SetEquals(["Version", "Revision", "SaveId", "Sequence", "UpdatedAt", "Inventory", "Codex",
                     "Coins", "Experience", "UnlockedSites", "Rods", "AutoDeviceDurability", "BaitUses",
-                    "Pity", "ActiveRound", "Transactions", "Story", "Orders"]) &&
+                    "Pity", "ActiveRound", "Transactions", "Story", "Orders", "Multiplayer"]) &&
                 doc.RootElement.GetProperty("Version").GetInt32() == 2 &&
-                doc.RootElement.GetProperty("Revision").GetInt32() == 4,
-                "Frozen v2 Rev4 root schema");
+                doc.RootElement.GetProperty("Revision").GetInt32() == 5,
+                "Migrated v2 Rev5 root schema");
         }
+        // Recovering from the rev4 backup must re-migrate cleanly.
+        File.WriteAllBytes(file, "{\"Version\":2,\"Revision\":5,\"Broken\":true}"u8.ToArray());
+        var damaged = ModStorage.Open(content);
+        R(damaged.ReadOnly && damaged.Reason == JournalMessages.ParseFailed && damaged.HasRev4Backup,
+            "Damaged Rev5 exposes rev4 backup");
+        var recovered = ModStorage.Recover("rev4", content);
+        R(!recovered.ReadOnly && recovered.Journal.Revision == 5 && recovered.Journal.SaveId == saveId &&
+            recovered.Journal.Coins == 888 &&
+            File.ReadAllBytes(ModStorage.Rev4BackupPath(folder)).SequenceEqual(original),
+            "Rev4 backup recovery re-migrates to Rev5");
         var again = ModStorage.Open(content);
         R(!again.ReadOnly && again.Report == null && again.Journal.SaveId == saveId &&
-            again.Journal.Sequence == 77, "Rev4 reload is stable");
+            again.Journal.Sequence == 77, "Rev5 reload is stable");
     }
 
     public static void Run(ContentSnapshot content)

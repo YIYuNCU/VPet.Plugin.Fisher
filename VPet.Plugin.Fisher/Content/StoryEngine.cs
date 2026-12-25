@@ -109,7 +109,7 @@ internal static class StoryEngine
     {
         if (journal == null || chapter == null) return false;
         if (!PrerequisitesDone(journal, chapter)) return false;
-        int level = JournalRules.Level(journal.Experience);
+        int level = JournalRules.Level(journal.Experience, data);
         return level >= JournalRules.SiteLevelRequirement(chapter.SiteId, data);
     }
 
@@ -421,6 +421,17 @@ internal static class StoryEngine
                 if (QueuePending(journal, chapter.CompleteEventId, "chapter", now)) changed = true;
             }
             if (!completedAny) break;
+        }
+
+        // 1.1.0: after the Chapter 2 epilogue has been read, surface the online-mode introduction automatically.
+        if (ChapterCompleted(journal, StoryCatalog.Ch2Id) &&
+            story.SeenEvents.Contains(StoryCatalog.Ch2CompleteEvent) &&
+            !story.SeenEvents.Contains(StoryCatalog.MultiplayerIntroEvent) &&
+            !story.PendingNotices.Any(n => n != null && n.Id == StoryCatalog.MultiplayerIntroEvent))
+        {
+            // Front of the queue so the invitation follows the epilogue directly.
+            if (QueuePending(journal, StoryCatalog.MultiplayerIntroEvent, "multiplayer", now, front: true))
+                changed = true;
         }
 
         if (!EpilogueCompleted(journal) && EpilogueUnlocked(journal, data))

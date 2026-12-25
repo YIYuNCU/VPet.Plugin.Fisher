@@ -137,16 +137,37 @@ internal static class RulesTests
             "Bare hook pure-luck wait math (expected 300s, P60 ≈ 18.13%, unbounded)");
         var bareWaitWater = new Waters("lake", ContentSnapshot.BareHook, 0, false, false) { Hour = 12 };
         var bareWaitPool = BaitResolver.Resolve(content, bareWaitWater);
+        var bareStory = new FishingRound();
+        bareStory.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.5), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Story));
+        R(bareStory.State == Phase.Ready && !bareStory.BareHook, "Bare hook cast is rejected outside Nightmare");
         var bareWait = new FishingRound();
         bareWait.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.999999), false,
             Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
-        R(bareWait.State == Phase.Waiting && bareWait.BareHook && bareWait.Target != null &&
+        R(bareWait.State == Phase.Waiting && bareWait.BareHook && bareWait.Target == null &&
             bareWait.NibbleCount == 0 && !bareWait.TestingBait,
-            "Bare hook enters pure-luck waiting without nibbles");
+            "Bare hook enters pure-luck waiting without nibbles and defers species selection");
         bareWait.Tick(1000, false);
-        R(bareWait.State == Phase.Waiting, "Bare hook is not force-retrieved while waiting");
+        R(bareWait.State == Phase.Waiting && bareWait.Target == null, "Bare hook is not force-retrieved while waiting");
         for (int i = 0; i < 60000 && bareWait.State == Phase.Waiting; i++) bareWait.Tick(0.1, false);
-        R(bareWait.State == Phase.Bite && bareWait.Target != null, "Bare hook bites after a long unbounded wait");
+        R(bareWait.State == Phase.Bite && bareWait.Target != null && bareWait.Grams > 0,
+            "Bare hook bites after a long unbounded wait");
+        var bareDawnFish = content.Fish.First(f => f.TimePref == TimePref.Dawn);
+        var bareDayFish = content.Fish.First(f => f.TimePref == TimePref.Day);
+        var bareTimePool = new Pool(Fit.Available, [new Match(bareDawnFish, 1.0), new Match(bareDayFish, 1.0)],
+            bareWaitWater, Landing.Any, BareHook: true);
+        var bareDawnRound = new FishingRound();
+        bareDawnRound.Cast(content, bareWaitWater, content.Rods[0], bareTimePool, new BareRng(0.5), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
+        bareDawnRound.Tick(208, false, 6);
+        R(bareDawnRound.State == Phase.Bite && bareDawnRound.Target == bareDawnFish,
+            "Bare hook selects species using the bite-time dawn window");
+        var bareDayRound = new FishingRound();
+        bareDayRound.Cast(content, bareWaitWater, content.Rods[0], bareTimePool, new BareRng(0.5), false,
+            Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
+        bareDayRound.Tick(208, false, 12);
+        R(bareDayRound.State == Phase.Bite && bareDayRound.Target == bareDayFish,
+            "Bare hook selects species using the bite-time day window");
         var bareQuick = new FishingRound();
         bareQuick.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.0), false,
             Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
@@ -156,7 +177,7 @@ internal static class RulesTests
         bareRetrieve.Cast(content, bareWaitWater, content.Rods[0], bareWaitPool, new BareRng(0.999999), false,
             Landing.Any, null, true, 0.5, new FishingModeConfig(FishingMode.Nightmare));
         bareRetrieve.Press();
-        R(bareRetrieve.State == Phase.Retrieved && bareRetrieve.Failure == FailureReason.None,
+        R(bareRetrieve.State == Phase.Retrieved && bareRetrieve.Failure == FailureReason.None && bareRetrieve.RetrievedEarly,
             "Bare hook can be retrieved manually while waiting");
         var bambooRod = content.Rods[0];
         var seabreezeRod = content.Rods[^1];
